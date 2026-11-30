@@ -9,6 +9,7 @@
     </parent>
     <artifactId>loadup-modules-approval</artifactId>
     <packaging>pom</packaging>
+    <name>LoadUp Modules Approval</name>
     <modules>
         <module>loadup-modules-approval-client</module>
         <module>loadup-modules-approval-core</module>

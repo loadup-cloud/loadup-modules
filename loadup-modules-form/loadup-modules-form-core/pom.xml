@@ -8,6 +8,7 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
     <artifactId>loadup-modules-form-core</artifactId>
+    <name>LoadUp Modules Form Core</name>
     <dependencies>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>

@@ -9,6 +9,7 @@
     </parent>
     <artifactId>loadup-modules-gotone</artifactId>
     <packaging>pom</packaging>
+    <name>LoadUp Modules Gotone</name>
     <modules>
         <module>loadup-modules-gotone-client</module>
         <module>loadup-modules-gotone-core</module>

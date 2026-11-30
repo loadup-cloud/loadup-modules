@@ -9,6 +9,7 @@
     </parent>
     <artifactId>loadup-modules-inbox</artifactId>
     <packaging>pom</packaging>
+    <name>LoadUp Modules Inbox</name>
     <modules>
         <module>loadup-modules-inbox-client</module>
         <module>loadup-modules-inbox-core</module>

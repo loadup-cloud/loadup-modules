@@ -8,6 +8,7 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
     <artifactId>loadup-modules-approval-client</artifactId>
+    <name>LoadUp Modules Approval Client</name>
     <dependencies>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
