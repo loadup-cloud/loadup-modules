@@ -15,6 +15,8 @@
  */
 package io.github.loadup.modules.upms.service;
 
+import static io.github.loadup.modules.upms.service.DepartmentUserFixture.EXISTING_USER;
+import static io.github.loadup.modules.upms.service.DepartmentUserFixture.NEW_USER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
@@ -23,71 +25,51 @@ import io.github.loadup.modules.upms.TestApplication;
 import io.github.loadup.modules.upms.app.service.UserService;
 import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
-import io.github.loadup.testify.starter.scenario.TestScenario;
-import java.time.LocalDateTime;
-import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
+import io.github.loadup.modules.upms.service.DepartmentUserFixture.Names;
+import io.github.loadup.testify.fixture.FixtureSession;
+import io.github.loadup.testify.starter.fixture.TestifyTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest(classes = TestApplication.class)
-@EnableTestContainers(ContainerType.POSTGRESQL)
+@TestifyTest(classes = TestApplication.class)
+@EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 class UserServiceIT {
 
-    @Autowired
-    private UserService userService;
+    private final UserService userService;
 
     @Autowired
-    private TestScenario scenario;
-
-    @BeforeEach
-    void cleanUp() {
-        scenario.clean("upms_user");
-        scenario.clean("upms_department");
+    UserServiceIT(UserService userService) {
+        this.userService = userService;
     }
 
     @Test
-    void createUser_shouldPersistUser() {
-        String departmentId = scenario.uuid();
-        String departmentCode = "DEPT_" + scenario.uuid().replace("-", "").substring(0, 8);
-        scenario.insert(
-                "upms_department",
-                Map.ofEntries(
-                        Map.entry("id", departmentId),
-                        Map.entry("parent_id", "0"),
-                        Map.entry("dept_name", "Test Department"),
-                        Map.entry("dept_code", departmentCode),
-                        Map.entry("dept_level", 1),
-                        Map.entry("sort_order", 0),
-                        Map.entry("status", 1),
-                        Map.entry("remark", "test data"),
-                        Map.entry("created_by", "tester"),
-                        Map.entry("created_at", LocalDateTime.now()),
-                        Map.entry("updated_by", "tester"),
-                        Map.entry("updated_at", LocalDateTime.now()),
-                        Map.entry("deleted", false)));
+    void createsUserInAnExistingDepartment(FixtureSession db) {
+        var user = db.given(NEW_USER, new Names("Engineering", "Grace"));
+        var department = user.department();
+        UserCreateCommand command = user.command();
 
-        String username = "user_" + scenario.uuid().replace("-", "").substring(0, 12);
-        String email = username + "@example.com";
-        String mobile = "139" + scenario.uuid().replace("-", "").substring(0, 8);
-        UserCreateCommand command = new UserCreateCommand();
-        command.setUsername(username);
-        command.setPassword("secret123");
-        command.setNickname("Tester");
-        command.setDeptId(departmentId);
-        command.setEmail(email);
-        command.setMobile(mobile);
-        command.setStatus((short) 1);
-        command.setCreatedBy("tester");
+        UserDetailDTO created = userService.createUser(command);
 
-        UserDetailDTO dto = userService.createUser(command);
+        assertThat(created.getId()).isNotBlank();
+        assertThat(created.getUsername()).isEqualTo(command.getUsername());
+        assertThat(created.getDeptId()).isEqualTo(department.id());
+        assertThat(created.getDeptName()).isEqualTo(department.name());
+        db.expect(user.userKey(), "id", created.getId());
+        db.expect(user.userKey(), "dept_id", department.id());
+        db.expect(user.userKey(), "email", command.getEmail());
+        db.expect(user.userKey(), "status", command.getStatus());
+    }
 
-        assertThat(dto).isNotNull();
-        scenario.assertDb("upms_user")
-                .where("username", username)
-                .exists()
-                .has("status", 1)
-                .has("email", email);
+    @Test
+    void readsUserWithItsDepartment(FixtureSession db) {
+        var member = db.given(EXISTING_USER, new Names("Operations", "Ada"));
+
+        UserDetailDTO found = userService.getUserById(member.id());
+
+        assertThat(found.getId()).isEqualTo(member.id());
+        assertThat(found.getUsername()).isEqualTo(member.username());
+        assertThat(found.getNickname()).isEqualTo("Ada");
+        assertThat(found.getDeptId()).isEqualTo(member.department().id());
+        assertThat(found.getDeptName()).isEqualTo(member.department().name());
     }
 }
