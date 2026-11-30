@@ -8,7 +8,7 @@ spring:
       mode: always
       schema-locations:
         - classpath:schema-test.sql
-        - classpath:db/migration/framework/upms/V20261002000004__create_upms.sql
+        - classpath:db/postgresql/migration/framework/upms/V20261002000004__create_upms.sql
         - classpath:db/schema/sequence_allocation.sql
       continue-on-error: false
 

@@ -17,12 +17,14 @@ package io.github.loadup.modules.inbox.infrastructure;
 
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.modules.inbox.domain.InboxGateway;
 import io.github.loadup.modules.inbox.domain.InboxMessage;
 import io.github.loadup.modules.inbox.infrastructure.dataobject.InboxMessageDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -63,25 +65,31 @@ public class InboxGatewayImpl implements InboxGateway {
     public int insert(InboxMessage message, String requestKey) {
         var now = LocalDateTime.now(clock);
         var id = message.id() == null || message.id().isBlank() ? ids.generate() : message.id();
-        return insertTransaction.execute(status -> jdbc.sql("""
-                    INSERT INTO inbox_message (id, recipient_id, sender_id, category, title, body, action_url,
-                        read_at, request_key, created_at, updated_at)
-                    VALUES (:id, :recipient, :sender, :category, :title, :body, :url, :readAt, :requestKey,
-                        :createdAt, :now)
-                    ON CONFLICT (recipient_id, request_key) DO NOTHING
-                    """)
-                .param("id", id)
-                .param("recipient", message.recipientId())
-                .param("sender", message.senderId())
-                .param("category", message.category())
-                .param("title", message.title())
-                .param("body", message.body())
-                .param("url", message.actionUrl())
-                .param("readAt", message.readAt())
-                .param("requestKey", requestKey)
-                .param("createdAt", message.createdAt() == null ? now : message.createdAt())
-                .param("now", now)
-                .update());
+        try {
+            return insertTransaction.execute(status -> jdbc.sql("""
+                INSERT INTO inbox_message (id, recipient_id, sender_id, category, title, body, action_url,
+                    read_at, request_key, created_at, updated_at)
+                VALUES (:id, :recipient, :sender, :category, :title, :body, :url, :readAt, :requestKey,
+                    :createdAt, :now)
+                """)
+                    .param("id", id)
+                    .param("recipient", message.recipientId())
+                    .param("sender", message.senderId())
+                    .param("category", message.category())
+                    .param("title", message.title())
+                    .param("body", message.body())
+                    .param("url", message.actionUrl())
+                    .param("readAt", message.readAt())
+                    .param("requestKey", requestKey)
+                    .param("createdAt", message.createdAt() == null ? now : message.createdAt())
+                    .param("now", now)
+                    .update());
+        } catch (DuplicateKeyException duplicate) {
+            if (JdbcInsert.violates(duplicate, "uk_inbox_message_request")) {
+                return 0;
+            }
+            throw duplicate;
+        }
     }
 
     @Override

@@ -25,31 +25,42 @@ import static io.github.loadup.modules.approval.client.Approval.Spec;
 import static io.github.loadup.modules.approval.client.Approval.Status;
 import static io.github.loadup.modules.approval.client.Approval.Step;
 
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class ApprovalStore {
     private static final String INSTANCES = """
-            SELECT i.*, d.version FROM approval_instance i JOIN approval_definition d ON d.id = i.definition_id
-            """;
+        SELECT i.*, d.version FROM approval_instance i JOIN approval_definition d ON d.id = i.definition_id
+        """;
+    private final JdbcTemplate template;
     private final JdbcClient jdbc;
+    private final String lockFlowSql;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public ApprovalStore(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    public ApprovalStore(JdbcTemplate template) {
+        this.template = template;
+        this.jdbc = JdbcClient.create(template);
+        String vendor = template.execute((ConnectionCallback<String>)
+                connection -> connection.getMetaData().getDatabaseProductName());
+        String lockRow = "INSERT INTO approval_flow_lock (app_code, flow_key) VALUES (?, ?) ";
+        this.lockFlowSql = "MySQL".equals(vendor)
+                ? lockRow + "ON DUPLICATE KEY UPDATE flow_key = flow_key"
+                : lockRow + "ON CONFLICT (app_code, flow_key) DO UPDATE SET flow_key = EXCLUDED.flow_key";
     }
 
     public static String id() {
@@ -79,9 +90,11 @@ public final class ApprovalStore {
     }
 
     public void lockFlow(String app, String flow) {
-        sql("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(?, 0))", "approval/" + app + "/" + flow)
-                .query(Integer.class)
-                .single();
+        template.update(lockFlowSql, app, flow);
+    }
+
+    public int insertIfAbsent(String statement, Object... parameters) {
+        return JdbcInsert.ifAbsent(template, null, statement, parameters);
     }
 
     private Definition definition(ResultSet rs, int row) throws SQLException {
@@ -97,9 +110,9 @@ public final class ApprovalStore {
 
     public List<Definition> definitions(String app, int offset, int limit) {
         return sql("""
-                SELECT * FROM approval_definition WHERE app_code = ?
-                ORDER BY flow_key, version DESC LIMIT ? OFFSET ?
-                """, app, limit, offset).query(this::definition).list();
+            SELECT * FROM approval_definition WHERE app_code = ?
+            ORDER BY flow_key, version DESC LIMIT ? OFFSET ?
+            """, app, limit, offset).query(this::definition).list();
     }
 
     public Optional<Definition> definition(String app, String id) {
@@ -119,7 +132,8 @@ public final class ApprovalStore {
 
     public int nextDefinitionVersion(String app, String flow) {
         return sql(
-                        "SELECT COALESCE(MAX(version), 0) + 1 FROM approval_definition WHERE app_code = ? AND flow_key = ?",
+                        "SELECT COALESCE(MAX(version), 0) + 1 FROM approval_definition WHERE app_code = ? AND flow_key"
+                                + " = ?",
                         app,
                         flow)
                 .query(Integer.class)
@@ -127,7 +141,7 @@ public final class ApprovalStore {
     }
 
     private Instant time(ResultSet rs, String column) throws SQLException {
-        var timestamp = rs.getObject(column, OffsetDateTime.class);
+        var timestamp = rs.getTimestamp(column);
         return timestamp == null ? null : timestamp.toInstant();
     }
 
@@ -171,20 +185,20 @@ public final class ApprovalStore {
 
     public List<Instance> instances(String app, String subject, boolean readAll, int offset, int limit) {
         return sql(INSTANCES + """
-                 WHERE i.app_code = ? AND (? OR i.applicant_id = ?)
-                 ORDER BY i.created_at DESC, i.id LIMIT ? OFFSET ?
-                """, app, readAll, subject, limit, offset).query(this::instance).list().stream()
+             WHERE i.app_code = ? AND (? OR i.applicant_id = ?)
+             ORDER BY i.created_at DESC, i.id LIMIT ? OFFSET ?
+            """, app, readAll, subject, limit, offset).query(this::instance).list().stream()
                 .map(Record::instance)
                 .toList();
     }
 
     public List<String> pendingIds(String app, String userId, List<String> roles, int offset, int limit) {
         return jdbc.sql("""
-                        SELECT i.id FROM approval_instance i JOIN approval_instance_step s ON s.instance_id = i.id
-                        WHERE i.app_code = :app AND s.status = 'PENDING'
-                          AND (s.assignee_user_id = :user OR s.assignee_role_id IN (:roles))
-                        ORDER BY s.activated_at, s.id LIMIT :limit OFFSET :offset
-                        """)
+            SELECT i.id FROM approval_instance i JOIN approval_instance_step s ON s.instance_id = i.id
+            WHERE i.app_code = :app AND s.status = 'PENDING'
+              AND (s.assignee_user_id = :user OR s.assignee_role_id IN (:roles))
+            ORDER BY s.activated_at, s.id LIMIT :limit OFFSET :offset
+            """)
                 .param("app", app)
                 .param("user", userId)
                 .param("roles", roles.isEmpty() ? List.of("") : roles)
@@ -214,9 +228,9 @@ public final class ApprovalStore {
 
     public Optional<String> stepInstance(String app, String stepId) {
         return sql("""
-                SELECT i.id FROM approval_instance i JOIN approval_instance_step s ON i.id = s.instance_id
-                WHERE i.app_code = ? AND s.id = ?
-                """, app, stepId).query(String.class).optional();
+            SELECT i.id FROM approval_instance i JOIN approval_instance_step s ON i.id = s.instance_id
+            WHERE i.app_code = ? AND s.id = ?
+            """, app, stepId).query(String.class).optional();
     }
 
     public Optional<Receipt> receipt(String id, String key) {

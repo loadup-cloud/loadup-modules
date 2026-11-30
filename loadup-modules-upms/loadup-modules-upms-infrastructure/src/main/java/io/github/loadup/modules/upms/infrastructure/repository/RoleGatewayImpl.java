@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.infrastructure.repository;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.model.Role;
@@ -291,21 +292,19 @@ public class RoleGatewayImpl implements RoleGateway {
                 .addValue("second", second)
                 .addValue("operator", operator)
                 .addValue("now", LocalDateTime.now(clock));
-        int changed = jdbc.update(
-                "INSERT INTO "
-                        + table
-                        + " (id, "
-                        + firstColumn
-                        + ", "
-                        + secondColumn
+        int changed = JdbcInsert.ifAbsent(
+                jdbc,
+                table + "_pair",
+                "INSERT INTO " + table + " (id, " + firstColumn + ", " + secondColumn
                         + ", created_by, created_at, updated_at, deleted) "
-                        + "VALUES (:id, :first, :second, :operator, :now, :now, FALSE) ON CONFLICT ("
-                        + firstColumn
-                        + ", "
-                        + secondColumn
-                        + ") "
-                        + "DO UPDATE SET deleted = FALSE, updated_at = EXCLUDED.updated_at",
+                        + "VALUES (:id, :first, :second, :operator, :now, :now, FALSE)",
                 values);
+        if (changed == 0) {
+            changed = jdbc.update(
+                    "UPDATE " + table + " SET deleted = FALSE, updated_at = :now WHERE " + firstColumn
+                            + " = :first AND " + secondColumn + " = :second",
+                    values);
+        }
         if (changed != 1) {
             throw new IllegalStateException("Relation was not saved");
         }

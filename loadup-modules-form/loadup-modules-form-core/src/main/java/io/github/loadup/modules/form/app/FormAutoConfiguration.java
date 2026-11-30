@@ -25,7 +25,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @AutoConfiguration(after = DataSourceAutoConfiguration.class)
 @ConditionalOnSingleCandidate(DataSource.class)
@@ -34,7 +34,7 @@ public class FormAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     FormStore formStore(DataSource dataSource) {
-        return new FormStore(JdbcClient.create(dataSource));
+        return new FormStore(new JdbcTemplate(dataSource));
     }
 
     @Bean

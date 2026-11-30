@@ -24,6 +24,7 @@ import static io.github.loadup.modules.form.client.FormDefinitions.Status;
 import static io.github.loadup.modules.form.client.FormDefinitions.ValueType;
 import static io.github.loadup.modules.form.client.FormDefinitions.Version;
 
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.modules.form.client.FormInstances.Value;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -36,16 +37,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class FormStore {
+    private final JdbcTemplate template;
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
-    public FormStore(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    public FormStore(JdbcTemplate template) {
+        this.template = template;
+        this.jdbc = JdbcClient.create(template);
         this.json = JsonMapper.builder().build();
     }
 
@@ -59,21 +63,23 @@ public final class FormStore {
     }
 
     public Identity fieldIdentity(String id, String namespace, Field field, boolean systemOwned) {
-        jdbc.sql("""
-                INSERT INTO form_field (id, namespace, field_key, value_type, multiple, value_set_code, unit, system_owned)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (namespace, field_key) DO NOTHING
-                """)
-                .params(
-                        id,
-                        namespace,
-                        field.key(),
-                        field.type().name(),
-                        field.multiple(),
-                        field.valueSetCode(),
-                        field.unit(),
-                        systemOwned)
-                .update();
+        JdbcInsert.ifAbsent(
+                template,
+                "uk_form_field_key",
+                () -> jdbc.sql("""
+                    INSERT INTO form_field (id, namespace, field_key, value_type, multiple, value_set_code, unit, system_owned)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """)
+                        .params(
+                                id,
+                                namespace,
+                                field.key(),
+                                field.type().name(),
+                                field.multiple(),
+                                field.valueSetCode(),
+                                field.unit(),
+                                systemOwned)
+                        .update());
         return jdbc.sql("SELECT * FROM form_field WHERE namespace = ? AND field_key = ? FOR UPDATE")
                 .params(namespace, field.key())
                 .query((rs, _) -> new Identity(
@@ -87,36 +93,39 @@ public final class FormStore {
     }
 
     public void insertField(String id, String fieldId, int version, Field field) {
-        jdbc.sql("""
-                INSERT INTO form_field_version (id, field_id, version_no, definition)
-                VALUES (?, ?, ?, ?) ON CONFLICT (field_id, version_no) DO NOTHING
-                """)
-                .params(id, fieldId, version, json.writeValueAsString(field))
-                .update();
+        JdbcInsert.ifAbsent(
+                template,
+                "uk_form_field_version",
+                () -> jdbc.sql("""
+                    INSERT INTO form_field_version (id, field_id, version_no, definition)
+                    VALUES (?, ?, ?, ?)
+                    """)
+                        .params(id, fieldId, version, json.writeValueAsString(field))
+                        .update());
     }
 
     public FieldVersion fieldVersion(String fieldId, int version) {
         return jdbc.sql("""
-                SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
-                JOIN form_field f ON v.field_id = f.id WHERE f.id = ? AND v.version_no = ?
-                """).params(fieldId, version).query(this::field).single();
+            SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
+            JOIN form_field f ON v.field_id = f.id WHERE f.id = ? AND v.version_no = ?
+            """).params(fieldId, version).query(this::field).single();
     }
 
     public Optional<FieldVersion> field(String namespace, String id) {
         return jdbc.sql("""
-                SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
-                JOIN form_field f ON v.field_id = f.id WHERE f.namespace = ? AND v.id = ?
-                """).params(namespace, id).query(this::field).optional();
+            SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
+            JOIN form_field f ON v.field_id = f.id WHERE f.namespace = ? AND v.id = ?
+            """).params(namespace, id).query(this::field).optional();
     }
 
     public List<FieldVersion> fields(String namespace, String prefix, int offset, int limit) {
         return jdbc.sql("""
-                SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
-                JOIN form_field f ON v.field_id = f.id
-                WHERE f.namespace = ? AND starts_with(f.field_key, ?)
-                ORDER BY f.field_key, v.version_no DESC LIMIT ? OFFSET ?
-                """)
-                .params(namespace, prefix, limit, offset)
+            SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
+            JOIN form_field f ON v.field_id = f.id
+            WHERE f.namespace = ? AND SUBSTRING(f.field_key, 1, CHAR_LENGTH(?)) = ?
+            ORDER BY f.field_key, v.version_no DESC LIMIT ? OFFSET ?
+            """)
+                .params(namespace, prefix, prefix, limit, offset)
                 .query(this::field)
                 .list();
     }
@@ -131,19 +140,21 @@ public final class FormStore {
     }
 
     public boolean insertDefinition(String namespace, Kind kind, Version<?> version) {
-        return jdbc.sql("""
-                INSERT INTO form_definition_version (id, namespace, kind, code, version_no, status, row_version, definition)
-                VALUES (?, ?, ?, ?, ?, 'DRAFT', 1, ?)
-                ON CONFLICT (namespace, kind, code, version_no) DO NOTHING
-                """)
-                        .params(
-                                version.id(),
-                                namespace,
-                                kind.name(),
-                                version.code(),
-                                version.version(),
-                                json.writeValueAsString(version.definition()))
-                        .update()
+        return JdbcInsert.ifAbsent(
+                        template,
+                        "uk_form_definition_version",
+                        () -> jdbc.sql("""
+                            INSERT INTO form_definition_version (id, namespace, kind, code, version_no, status, row_version, definition)
+                            VALUES (?, ?, ?, ?, ?, 'DRAFT', 1, ?)
+                            """)
+                                .params(
+                                        version.id(),
+                                        namespace,
+                                        kind.name(),
+                                        version.code(),
+                                        version.version(),
+                                        json.writeValueAsString(version.definition()))
+                                .update())
                 == 1;
     }
 
@@ -158,8 +169,8 @@ public final class FormStore {
     public <T> Optional<Version<T>> definition(
             String namespace, Kind kind, String code, int version, Class<T> type, boolean lock) {
         String sql = """
-                SELECT * FROM form_definition_version WHERE namespace = ? AND kind = ? AND code = ? AND version_no = ?
-                """;
+            SELECT * FROM form_definition_version WHERE namespace = ? AND kind = ? AND code = ? AND version_no = ?
+            """;
         return jdbc.sql(lock ? sql + " FOR UPDATE" : sql)
                 .params(namespace, kind.name(), code, version)
                 .query((rs, _) -> definition(rs, type))
@@ -168,9 +179,9 @@ public final class FormStore {
 
     public <T> List<Version<T>> definitions(String namespace, Kind kind, Class<T> type, int offset, int limit) {
         return jdbc.sql("""
-                SELECT * FROM form_definition_version WHERE namespace = ? AND kind = ?
-                ORDER BY code, version_no DESC LIMIT ? OFFSET ?
-                """)
+            SELECT * FROM form_definition_version WHERE namespace = ? AND kind = ?
+            ORDER BY code, version_no DESC LIMIT ? OFFSET ?
+            """)
                 .params(namespace, kind.name(), limit, offset)
                 .query((rs, _) -> definition(rs, type))
                 .list();
@@ -214,9 +225,9 @@ public final class FormStore {
 
     public Optional<Release> release(String namespace, String id, boolean publishedOnly) {
         String sql = """
-                SELECT r.snapshot, r.schema_hash FROM form_release r JOIN form_definition_version t
-                ON t.id = r.template_version_id WHERE t.namespace = ? AND r.id = ?
-                """;
+            SELECT r.snapshot, r.schema_hash FROM form_release r JOIN form_definition_version t
+            ON t.id = r.template_version_id WHERE t.namespace = ? AND r.id = ?
+            """;
         return jdbc.sql(publishedOnly ? sql + " AND t.status = 'PUBLISHED' FOR SHARE OF t" : sql)
                 .params(namespace, id)
                 .query(this::release)
@@ -232,11 +243,16 @@ public final class FormStore {
     }
 
     public boolean insertInstance(String namespace, String actor, String id, String releaseId, String requestKey) {
-        return jdbc.sql("""
-                INSERT INTO form_instance (id, namespace, actor, release_id, start_key, row_version)
-                VALUES (?, ?, ?, ?, ?, 1)
-                ON CONFLICT (namespace, actor, start_key) DO NOTHING
-                """).params(id, namespace, actor, releaseId, requestKey).update() == 1;
+        return JdbcInsert.ifAbsent(
+                        template,
+                        "uk_form_instance_start",
+                        () -> jdbc.sql("""
+                            INSERT INTO form_instance (id, namespace, actor, release_id, start_key, row_version)
+                            VALUES (?, ?, ?, ?, ?, 1)
+                            """)
+                                .params(id, namespace, actor, releaseId, requestKey)
+                                .update())
+                == 1;
     }
 
     public Optional<Instance> byStartKey(String namespace, String actor, String key) {
@@ -269,11 +285,11 @@ public final class FormStore {
     public Map<String, Map<String, Value>> values(String instanceId) {
         Map<String, Map<String, Value>> values = new LinkedHashMap<>();
         jdbc.sql("""
-                SELECT v.item_key, f.field_key, v.value_json, v.value_origin FROM form_instance_value v
-                JOIN form_field_version fv ON fv.id = v.field_version_id
-                JOIN form_field f ON f.id = fv.field_id
-                WHERE v.instance_id = ? ORDER BY v.item_key, f.field_key
-                """)
+            SELECT v.item_key, f.field_key, v.value_json, v.value_origin FROM form_instance_value v
+            JOIN form_field_version fv ON fv.id = v.field_version_id
+            JOIN form_field f ON f.id = fv.field_id
+            WHERE v.instance_id = ? ORDER BY v.item_key, f.field_key
+            """)
                 .param(instanceId)
                 .query((rs, _) -> {
                     values.computeIfAbsent(rs.getString("item_key"), ignored -> new LinkedHashMap<>())
@@ -305,9 +321,9 @@ public final class FormStore {
 
     public void insertValue(String id, String item, String fieldVersionId, JsonNode value, Origin origin) {
         jdbc.sql("""
-                INSERT INTO form_instance_value (instance_id, item_key, field_version_id, value_json, value_origin)
-                VALUES (?, ?, ?, ?, ?)
-                """)
+            INSERT INTO form_instance_value (instance_id, item_key, field_version_id, value_json, value_origin)
+            VALUES (?, ?, ?, ?, ?)
+            """)
                 .params(id, item, fieldVersionId, json.writeValueAsString(value), origin.name())
                 .update();
     }
@@ -319,9 +335,9 @@ public final class FormStore {
                     .update();
         } else {
             jdbc.sql("""
-                    UPDATE form_instance SET row_version = row_version + 1, submit_key = ?,
-                        submitted_at = CURRENT_TIMESTAMP WHERE id = ?
-                    """).params(submitKey, id).update();
+                UPDATE form_instance SET row_version = row_version + 1, submit_key = ?,
+                    submitted_at = CURRENT_TIMESTAMP WHERE id = ?
+                """).params(submitKey, id).update();
         }
     }
 

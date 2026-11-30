@@ -16,6 +16,7 @@
 package io.github.loadup.modules.upms.infrastructure.repository;
 
 import io.github.loadup.commons.util.IdUtils;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.modules.upms.domain.gateway.UserOAuthBindingGateway;
 import io.github.loadup.modules.upms.domain.model.UserOAuthBinding;
 import io.github.loadup.modules.upms.infrastructure.converter.UserOAuthBindingConverter;
@@ -65,17 +66,21 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
             row.setCreatedAt(now);
         }
         row.setUpdatedAt(now);
-        int affected = jdbc.update("""
+        var values = new BeanPropertySqlParameterSource(row);
+        int affected = JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
             INSERT INTO upms_user_oauth_binding (id, user_id, provider, open_id, union_id,
                 nickname, avatar, access_token, refresh_token, expires_at, bound_at, created_at, updated_at, deleted)
             VALUES (:id, :userId, :provider, :openId, :unionId, :nickname, :avatar,
                 :accessToken, :refreshToken, :expiresAt, :boundAt, :createdAt, :updatedAt, FALSE)
-            ON CONFLICT (id) DO UPDATE SET user_id = EXCLUDED.user_id, provider = EXCLUDED.provider,
-                open_id = EXCLUDED.open_id, union_id = EXCLUDED.union_id, nickname = EXCLUDED.nickname,
-                avatar = EXCLUDED.avatar, access_token = EXCLUDED.access_token, refresh_token = EXCLUDED.refresh_token,
-                expires_at = EXCLUDED.expires_at, bound_at = EXCLUDED.bound_at, updated_at = EXCLUDED.updated_at
-            WHERE upms_user_oauth_binding.deleted = FALSE
-            """, new BeanPropertySqlParameterSource(row));
+            """, values);
+        if (affected == 0) {
+            affected = jdbc.update("""
+                UPDATE upms_user_oauth_binding SET user_id = :userId, provider = :provider, open_id = :openId,
+                    union_id = :unionId, nickname = :nickname, avatar = :avatar, access_token = :accessToken,
+                    refresh_token = :refreshToken, expires_at = :expiresAt, bound_at = :boundAt, updated_at = :updatedAt
+                WHERE id = :id AND deleted = FALSE
+                """, values);
+        }
         if (affected != 1) {
             throw new IllegalStateException("OAuth binding was not saved");
         }
@@ -84,8 +89,8 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
 
     @Override
     public Optional<UserOAuthBinding> findByProviderAndOpenId(String provider, String openId) {
-        return queries.sql(
-                        "SELECT * FROM upms_user_oauth_binding WHERE deleted = FALSE AND provider = :provider AND open_id = :open_id")
+        return queries.sql("SELECT * FROM upms_user_oauth_binding WHERE deleted = FALSE AND provider = :provider AND"
+                        + " open_id = :open_id")
                 .param("provider", provider)
                 .param("open_id", openId)
                 .query(UserOAuthBindingDO.class)
@@ -107,8 +112,8 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
 
     @Override
     public Optional<UserOAuthBinding> findByUserIdAndProvider(String userId, String provider) {
-        return queries.sql(
-                        "SELECT * FROM upms_user_oauth_binding WHERE deleted = FALSE AND user_id = :user_id AND provider = :provider")
+        return queries.sql("SELECT * FROM upms_user_oauth_binding WHERE deleted = FALSE AND user_id = :user_id AND"
+                        + " provider = :provider")
                 .param("user_id", userId)
                 .param("provider", provider)
                 .query(UserOAuthBindingDO.class)

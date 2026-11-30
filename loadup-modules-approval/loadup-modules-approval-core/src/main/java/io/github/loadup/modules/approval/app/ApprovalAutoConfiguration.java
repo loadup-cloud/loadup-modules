@@ -36,7 +36,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -49,7 +49,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ApprovalAutoConfiguration {
     @Bean
     ApprovalStore approvalStore(DataSource source) {
-        return new ApprovalStore(JdbcClient.create(source));
+        return new ApprovalStore(new JdbcTemplate(source));
     }
 
     @Bean

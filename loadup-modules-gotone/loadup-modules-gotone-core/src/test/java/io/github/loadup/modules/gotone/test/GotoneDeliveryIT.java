@@ -72,7 +72,7 @@ import org.springframework.transaction.support.TransactionTemplate;
         properties = {
             "loadup.task.worker-enabled=false",
             "loadup.database.schema=gotone_it",
-            "loadup.flyway.locations=classpath:db/migration/modules/inbox,classpath:db/migration/modules/gotone",
+            "loadup.flyway.locations=classpath:db/{vendor}/migration/modules/inbox,classpath:db/{vendor}/migration/modules/gotone",
             "GOTONE_SECRET_TEST=fixture"
         })
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)

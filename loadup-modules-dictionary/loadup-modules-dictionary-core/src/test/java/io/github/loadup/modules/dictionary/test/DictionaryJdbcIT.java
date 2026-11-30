@@ -43,7 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
         classes = DictionaryJdbcIT.Application.class,
         properties = {
             "loadup.database.schema=dictionary_it",
-            "loadup.flyway.locations=classpath:db/migration/framework/dictionary"
+            "loadup.flyway.locations=classpath:db/{vendor}/migration/framework/dictionary"
         })
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 class DictionaryJdbcIT {

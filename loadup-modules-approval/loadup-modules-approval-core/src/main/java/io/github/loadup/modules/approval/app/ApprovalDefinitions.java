@@ -74,23 +74,21 @@ final class ApprovalDefinitions {
             }
             rules.validateSpec(app, input, false);
             String id = ApprovalStore.id();
-            int changed = store.sql(
-                            """
-                            INSERT INTO approval_definition
-                              (id, app_code, flow_key, version, name, status, spec_jsonb, spec_hash, revision, created_by, updated_by)
-                            VALUES (?, ?, ?, ?, ?, 'DRAFT', CAST(? AS jsonb), ?, 1, ?, ?)
-                            ON CONFLICT DO NOTHING
-                            """,
-                            id,
-                            app,
-                            flow,
-                            store.nextDefinitionVersion(app, flow),
-                            input.name(),
-                            store.json(input),
-                            store.hash(input),
-                            caller.subject(),
-                            caller.subject())
-                    .update();
+            int changed = store.insertIfAbsent(
+                    """
+                    INSERT INTO approval_definition
+                      (id, app_code, flow_key, version, name, status, spec_jsonb, spec_hash, revision, created_by, updated_by)
+                    VALUES (?, ?, ?, ?, ?, 'DRAFT', ?, ?, 1, ?, ?)
+                    """,
+                    id,
+                    app,
+                    flow,
+                    store.nextDefinitionVersion(app, flow),
+                    input.name(),
+                    store.json(input),
+                    store.hash(input),
+                    caller.subject(),
+                    caller.subject());
             if (changed == 0) {
                 throw error(APPROVAL_CONFLICT, "该流程已有待编辑草稿");
             }
@@ -102,9 +100,9 @@ final class ApprovalDefinitions {
         rules.validateSpec(app, spec, false);
         return edit(caller, app, id, revision, Status.DRAFT, current -> {
             store.sql("""
-                    UPDATE approval_definition SET name = ?, spec_jsonb = CAST(? AS jsonb), spec_hash = ?,
-                      revision = revision + 1, updated_by = ? WHERE id = ?
-                    """, spec.name(), store.json(spec), store.hash(spec), caller.subject(), id)
+                UPDATE approval_definition SET name = ?, spec_jsonb = ?, spec_hash = ?,
+                  revision = revision + 1, updated_by = ? WHERE id = ?
+                """, spec.name(), store.json(spec), store.hash(spec), caller.subject(), id)
                     .update();
         });
     }
@@ -113,15 +111,15 @@ final class ApprovalDefinitions {
         return edit(caller, app, id, revision, Status.DRAFT, current -> {
             rules.validateSpec(app, current.spec(), true);
             store.sql("""
-                    UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
-                      revision = revision + 1, updated_by = ?
-                    WHERE app_code = ? AND flow_key = ? AND status = 'ACTIVE'
-                    """, caller.subject(), caller.subject(), app, current.flowKey())
+                UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
+                  revision = revision + 1, updated_by = ?
+                WHERE app_code = ? AND flow_key = ? AND status = 'ACTIVE'
+                """, caller.subject(), caller.subject(), app, current.flowKey())
                     .update();
             store.sql("""
-                    UPDATE approval_definition SET status = 'ACTIVE', published_at = now(), published_by = ?,
-                      revision = revision + 1, updated_by = ? WHERE id = ?
-                    """, caller.subject(), caller.subject(), id).update();
+                UPDATE approval_definition SET status = 'ACTIVE', published_at = now(), published_by = ?,
+                  revision = revision + 1, updated_by = ? WHERE id = ?
+                """, caller.subject(), caller.subject(), id).update();
         });
     }
 
@@ -134,9 +132,9 @@ final class ApprovalDefinitions {
                 Status.ACTIVE,
                 current ->
                         store.sql("""
-                UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
-                  revision = revision + 1, updated_by = ? WHERE id = ?
-                """, caller.subject(), caller.subject(), id).update());
+                            UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
+                              revision = revision + 1, updated_by = ? WHERE id = ?
+                            """, caller.subject(), caller.subject(), id).update());
     }
 
     private Definition edit(

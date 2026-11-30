@@ -66,6 +66,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -84,7 +85,7 @@ public class GotoneAutoConfiguration {
 
     @Bean
     GotoneConfigurationStore gotoneConfigurationStore(
-            JdbcClient jdbc, JdbcAggregateTemplate aggregates, GotoneRows rows, JsonMapper json) {
+            NamedParameterJdbcTemplate jdbc, JdbcAggregateTemplate aggregates, GotoneRows rows, JsonMapper json) {
         return new GotoneConfigurationStore(jdbc, aggregates, rows, json);
     }
 

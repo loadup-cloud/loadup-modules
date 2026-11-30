@@ -20,6 +20,7 @@ import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.INVA
 import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.REQUEST_CONFLICT;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Route;
@@ -37,6 +38,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,14 +47,16 @@ import tools.jackson.databind.json.JsonMapper;
 public final class GotoneConfigurationStore {
     private static final TypeReference<Map<String, String>> FIELDS = new TypeReference<>() {};
     private static final TypeReference<List<String>> PARAMETERS = new TypeReference<>() {};
+    private final NamedParameterJdbcTemplate writes;
     private final JdbcClient jdbc;
     private final JdbcAggregateTemplate aggregates;
     private final GotoneRows rows;
     private final JsonMapper json;
 
     public GotoneConfigurationStore(
-            JdbcClient jdbc, JdbcAggregateTemplate aggregates, GotoneRows rows, JsonMapper json) {
-        this.jdbc = jdbc;
+            NamedParameterJdbcTemplate jdbc, JdbcAggregateTemplate aggregates, GotoneRows rows, JsonMapper json) {
+        this.writes = jdbc;
+        this.jdbc = JdbcClient.create(jdbc);
         this.aggregates = aggregates;
         this.rows = rows;
         this.json = json;
@@ -127,8 +132,8 @@ public final class GotoneConfigurationStore {
 
     public List<Route> drafts(String actor) {
         return jdbc
-                .sql(
-                        "SELECT * FROM gotone_service_draft WHERE actor = :actor AND config IS NOT NULL ORDER BY updated_at DESC")
+                .sql("SELECT * FROM gotone_service_draft WHERE actor = :actor AND config IS NOT NULL ORDER BY"
+                        + " updated_at DESC")
                 .param("actor", actor)
                 .query(GotoneServiceDraftDO.class)
                 .list()
@@ -139,18 +144,22 @@ public final class GotoneConfigurationStore {
 
     public void saveDraft(Route route, String actor) {
         var draft = rows.create(new GotoneServiceDraftDO());
-        jdbc.sql("""
-                    INSERT INTO gotone_service_draft (id, service_code, actor, config, created_at, updated_at)
-                    VALUES (:id, :code, :actor, :config, :now, :now)
-                    ON CONFLICT (service_code, actor) DO UPDATE
-                    SET config = EXCLUDED.config, updated_at = EXCLUDED.updated_at
-                    """)
-                .param("id", draft.getId())
-                .param("code", route.serviceCode())
-                .param("actor", actor)
-                .param("config", json.writeValueAsString(route))
-                .param("now", draft.getCreatedAt())
-                .update();
+        var values = new MapSqlParameterSource()
+                .addValue("id", draft.getId())
+                .addValue("code", route.serviceCode())
+                .addValue("actor", actor)
+                .addValue("config", json.writeValueAsString(route))
+                .addValue("now", draft.getCreatedAt());
+        int inserted = JdbcInsert.ifAbsent(writes, "uk_gotone_service_draft", """
+            INSERT INTO gotone_service_draft (id, service_code, actor, config, created_at, updated_at)
+            VALUES (:id, :code, :actor, :config, :now, :now)
+            """, values);
+        if (inserted == 0) {
+            writes.update("""
+                UPDATE gotone_service_draft SET config = :config, updated_at = :now
+                WHERE service_code = :code AND actor = :actor
+                """, values);
+        }
     }
 
     public Route publish(Route route, String actor) {
@@ -297,8 +306,8 @@ public final class GotoneConfigurationStore {
 
     public void saveSmsBinding(SmsBinding binding) {
         var mapping = jdbc.sql("""
-                    SELECT * FROM gotone_service_channel_map WHERE service_code = :code AND revision = :revision AND channel = :channel FOR UPDATE
-                    """)
+            SELECT * FROM gotone_service_channel_map WHERE service_code = :code AND revision = :revision AND channel = :channel FOR UPDATE
+            """)
                 .param("code", binding.serviceCode())
                 .param("revision", binding.revision())
                 .param("channel", Channel.SMS.name())
@@ -364,7 +373,8 @@ public final class GotoneConfigurationStore {
 
     private Revision revision(String code, int number) {
         var mappings = jdbc.sql(
-                        "SELECT * FROM gotone_service_channel_map WHERE service_code = :code AND revision = :revision ORDER BY channel")
+                        "SELECT * FROM gotone_service_channel_map WHERE service_code = :code AND revision = :revision"
+                                + " ORDER BY channel")
                 .param("code", code)
                 .param("revision", number)
                 .query(GotoneServiceChannelMapDO.class)
