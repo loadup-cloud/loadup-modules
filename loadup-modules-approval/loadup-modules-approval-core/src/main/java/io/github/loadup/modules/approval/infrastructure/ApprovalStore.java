@@ -22,10 +22,12 @@ import static io.github.loadup.modules.approval.client.Approval.Definition;
 import static io.github.loadup.modules.approval.client.Approval.Instance;
 import static io.github.loadup.modules.approval.client.Approval.Rule;
 import static io.github.loadup.modules.approval.client.Approval.Spec;
+import static io.github.loadup.modules.approval.client.Approval.Start;
 import static io.github.loadup.modules.approval.client.Approval.Status;
 import static io.github.loadup.modules.approval.client.Approval.Step;
 
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -37,7 +39,6 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.core.type.TypeReference;
@@ -57,10 +58,9 @@ public final class ApprovalStore {
         this.template = template;
         this.ids = ids;
         this.jdbc = JdbcClient.create(template);
-        String vendor = template.execute((ConnectionCallback<String>)
-                connection -> connection.getMetaData().getDatabaseProductName());
+        JdbcDialect dialect = JdbcDialect.detect(template);
         String lockRow = "INSERT INTO approval_flow_lock (app_code, flow_key) VALUES (?, ?) ";
-        this.lockFlowSql = "MySQL".equals(vendor)
+        this.lockFlowSql = dialect == JdbcDialect.MYSQL
                 ? lockRow + "ON DUPLICATE KEY UPDATE flow_key = flow_key"
                 : lockRow + "ON CONFLICT (app_code, flow_key) DO UPDATE SET flow_key = EXCLUDED.flow_key";
     }
@@ -69,7 +69,7 @@ public final class ApprovalStore {
         return ids.generate();
     }
 
-    public JdbcClient.StatementSpec sql(String statement, Object... parameters) {
+    private JdbcClient.StatementSpec sql(String statement, Object... parameters) {
         return jdbc.sql(statement).params(Arrays.asList(parameters));
     }
 
@@ -95,8 +95,186 @@ public final class ApprovalStore {
         template.update(lockFlowSql, app, flow);
     }
 
-    public int insertIfAbsent(String statement, Object... parameters) {
-        return JdbcInsert.ifAbsent(template, null, statement, parameters);
+    public boolean insertDraft(String id, String app, String flow, Spec spec, String actor) {
+        return JdbcInsert.ifAbsent(
+                        template,
+                        null,
+                        """
+                INSERT INTO approval_definition
+                  (id, app_code, flow_key, version, name, status, spec_jsonb, spec_hash, revision, created_by, updated_by)
+                VALUES (?, ?, ?, ?, ?, 'DRAFT', ?, ?, 1, ?, ?)
+                """,
+                        id,
+                        app,
+                        flow,
+                        nextDefinitionVersion(app, flow),
+                        spec.name(),
+                        json(spec),
+                        hash(spec),
+                        actor,
+                        actor)
+                != 0;
+    }
+
+    public void updateDraft(String id, Spec spec, String actor) {
+        sql("""
+                UPDATE approval_definition SET name = ?, spec_jsonb = ?, spec_hash = ?,
+                  revision = revision + 1, updated_by = ? WHERE id = ?
+                """, spec.name(), json(spec), hash(spec), actor, id).update();
+    }
+
+    public void publishDefinition(String id, String app, String flow, String actor) {
+        sql("""
+                UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
+                  revision = revision + 1, updated_by = ?
+                WHERE app_code = ? AND flow_key = ? AND status = 'ACTIVE'
+                """, actor, actor, app, flow).update();
+        sql("""
+                UPDATE approval_definition SET status = 'ACTIVE', published_at = now(), published_by = ?,
+                  revision = revision + 1, updated_by = ? WHERE id = ?
+                """, actor, actor, id).update();
+    }
+
+    public void retireDefinition(String id, String actor) {
+        sql("""
+                UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
+                  revision = revision + 1, updated_by = ? WHERE id = ?
+                """, actor, actor, id).update();
+    }
+
+    public Optional<String> businessContentHash(String app, String flow, Business business) {
+        return sql("""
+                SELECT content_hash FROM approval_instance WHERE app_code = ? AND flow_key = ?
+                  AND business_type = ? AND business_id = ? AND business_version = ? LIMIT 1
+                """, app, flow, business.type(), business.id(), business.version())
+                .query(String.class)
+                .optional();
+    }
+
+    public boolean createInstance(
+            String id, Definition definition, String actor, Start command, String key, String digest) {
+        Business business = command.business();
+        return JdbcInsert.ifAbsent(
+                        template,
+                        null,
+                        """
+                INSERT INTO approval_instance
+                  (id, definition_id, app_code, flow_key, business_type, business_id, business_version,
+                   content_hash, title, applicant_id, start_key, request_hash, status, revision)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 1)
+                """,
+                        id,
+                        definition.id(),
+                        definition.appCode(),
+                        command.flowKey(),
+                        business.type(),
+                        business.id(),
+                        business.version(),
+                        business.contentHash(),
+                        command.title(),
+                        actor,
+                        key,
+                        digest)
+                != 0;
+    }
+
+    public void insertSteps(String instanceId, List<Step> steps) {
+        int order = 0;
+        for (Step step : steps) {
+            sql(
+                            """
+                    INSERT INTO approval_instance_step
+                      (id, instance_id, step_key, step_order, step_name, rule_snapshot,
+                       assignee_user_id, assignee_role_id, status, activated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'PENDING' THEN now() END)
+                    """,
+                            step.id(),
+                            instanceId,
+                            step.rule().key(),
+                            ++order,
+                            step.rule().name(),
+                            json(step.rule()),
+                            step.assigneeUserId(),
+                            step.assigneeRoleId(),
+                            step.status().name(),
+                            step.status().name())
+                    .update();
+        }
+    }
+
+    public void assignUser(String stepId, String userId) {
+        sql(
+                        "UPDATE approval_instance_step SET assignee_user_id = ?, assignee_role_id = NULL WHERE id = ?",
+                        userId,
+                        stepId)
+                .update();
+    }
+
+    public void completeStep(String stepId, Status status, String actor) {
+        sql("""
+                UPDATE approval_instance_step SET status = ?, completed_at = now(), completed_by = ? WHERE id = ?
+                """, status.name(), actor, stepId).update();
+    }
+
+    public void activateStep(String stepId) {
+        sql("UPDATE approval_instance_step SET status = 'PENDING', activated_at = now() WHERE id = ?", stepId)
+                .update();
+    }
+
+    public void cancelOpenSteps(String instanceId) {
+        sql("""
+                UPDATE approval_instance_step SET status = 'CANCELLED', completed_at = now()
+                WHERE instance_id = ? AND status IN ('WAITING', 'PENDING')
+                """, instanceId).update();
+    }
+
+    public void advanceInstance(String instanceId, Status status, boolean terminal) {
+        sql("""
+                UPDATE approval_instance SET status = ?, revision = revision + 1,
+                  finished_at = CASE WHEN ? THEN now() ELSE NULL END WHERE id = ?
+                """, status.name(), terminal, instanceId).update();
+    }
+
+    public void bindDeliveryTask(String instanceId, String taskId) {
+        sql("UPDATE approval_instance SET delivery_task_id = ? WHERE id = ?", taskId, instanceId)
+                .update();
+    }
+
+    public void markDelivered(String instanceId) {
+        sql("UPDATE approval_instance SET delivered_at = now() WHERE id = ? AND delivered_at IS NULL", instanceId)
+                .update();
+    }
+
+    public void appendAction(
+            Instance result,
+            String actor,
+            String key,
+            String digest,
+            String action,
+            String stepId,
+            String principal,
+            String reason,
+            List<AssignmentChange> changes) {
+        sql(
+                        """
+                INSERT INTO approval_action
+                  (id, instance_id, step_id, action, actor_id, matched_principal, reason, changes_jsonb,
+                   command_key, command_hash, result_revision, result_jsonb)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                        nextId(),
+                        result.id(),
+                        stepId,
+                        action,
+                        actor,
+                        principal,
+                        reason,
+                        json(changes),
+                        key,
+                        digest,
+                        result.revision(),
+                        json(result))
+                .update();
     }
 
     private Definition definition(ResultSet rs, int row) throws SQLException {

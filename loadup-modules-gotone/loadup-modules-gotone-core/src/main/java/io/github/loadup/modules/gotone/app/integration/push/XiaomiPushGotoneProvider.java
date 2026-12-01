@@ -30,8 +30,10 @@ import tools.jackson.databind.json.JsonMapper;
 public final class XiaomiPushGotoneProvider implements GotoneProvider {
     private static final URI ENDPOINT = URI.create("https://api.xmpush.xiaomi.com/v3/message/regid");
     private final JsonMapper json;
+    private final GotoneHttp http;
 
-    public XiaomiPushGotoneProvider(JsonMapper json) {
+    public XiaomiPushGotoneProvider(GotoneHttp http, JsonMapper json) {
+        this.http = http;
         this.json = json;
     }
 
@@ -84,7 +86,7 @@ public final class XiaomiPushGotoneProvider implements GotoneProvider {
                         ENDPOINT, account, "application/x-www-form-urlencoded", GotoneHttp.form(form), null)
                 .header("Authorization", "key=" + secret)
                 .build();
-        return GotoneHttp.sendJson(account, request, json, XiaomiPushGotoneProvider::outcome);
+        return http.sendJson(account, request, json, XiaomiPushGotoneProvider::outcome);
     }
 
     static Outcome outcome(JsonNode body) {

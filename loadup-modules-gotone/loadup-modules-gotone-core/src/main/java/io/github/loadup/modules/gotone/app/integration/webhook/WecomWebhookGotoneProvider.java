@@ -24,8 +24,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class WecomWebhookGotoneProvider extends RobotWebhookGotoneProvider {
-    public WecomWebhookGotoneProvider(JsonMapper json) {
-        super(json, "qyapi.weixin.qq.com");
+    public WecomWebhookGotoneProvider(GotoneHttp http, JsonMapper json) {
+        super(http, json, "qyapi.weixin.qq.com");
     }
 
     @Override

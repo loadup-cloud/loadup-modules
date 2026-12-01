@@ -32,6 +32,8 @@ API。
 
 Web API 与配置见 [Web 适配说明](loadup-modules-file-web/README.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
+下载返回 File 自有的 `FileDownload`，调用方使用 `try-with-resources` 关闭内容流。结果携带实际读取的存储对象 ID 与字节数，便于调用方校验快照。
+
 ## 模块选择
 
 本目录的 Maven 坐标 `loadup-modules-file` 为聚合 POM。业务接入选择具体 jar，版本由根 BOM 管理：

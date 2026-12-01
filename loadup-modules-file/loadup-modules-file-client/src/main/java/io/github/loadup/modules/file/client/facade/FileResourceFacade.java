@@ -16,7 +16,7 @@
 package io.github.loadup.modules.file.client.facade;
 
 import io.github.loadup.commons.result.PageDTO;
-import io.github.loadup.components.dfs.model.FileDownloadResponse;
+import io.github.loadup.modules.file.client.dto.FileDownload;
 import io.github.loadup.modules.file.client.dto.FileReferenceDTO;
 import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import java.io.InputStream;
@@ -27,7 +27,7 @@ public interface FileResourceFacade {
 
     FileResourceDTO get(String id, String actorId, boolean admin);
 
-    FileDownloadResponse download(String id, String actorId, boolean admin);
+    FileDownload download(String id, String actorId, boolean admin);
 
     PageDTO<FileResourceDTO> list(String actorId, boolean admin, String ownerId, int page, int size);
 
@@ -39,7 +39,9 @@ public interface FileResourceFacade {
 
     void requestDeletion(String id, String actorId, boolean admin);
 
+    /** Clean a batch of committed deletion intents outside a business transaction. */
     int cleanupPending(int limit);
 
+    /** Clean committed deletion intents. Inside a transaction, run after a successful commit. */
     void cleanup(String id);
 }

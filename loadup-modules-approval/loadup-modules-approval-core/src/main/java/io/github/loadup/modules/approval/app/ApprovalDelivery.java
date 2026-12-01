@@ -76,9 +76,7 @@ final class ApprovalDelivery implements TaskHandler {
             // Applications without push delivery read outcomes through the instance interface.
             return;
         }
-        store.sql("""
-                UPDATE approval_instance SET delivered_at = now() WHERE id = ? AND delivered_at IS NULL
-                """, event.instanceId()).update();
+        store.markDelivered(event.instanceId());
     }
 
     private void send(Outcome event, ApprovalProperties.Webhook target) throws Exception {

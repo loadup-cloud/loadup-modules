@@ -11,7 +11,7 @@
 <dependency><groupId>io.github.loadup-cloud</groupId><artifactId>loadup-components-dfs-binder-local</artifactId></dependency>
 ```
 
-模块依赖 `loadup-modules-file-core`、Scheduler API 和 PostgreSQL `DataSource`；Flyway 执行
+模块编译依赖 `loadup-modules-file-client` 和 Scheduler API。宿主装配 `FileResourceFacade`，默认实现由 `loadup-modules-file-core` 提供。使用和 File 相同的 `DataSource`，Flyway 执行
 `V20261003000002__create_transfer_task.sql`。导入源文件应先由文件资源模块上传。`loadup.modules.transfer.enabled: false`
 可关闭自动装配；HTTP 端点由 `loadup-modules-transfer-web` 单独提供。多节点部署须配置共享 DFS binder，并选择一个 Scheduler
 binder；本地 @Scheduled 不需要独立 Server。

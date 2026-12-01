@@ -74,22 +74,8 @@ final class ApprovalDefinitions {
             }
             rules.validateSpec(app, input, false);
             String id = store.nextId();
-            int changed = store.insertIfAbsent(
-                    """
-                    INSERT INTO approval_definition
-                      (id, app_code, flow_key, version, name, status, spec_jsonb, spec_hash, revision, created_by, updated_by)
-                    VALUES (?, ?, ?, ?, ?, 'DRAFT', ?, ?, 1, ?, ?)
-                    """,
-                    id,
-                    app,
-                    flow,
-                    store.nextDefinitionVersion(app, flow),
-                    input.name(),
-                    store.json(input),
-                    store.hash(input),
-                    caller.subject(),
-                    caller.subject());
-            if (changed == 0) {
+            boolean created = store.insertDraft(id, app, flow, input, caller.subject());
+            if (!created) {
                 throw error(APPROVAL_CONFLICT, "该流程已有待编辑草稿");
             }
             return get(app, id);
@@ -98,43 +84,18 @@ final class ApprovalDefinitions {
 
     Definition save(Caller caller, String app, String id, long revision, Spec spec) {
         rules.validateSpec(app, spec, false);
-        return edit(caller, app, id, revision, Status.DRAFT, current -> {
-            store.sql("""
-                UPDATE approval_definition SET name = ?, spec_jsonb = ?, spec_hash = ?,
-                  revision = revision + 1, updated_by = ? WHERE id = ?
-                """, spec.name(), store.json(spec), store.hash(spec), caller.subject(), id)
-                    .update();
-        });
+        return edit(caller, app, id, revision, Status.DRAFT, current -> store.updateDraft(id, spec, caller.subject()));
     }
 
     Definition publish(Caller caller, String app, String id, long revision) {
         return edit(caller, app, id, revision, Status.DRAFT, current -> {
             rules.validateSpec(app, current.spec(), true);
-            store.sql("""
-                UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
-                  revision = revision + 1, updated_by = ?
-                WHERE app_code = ? AND flow_key = ? AND status = 'ACTIVE'
-                """, caller.subject(), caller.subject(), app, current.flowKey())
-                    .update();
-            store.sql("""
-                UPDATE approval_definition SET status = 'ACTIVE', published_at = now(), published_by = ?,
-                  revision = revision + 1, updated_by = ? WHERE id = ?
-                """, caller.subject(), caller.subject(), id).update();
+            store.publishDefinition(id, app, current.flowKey(), caller.subject());
         });
     }
 
     Definition retire(Caller caller, String app, String id, long revision) {
-        return edit(
-                caller,
-                app,
-                id,
-                revision,
-                Status.ACTIVE,
-                current ->
-                        store.sql("""
-                            UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
-                              revision = revision + 1, updated_by = ? WHERE id = ?
-                            """, caller.subject(), caller.subject(), id).update());
+        return edit(caller, app, id, revision, Status.ACTIVE, current -> store.retireDefinition(id, caller.subject()));
     }
 
     private Definition edit(

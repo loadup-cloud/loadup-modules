@@ -29,8 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 public final class FeishuWebhookGotoneProvider extends RobotWebhookGotoneProvider {
     private final Clock clock;
 
-    public FeishuWebhookGotoneProvider(JsonMapper json, Clock clock) {
-        super(json, "open.feishu.cn");
+    public FeishuWebhookGotoneProvider(GotoneHttp http, JsonMapper json, Clock clock) {
+        super(http, json, "open.feishu.cn");
         this.clock = clock;
     }
 

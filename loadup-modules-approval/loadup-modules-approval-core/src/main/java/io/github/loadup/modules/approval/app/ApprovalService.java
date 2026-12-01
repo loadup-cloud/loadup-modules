@@ -185,8 +185,7 @@ final class ApprovalService implements ApprovalFacade {
             String app, Rule rule, String search, int offset, int limit, java.util.function.Predicate<Person> allowed) {
         page(offset, limit);
         String query = search == null ? "" : search.toLowerCase(Locale.ROOT);
-        return directory
-                .people(app)
+        return rules.candidates(app, rule)
                 .filter(person -> rules.matches(rule, person))
                 .filter(allowed)
                 .filter(person -> person.label().toLowerCase(Locale.ROOT).contains(query)
@@ -232,60 +231,19 @@ final class ApprovalService implements ApprovalFacade {
             String id = store.nextId();
             List<Step> steps = assignAtStart(app, definition.spec(), selected);
             require(rules.viable(app, definition.spec(), caller.subject(), steps, null, null), "候选审批人无法满足流程规则");
-            var earlierHash = store.sql("""
-                SELECT content_hash FROM approval_instance WHERE app_code = ? AND flow_key = ?
-                  AND business_type = ? AND business_id = ? AND business_version = ? LIMIT 1
-                """, app, command.flowKey(), business.type(), business.id(), business.version())
-                    .query(String.class)
-                    .optional();
+            var earlierHash = store.businessContentHash(app, command.flowKey(), business);
             if (earlierHash.isPresent() && !earlierHash.get().equals(business.contentHash())) {
                 throw error(APPROVAL_CONFLICT, "同一业务版本已绑定不同的内容摘要");
             }
-            int created = store.insertIfAbsent(
-                    """
-                    INSERT INTO approval_instance
-                      (id, definition_id, app_code, flow_key, business_type, business_id, business_version,
-                       content_hash, title, applicant_id, start_key, request_hash, status, revision)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 1)
-                    """,
-                    id,
-                    definition.id(),
-                    app,
-                    command.flowKey(),
-                    business.type(),
-                    business.id(),
-                    business.version(),
-                    business.contentHash(),
-                    command.title(),
-                    caller.subject(),
-                    key,
-                    digest);
-            if (created == 0) {
+            boolean created = store.createInstance(id, definition, caller.subject(), command, key, digest);
+            if (!created) {
                 return store.byStartKey(app, key)
                         .map(record -> sameRequest(record, caller, key, digest))
                         .orElseThrow(() -> error(APPROVAL_CONFLICT, "同一业务版本已有待审申请"));
             }
-            int order = 0;
+            store.insertSteps(id, steps);
             List<AssignmentChange> initial = new ArrayList<>();
             for (Step step : steps) {
-                store.sql(
-                                """
-                                INSERT INTO approval_instance_step
-                                  (id, instance_id, step_key, step_order, step_name, rule_snapshot,
-                                   assignee_user_id, assignee_role_id, status, activated_at)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'PENDING' THEN now() END)
-                                """,
-                                step.id(),
-                                id,
-                                step.rule().key(),
-                                ++order,
-                                step.rule().name(),
-                                store.json(step.rule()),
-                                step.assigneeUserId(),
-                                step.assigneeRoleId(),
-                                step.status().name(),
-                                step.status().name())
-                        .update();
                 initial.add(new AssignmentChange(
                         step.rule().key(), null, null, step.assigneeUserId(), step.assigneeRoleId()));
             }
@@ -502,12 +460,7 @@ final class ApprovalService implements ApprovalFacade {
                             continue;
                         }
                         Step step = updated.get(index);
-                        store.sql(
-                                        "UPDATE approval_instance_step SET assignee_user_id = ?, assignee_role_id ="
-                                                + " NULL WHERE id = ?",
-                                        step.assigneeUserId(),
-                                        step.id())
-                                .update();
+                        store.assignUser(step.id(), step.assigneeUserId());
                     }
                     return new Mutation(Status.PENDING, "ASSIGNEE_CHANGED", null, null, command.reason(), changes);
                 });
@@ -538,26 +491,19 @@ final class ApprovalService implements ApprovalFacade {
                         rules.viable(app, spec, instance.applicantId(), steps, stepId, caller.subject()),
                         "此决定会使后续步骤无法满足审批人规则，请先调整人选");
             }
-            store.sql("""
-                UPDATE approval_instance_step SET status = ?, completed_at = now(), completed_by = ? WHERE id = ?
-                """, approved ? "APPROVED" : "REJECTED", caller.subject(), stepId)
-                    .update();
+            store.completeStep(stepId, approved ? Status.APPROVED : Status.REJECTED, caller.subject());
             Status status = Status.REJECTED;
             if (approved) {
                 var next = steps.stream()
                         .filter(item -> item.status() == Status.WAITING)
                         .findFirst();
                 status = next.map(item -> {
-                            store.sql(
-                                            "UPDATE approval_instance_step SET status = 'PENDING', activated_at ="
-                                                    + " now() WHERE id = ?",
-                                            item.id())
-                                    .update();
+                            store.activateStep(item.id());
                             return Status.PENDING;
                         })
                         .orElse(Status.APPROVED);
             } else {
-                cancel(id);
+                store.cancelOpenSteps(id);
             }
             String principal =
                     step.assigneeUserId() == null ? "ROLE:" + step.assigneeRoleId() : "USER:" + caller.subject();
@@ -585,7 +531,7 @@ final class ApprovalService implements ApprovalFacade {
                     || !spec(record).allowWithdraw()) {
                 throw error(APPROVAL_FORBIDDEN, "当前申请不允许撤回");
             }
-            cancel(id);
+            store.cancelOpenSteps(id);
             return new Mutation(Status.WITHDRAWN, "WITHDRAWN", null, null, reason, List.of());
         });
     }
@@ -654,10 +600,7 @@ final class ApprovalService implements ApprovalFacade {
 
             Mutation result = operation.apply(record, store.steps(id));
             boolean terminal = result.status() != Status.PENDING;
-            store.sql("""
-                UPDATE approval_instance SET status = ?, revision = revision + 1,
-                  finished_at = CASE WHEN ? THEN now() ELSE NULL END WHERE id = ?
-                """, result.status().name(), terminal, id).update();
+            store.advanceInstance(id, result.status(), terminal);
             Instance updated = get(app, id, false).instance();
             if (terminal) {
                 Outcome event = new Outcome(
@@ -671,8 +614,7 @@ final class ApprovalService implements ApprovalFacade {
                         updated.status(),
                         updated.finishedAt());
                 String taskId = tasks.submit(TaskSubmission.immediate(OUTCOME_TASK, id, store.json(event)));
-                store.sql("UPDATE approval_instance SET delivery_task_id = ? WHERE id = ?", taskId, id)
-                        .update();
+                store.bindDeliveryTask(id, taskId);
             }
             if (!terminal) {
                 store.steps(id).stream()
@@ -708,33 +650,7 @@ final class ApprovalService implements ApprovalFacade {
             String principal,
             String reason,
             List<AssignmentChange> changes) {
-        store.sql(
-                        """
-                        INSERT INTO approval_action
-                          (id, instance_id, step_id, action, actor_id, matched_principal, reason, changes_jsonb,
-                           command_key, command_hash, result_revision, result_jsonb)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        store.nextId(),
-                        result.id(),
-                        stepId,
-                        action,
-                        caller.subject(),
-                        principal,
-                        reason,
-                        store.json(changes),
-                        key,
-                        digest,
-                        result.revision(),
-                        store.json(result))
-                .update();
-    }
-
-    private void cancel(String id) {
-        store.sql("""
-            UPDATE approval_instance_step SET status = 'CANCELLED', completed_at = now()
-            WHERE instance_id = ? AND status IN ('WAITING', 'PENDING')
-            """, id).update();
+        store.appendAction(result, caller.subject(), key, digest, action, stepId, principal, reason, changes);
     }
 
     private Step openStep(List<Step> steps, String key) {

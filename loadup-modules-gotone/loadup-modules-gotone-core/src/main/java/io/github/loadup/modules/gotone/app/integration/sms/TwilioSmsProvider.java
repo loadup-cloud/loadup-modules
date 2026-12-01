@@ -30,8 +30,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 public final class TwilioSmsProvider implements GotoneProvider {
     private final JsonMapper json;
+    private final GotoneHttp http;
 
-    public TwilioSmsProvider(JsonMapper json) {
+    public TwilioSmsProvider(GotoneHttp http, JsonMapper json) {
+        this.http = http;
         this.json = json;
     }
 
@@ -74,7 +76,7 @@ public final class TwilioSmsProvider implements GotoneProvider {
                 "Body",
                 work.snapshot().fields().get("body")));
         try {
-            var response = GotoneHttp.send(
+            var response = http.send(
                     account,
                     GotoneHttp.post(endpoint, account, "application/x-www-form-urlencoded", body, work.id())
                             .header("Authorization", "Basic " + auth)

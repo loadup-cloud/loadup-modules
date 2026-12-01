@@ -27,10 +27,10 @@ sequenceDiagram
 `file_resource` 记录业务 ID 与 DFS storage ID、所有者、文件名、大小、类型、provider、状态和时间戳，不含 `tenant_id` 行列；
 `file_resource_reference` 记录业务引用，唯一键避免同一关联重复。引用增加与删除申请都先锁定文件行，再检查状态或引用计数，从而阻止“删除检查后又加引用”的竞态。
 
-上传先完成 DFS 写入，再写 PostgreSQL；PostgreSQL 失败时尝试补偿删除 DFS 对象。如果补偿删除也失败，原异常附带清理异常，需按
-DFS 运维手段清理孤儿对象。删除先在数据库事务内由 `ACTIVE` 变为 `PENDING_DELETE`，提交后清理 DFS，再置 `DELETED`
-。清理失败保留待处理状态，`cleanupPending` 可重试。若 DFS 对象已不存在，binder 的幂等删除仍可完成状态收敛。跨 PostgreSQL 与
-DFS 不承诺原子事务。
+上传先完成 DFS 写入，再保存元数据。元数据写入失败或所属事务回滚时，File 尝试补偿删除 DFS 对象。
+事务内请求清理时，File 在提交后从事务外读取已提交的记录，再删除 DFS 对象并置为 `DELETED`。
+清理失败保留 `PENDING_DELETE`，可通过 `cleanupPending` 重试。批量清理在业务事务外运行，只处理已提交的删除意图。
+若上传补偿失败，按日志中的 DFS 对象 ID 核查并清理孤儿对象。
 
 ## 安全与部署
 

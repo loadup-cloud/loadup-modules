@@ -81,4 +81,6 @@ public interface RoleGateway {
 
     /** Count users by role ID */
     long countUsersByRoleId(String roleId);
+
+    List<String> listMemberIds(String roleId, String afterUserId, int limit);
 }

@@ -32,6 +32,11 @@ Webhook 限定在原目标账号，SMS 和 Email 可以重新选择账号。响�
 `UNKNOWN`。管理员可登记核对结果，只有确认失败且仍在有效期内的投递可以重试。工作者的尝试序号保护结果更新。请求查询时对账 Task
 已耗尽的记录。状态明细只展示脱敏目标、失败码与供应商回执。
 
+HTTP 渠道共享由 Spring 管理的传输客户端，按连接超时复用连接，以 1 MiB 为响应解析上限。
+请求和投递截止时间、供应商结果分类及重试仍由渠道与投递处理器管理。
+
+短信、Push、Webhook 和 SMTP 各自装配供应商实现。`GotoneAutoConfiguration` 收集 `GotoneProvider` 并装配投递用例，共享 HTTP 传输由主配置提供。
+
 Gotone 保管站内信模板和投递记录。`IN_APP` Handler 以 `deliveryId` 作为幂等键调用 `inbox-client` 的 `InboxReceiver`，在同一
 JDBC 事务标记 `SENT`。收件人消息副本及已读、归档状态归 Inbox 模块。 [Inbox 模块](../loadup-modules-inbox/README.md)
 

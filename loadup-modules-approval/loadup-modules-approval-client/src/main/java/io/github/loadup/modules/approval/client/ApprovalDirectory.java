@@ -29,6 +29,11 @@ public interface ApprovalDirectory {
 
     Stream<Person> people(String app);
 
+    /** Enumerate active people for a required role. The default supports custom directories. */
+    default Stream<Person> peopleInRole(String app, String roleId) {
+        return people(app).filter(person -> person.roleIds().contains(roleId));
+    }
+
     List<Option> search(String app, DirectoryType type, String query, int offset, int limit);
 
     boolean exists(String app, DirectoryType type, String id);

@@ -18,13 +18,14 @@ package io.github.loadup.modules.file.app.service;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
-import io.github.loadup.components.dfs.model.FileDownloadResponse;
 import io.github.loadup.components.dfs.model.FileMetadata;
 import io.github.loadup.components.dfs.model.FileUploadRequest;
 import io.github.loadup.modules.file.app.converter.FileDTOConverter;
+import io.github.loadup.modules.file.client.dto.FileDownload;
 import io.github.loadup.modules.file.client.dto.FileReferenceDTO;
 import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import io.github.loadup.modules.file.client.error.FileResultCodeEnum;
@@ -35,10 +36,18 @@ import io.github.loadup.modules.file.domain.model.FileResource;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 public class FileResourceService implements FileResourceFacade {
     private final Clock clock;
@@ -46,14 +55,22 @@ public class FileResourceService implements FileResourceFacade {
     private final FileDTOConverter converter;
     private final FileResourceGateway repository;
     private final DfsTemplate dfs;
+    private final TransactionTemplate outsideTransaction;
 
     public FileResourceService(
-            FileResourceGateway repository, DfsTemplate dfs, FileDTOConverter converter, Clock clock, IdGenerator ids) {
+            FileResourceGateway repository,
+            DfsTemplate dfs,
+            FileDTOConverter converter,
+            Clock clock,
+            IdGenerator ids,
+            PlatformTransactionManager transactionManager) {
         this.clock = clock;
         this.ids = ids;
         this.converter = converter;
         this.repository = repository;
         this.dfs = dfs;
+        this.outsideTransaction = new TransactionTemplate(transactionManager);
+        this.outsideTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
     }
 
     private static void authorize(FileResource file, String actorId, boolean admin) {
@@ -91,6 +108,7 @@ public class FileResourceService implements FileResourceFacade {
         String type =
                 contentType == null || contentType.isBlank() ? "application/octet-stream" : required(contentType, 255);
         String id = ids.generate();
+        boolean transactional = hasTransactionSynchronization();
         FileMetadata stored = dfs.upload(
                 new FileUploadRequest(safeName, content, size, type, "resources/" + UUID.randomUUID(), Map.of()));
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
@@ -99,14 +117,80 @@ public class FileResourceService implements FileResourceFacade {
         try {
             repository.insert(file);
         } catch (RuntimeException failure) {
-            try {
-                dfs.delete(stored.fileId());
-            } catch (RuntimeException cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
+            if (transactional) {
+                registerUploadCleanup(id, stored.fileId(), true);
+            } else {
+                try {
+                    dfs.delete(stored.fileId());
+                } catch (RuntimeException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
             }
             throw failure;
         }
+        if (transactional) {
+            registerUploadCleanup(id, stored.fileId(), false);
+        }
         return converter.toDTO(file);
+    }
+
+    private static boolean hasTransactionSynchronization() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            return false;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new CommonException(CommonResultCodeEnum.SYS_ERROR);
+        }
+        return true;
+    }
+
+    private void registerUploadCleanup(String id, String storageId, boolean insertFailed) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            private final Set<Object> laterSavepoints = Collections.newSetFromMap(new IdentityHashMap<>());
+            private boolean rolledBackToSavepoint;
+
+            @Override
+            public void savepoint(Object savepoint) {
+                laterSavepoints.add(savepoint);
+            }
+
+            @Override
+            public void savepointRollback(Object savepoint) {
+                // Savepoints created before this upload roll back its metadata too.
+                if (!laterSavepoints.contains(savepoint)) {
+                    rolledBackToSavepoint = true;
+                }
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK
+                        || (status == STATUS_COMMITTED && (insertFailed || rolledBackToSavepoint))) {
+                    compensate();
+                }
+            }
+
+            private void compensate() {
+                try {
+                    outsideTransaction.executeWithoutResult(status -> dfs.delete(storageId));
+                } catch (RuntimeException failure) {
+                    LogUtil.warn(
+                            FileResourceService.class,
+                            "Unable to compensate file upload resourceId={} storageId={} errorType={}",
+                            id,
+                            storageId,
+                            failure.getClass().getSimpleName());
+                }
+            }
+        });
+    }
+
+    private static void logCleanupFailure(String id, RuntimeException failure) {
+        LogUtil.warn(
+                FileResourceService.class,
+                "Unable to clean up file resource {} errorType={}",
+                id,
+                failure.getClass().getSimpleName());
     }
 
     public FileResourceDTO get(String id, String actorId, boolean admin) {
@@ -122,9 +206,10 @@ public class FileResourceService implements FileResourceFacade {
         return file;
     }
 
-    public FileDownloadResponse download(String id, String actorId, boolean admin) {
+    public FileDownload download(String id, String actorId, boolean admin) {
         FileResource file = requireFile(id, actorId, admin);
-        return dfs.download(file.storageId());
+        var stored = dfs.download(file.storageId());
+        return new FileDownload(stored.metadata().fileId(), stored.content(), stored.contentLength());
     }
 
     public PageDTO<FileResourceDTO> list(String actorId, boolean admin, String ownerId, int page, int size) {
@@ -172,12 +257,14 @@ public class FileResourceService implements FileResourceFacade {
         if (limit < 1 || limit > 1000) {
             throw new CommonException(FileResultCodeEnum.LIMIT_MUST_BE_BETWEEN_1_AND_1000);
         }
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new CommonException(CommonResultCodeEnum.INVALID_STATE);
+        }
         int cleaned = 0;
         RuntimeException failure = null;
         for (FileResource file : repository.pending(limit)) {
             try {
-                dfs.delete(file.storageId());
-                repository.markDeleted(file.id());
+                deletePending(file);
                 cleaned++;
             } catch (RuntimeException ex) {
                 if (failure == null) {
@@ -193,10 +280,35 @@ public class FileResourceService implements FileResourceFacade {
     }
 
     public void cleanup(String id) {
-        FileResource file = repository
-                .find(required(id, 64))
-                .filter(item -> "PENDING_DELETE".equals(item.state()))
-                .orElseThrow(() -> new CommonException(FileResultCodeEnum.FILE_IS_NOT_PENDING_DELETION));
+        String fileId = required(id, 64);
+        if (hasTransactionSynchronization()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        outsideTransaction.executeWithoutResult(status -> repository
+                                .find(fileId)
+                                .filter(file -> "PENDING_DELETE".equals(file.state()))
+                                .ifPresent(FileResourceService.this::deletePending));
+                    } catch (RuntimeException failure) {
+                        logCleanupFailure(fileId, failure);
+                    }
+                }
+            });
+            return;
+        }
+        outsideTransaction.executeWithoutResult(status -> {
+            FileResource file = repository
+                    .find(fileId)
+                    .filter(item -> "PENDING_DELETE".equals(item.state()) || "DELETED".equals(item.state()))
+                    .orElseThrow(() -> new CommonException(FileResultCodeEnum.FILE_IS_NOT_PENDING_DELETION));
+            if ("PENDING_DELETE".equals(file.state())) {
+                deletePending(file);
+            }
+        });
+    }
+
+    private void deletePending(FileResource file) {
         dfs.delete(file.storageId());
         repository.markDeleted(file.id());
     }

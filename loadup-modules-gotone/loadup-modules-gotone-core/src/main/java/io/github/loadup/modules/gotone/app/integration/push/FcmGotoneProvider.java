@@ -37,8 +37,10 @@ public final class FcmGotoneProvider implements GotoneProvider {
     private static final URI OAUTH = URI.create("https://oauth2.googleapis.com/token");
     private final JsonMapper json;
     private final Clock clock;
+    private final GotoneHttp http;
 
-    public FcmGotoneProvider(JsonMapper json, Clock clock) {
+    public FcmGotoneProvider(GotoneHttp http, JsonMapper json, Clock clock) {
+        this.http = http;
         this.json = json;
         this.clock = clock;
     }
@@ -109,7 +111,7 @@ public final class FcmGotoneProvider implements GotoneProvider {
         URI endpoint = URI.create(
                 "https://fcm.googleapis.com/v1/projects/" + account.settings().get("projectId") + "/messages:send");
         try {
-            var response = GotoneHttp.send(
+            var response = http.send(
                     account,
                     GotoneHttp.post(
                                     endpoint,
@@ -171,7 +173,7 @@ public final class FcmGotoneProvider implements GotoneProvider {
                                 "grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion", assertion)),
                         null)
                 .build();
-        var response = GotoneHttp.send(account, request);
+        var response = http.send(account, request);
         return response.statusCode() == 200
                 ? json.readTree(response.body()).path("access_token").asString(null)
                 : null;

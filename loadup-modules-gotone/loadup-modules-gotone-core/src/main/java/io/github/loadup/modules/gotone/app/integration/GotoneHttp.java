@@ -25,14 +25,18 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-public final class GotoneHttp {
-    private GotoneHttp() {}
+public final class GotoneHttp implements AutoCloseable {
+    private static final int MAX_POOLED_CLIENTS = 32;
+    private static final long MAX_RESPONSE_BYTES = 1024L * 1024L;
+    private final Map<Integer, HttpClient> pooledClients = new HashMap<>();
+    private boolean closed;
 
     public static String form(Map<String, String> fields) {
         return fields.entrySet().stream()
@@ -56,24 +60,55 @@ public final class GotoneHttp {
         return builder;
     }
 
-    public static HttpResponse<String> send(Account account, HttpRequest request)
-            throws IOException, InterruptedException {
-        return send(account, request, HttpResponse.BodyHandlers.ofString());
+    public HttpResponse<String> send(Account account, HttpRequest request) throws IOException, InterruptedException {
+        return send(
+                account,
+                request,
+                info -> HttpResponse.BodySubscribers.limiting(
+                        HttpResponse.BodyHandlers.ofString().apply(info), MAX_RESPONSE_BYTES));
     }
 
-    public static <T> HttpResponse<T> send(
-            Account account, HttpRequest request, HttpResponse.BodyHandler<T> bodyHandler)
+    public <T> HttpResponse<T> send(Account account, HttpRequest request, HttpResponse.BodyHandler<T> bodyHandler)
             throws IOException, InterruptedException {
-        // The caller enforces an outer deadline, including response-body reads.
-        try (var client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(account.connectTimeoutMs()))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build()) {
-            return client.send(request, bodyHandler);
+        int timeout = account.connectTimeoutMs();
+        HttpClient pooled = pooledClient(timeout);
+        // The delivery handler enforces the total deadline, including response-body reads.
+        if (pooled != null) {
+            return pooled.send(request, bodyHandler);
+        }
+        HttpClient temporary = newClient(timeout);
+        try {
+            return temporary.send(request, bodyHandler);
+        } finally {
+            temporary.shutdown();
         }
     }
 
-    public static GotoneProvider.Outcome sendJson(
+    private synchronized HttpClient pooledClient(int timeout) throws IOException {
+        if (closed) {
+            throw new IOException("Gotone HTTP transport is closed");
+        }
+        if (pooledClients.size() >= MAX_POOLED_CLIENTS && !pooledClients.containsKey(timeout)) {
+            return null;
+        }
+        return pooledClients.computeIfAbsent(timeout, GotoneHttp::newClient);
+    }
+
+    private static HttpClient newClient(int timeout) {
+        return HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(timeout))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+    }
+
+    @Override
+    public synchronized void close() {
+        closed = true;
+        pooledClients.values().forEach(HttpClient::shutdown);
+        pooledClients.clear();
+    }
+
+    public GotoneProvider.Outcome sendJson(
             Account account, HttpRequest request, JsonMapper json, Function<JsonNode, GotoneProvider.Outcome> outcome) {
         try {
             var response = send(account, request);

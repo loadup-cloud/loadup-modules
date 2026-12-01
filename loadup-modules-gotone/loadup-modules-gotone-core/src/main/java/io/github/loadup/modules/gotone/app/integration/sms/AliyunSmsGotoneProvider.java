@@ -41,8 +41,10 @@ public final class AliyunSmsGotoneProvider implements GotoneProvider {
     private static final URI ENDPOINT = URI.create("https://dysmsapi.aliyuncs.com/");
     private final JsonMapper json;
     private final Clock clock;
+    private final GotoneHttp http;
 
-    public AliyunSmsGotoneProvider(JsonMapper json, Clock clock) {
+    public AliyunSmsGotoneProvider(GotoneHttp http, JsonMapper json, Clock clock) {
+        this.http = http;
         this.json = json;
         this.clock = clock;
     }
@@ -120,7 +122,7 @@ public final class AliyunSmsGotoneProvider implements GotoneProvider {
             mac.init(new SecretKeySpec((secret + "&").getBytes(StandardCharsets.UTF_8), "HmacSHA1"));
             String toSign = "POST&%2F&" + encode(canonical);
             String signed = Base64.getEncoder().encodeToString(mac.doFinal(toSign.getBytes(StandardCharsets.UTF_8)));
-            var response = GotoneHttp.send(
+            var response = http.send(
                     account,
                     GotoneHttp.post(
                                     ENDPOINT,

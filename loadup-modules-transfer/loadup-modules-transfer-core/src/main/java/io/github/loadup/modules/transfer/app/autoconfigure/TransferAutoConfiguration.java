@@ -16,7 +16,6 @@
 package io.github.loadup.modules.transfer.app.autoconfigure;
 
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
@@ -38,9 +37,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandi
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @Import(TransferDTOConverterImpl.class)
-@AutoConfiguration(after = {TransferPersistenceAutoConfiguration.class, FileResourceAutoConfiguration.class})
+@AutoConfiguration(
+        after = TransferPersistenceAutoConfiguration.class,
+        afterName = "io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration")
 @ConditionalOnSingleCandidate(DataSource.class)
 @ConditionalOnBean({TransferGateway.class, FileResourceFacade.class})
 @ConditionalOnProperty(
@@ -60,8 +62,10 @@ public class TransferAutoConfiguration {
             TransferTaskProperties properties,
             TransferDTOConverter converter,
             Clock clock,
-            IdGenerator ids) {
-        return new TransferTaskService(repository, files, handlers, properties, converter, clock, ids);
+            IdGenerator ids,
+            PlatformTransactionManager transactionManager) {
+        return new TransferTaskService(
+                repository, files, handlers, properties, converter, clock, ids, transactionManager);
     }
 
     @Bean

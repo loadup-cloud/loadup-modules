@@ -16,13 +16,18 @@
 package io.github.loadup.modules.file.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.autoconfigure.DfsAutoConfiguration;
+import io.github.loadup.components.dfs.model.FileDownloadResponse;
+import io.github.loadup.components.dfs.model.FileMetadata;
 import io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration;
 import io.github.loadup.modules.file.app.converter.FileDTOConverter;
 import io.github.loadup.modules.file.app.service.FileResourceService;
@@ -30,8 +35,12 @@ import io.github.loadup.modules.file.domain.gateway.FileResourceGateway;
 import io.github.loadup.modules.file.domain.model.FileResource;
 import io.github.loadup.modules.file.infrastructure.autoconfigure.FilePersistenceAutoConfiguration;
 import io.github.loadup.modules.file.infrastructure.repository.FileResourceGatewayImpl;
+import java.io.InputStream;
+import java.sql.Connection;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -42,10 +51,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class FileAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withBean(DataSource.class, () -> mock(DataSource.class))
+            .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
             .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
             .withBean("databaseClock", Clock.class, Clock::systemDefaultZone)
             .withBean(IdGenerator.class, () -> () -> "file-id")
@@ -112,10 +125,14 @@ class FileAutoConfigurationTest {
         var file =
                 new FileResource("file", "owner", "storage", "name", "text/plain", 0, "database", "ACTIVE", now, now);
         when(gateway.find("file")).thenReturn(Optional.of(file));
-        when(dfs.download("storage")).thenReturn(null);
-        var service =
-                new FileResourceService(gateway, dfs, mock(FileDTOConverter.class), Clock.systemUTC(), () -> "file-id");
-        service.download("file", "owner", false);
+        var metadata = new FileMetadata("storage", "name", 0, "text/plain", "database", null, Map.of(), Instant.EPOCH);
+        var content = InputStream.nullInputStream();
+        when(dfs.download("storage")).thenReturn(new FileDownloadResponse(metadata, content, 0));
+        var service = fileService(gateway, dfs, mock(PlatformTransactionManager.class));
+        var download = service.download("file", "owner", false);
+        assertThat(download.storageId()).isEqualTo("storage");
+        assertThat(download.content()).isSameAs(content);
+        assertThat(download.contentLength()).isZero();
         verify(dfs).download("storage");
     }
 
@@ -140,6 +157,65 @@ class FileAutoConfigurationTest {
                         ArgumentMatchers.eq(file.state()),
                         ArgumentMatchers.eq(now),
                         ArgumentMatchers.any(LocalDateTime.class));
+    }
+
+    @Test
+    void removesUploadedObjectAfterOuterTransactionRollsBack() throws Exception {
+        var gateway = mock(FileResourceGateway.class);
+        var dfs = mock(DfsTemplate.class);
+        var manager = transactionManager();
+        var service = fileService(gateway, dfs, manager);
+        when(dfs.upload(any()))
+                .thenReturn(
+                        new FileMetadata("storage", "name", 0, "text/plain", "local", null, Map.of(), Instant.EPOCH));
+
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            service.upload("owner", "name", "text/plain", 0, InputStream.nullInputStream());
+            verify(dfs, never()).delete("storage");
+            status.setRollbackOnly();
+        });
+
+        verify(dfs).delete("storage");
+    }
+
+    @Test
+    void deletesOnlyAfterSuccessfulCommit() throws Exception {
+        var gateway = mock(FileResourceGateway.class);
+        var dfs = mock(DfsTemplate.class);
+        var manager = transactionManager();
+        var service = fileService(gateway, dfs, manager);
+
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            service.cleanup("file-id");
+            status.setRollbackOnly();
+        });
+        verifyNoInteractions(gateway, dfs);
+
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        when(gateway.find("file-id"))
+                .thenReturn(Optional.of(new FileResource(
+                        "file-id", "owner", "storage", "name", "text/plain", 0, "local", "PENDING_DELETE", now, now)));
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            service.cleanup("file-id");
+            verifyNoInteractions(dfs);
+        });
+
+        verify(dfs).delete("storage");
+        verify(gateway).markDeleted("file-id");
+    }
+
+    private static DataSourceTransactionManager transactionManager() throws Exception {
+        var dataSource = mock(DataSource.class);
+        var connection = mock(Connection.class);
+        when(connection.getAutoCommit()).thenReturn(true);
+        when(dataSource.getConnection()).thenReturn(connection);
+        return new DataSourceTransactionManager(dataSource);
+    }
+
+    private static FileResourceService fileService(
+            FileResourceGateway gateway, DfsTemplate dfs, PlatformTransactionManager manager) {
+        return new FileResourceService(
+                gateway, dfs, mock(FileDTOConverter.class), Clock.systemUTC(), () -> "file-id", manager);
     }
 
     @AutoConfiguration(before = DfsAutoConfiguration.class)

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.upms.app.service;
 
+import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
@@ -62,6 +63,17 @@ public class RoleService implements RoleFacade {
         this.permissionGateway = permissionGateway;
         this.departmentGateway = departmentGateway;
         this.userGateway = userGateway;
+    }
+
+    @Override
+    public List<String> listMemberIds(String roleId, String afterUserId, int limit) {
+        if (roleId == null || roleId.isBlank() || limit < 1 || limit > 100) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
+        }
+        if (roleGateway.findById(roleId).filter(Role::isEnabled).isEmpty()) {
+            return List.of();
+        }
+        return roleGateway.listMemberIds(roleId, afterUserId, limit);
     }
 
     /** Create role */

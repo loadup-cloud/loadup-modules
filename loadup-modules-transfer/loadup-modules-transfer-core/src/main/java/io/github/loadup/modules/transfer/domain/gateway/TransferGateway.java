@@ -40,7 +40,7 @@ public interface TransferGateway {
 
     void succeed(String id, String resultFileId);
 
-    void fail(String id, String message);
+    boolean fail(String id, String message);
 
     boolean requeue(String id);
 }

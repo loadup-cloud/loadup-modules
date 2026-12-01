@@ -33,6 +33,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @Import(FileDTOConverterImpl.class)
 @AutoConfiguration(after = {FilePersistenceAutoConfiguration.class, DfsAutoConfiguration.class})
@@ -44,7 +45,12 @@ public class FileResourceAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(FileResourceFacade.class)
     public FileResourceService fileResourceService(
-            FileResourceGateway repository, DfsTemplate dfs, FileDTOConverter converter, Clock clock, IdGenerator ids) {
-        return new FileResourceService(repository, dfs, converter, clock, ids);
+            FileResourceGateway repository,
+            DfsTemplate dfs,
+            FileDTOConverter converter,
+            Clock clock,
+            IdGenerator ids,
+            PlatformTransactionManager transactionManager) {
+        return new FileResourceService(repository, dfs, converter, clock, ids, transactionManager);
     }
 }

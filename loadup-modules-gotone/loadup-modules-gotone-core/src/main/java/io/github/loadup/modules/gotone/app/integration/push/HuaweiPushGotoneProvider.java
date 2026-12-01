@@ -32,8 +32,10 @@ import tools.jackson.databind.json.JsonMapper;
 public final class HuaweiPushGotoneProvider implements GotoneProvider {
     private static final URI TOKEN_ENDPOINT = URI.create("https://oauth-login.cloud.huawei.com/oauth2/v3/token");
     private final JsonMapper json;
+    private final GotoneHttp http;
 
-    public HuaweiPushGotoneProvider(JsonMapper json) {
+    public HuaweiPushGotoneProvider(GotoneHttp http, JsonMapper json) {
+        this.http = http;
         this.json = json;
     }
 
@@ -67,7 +69,7 @@ public final class HuaweiPushGotoneProvider implements GotoneProvider {
                 Map.of("grant_type", "client_credentials", "client_id", clientId, "client_secret", secret));
         String token;
         try {
-            var response = GotoneHttp.send(
+            var response = http.send(
                     account,
                     GotoneHttp.post(TOKEN_ENDPOINT, account, "application/x-www-form-urlencoded", grant, null)
                             .build());
@@ -105,7 +107,7 @@ public final class HuaweiPushGotoneProvider implements GotoneProvider {
                         null)
                 .header("Authorization", "Bearer " + token)
                 .build();
-        return GotoneHttp.sendJson(account, request, json, HuaweiPushGotoneProvider::outcome);
+        return http.sendJson(account, request, json, HuaweiPushGotoneProvider::outcome);
     }
 
     static Outcome outcome(JsonNode body) {

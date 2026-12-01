@@ -20,7 +20,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.dfs.model.FileDownloadResponse;
+import io.github.loadup.modules.file.client.dto.FileDownload;
 import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
@@ -47,7 +47,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 public class TransferTaskService implements TransferTaskFacade {
     private static final String REF_TYPE = "transfer-task";
@@ -58,6 +61,7 @@ public class TransferTaskService implements TransferTaskFacade {
     private final FileResourceFacade files;
     private final Map<String, TransferHandler> handlers;
     private final TransferTaskProperties properties;
+    private final TransactionTemplate transactions;
 
     public TransferTaskService(
             TransferGateway repository,
@@ -66,13 +70,15 @@ public class TransferTaskService implements TransferTaskFacade {
             TransferTaskProperties properties,
             TransferDTOConverter converter,
             Clock clock,
-            IdGenerator ids) {
+            IdGenerator ids,
+            PlatformTransactionManager transactionManager) {
         this.clock = clock;
         this.ids = ids;
         this.converter = converter;
         this.repository = repository;
         this.files = files;
         this.properties = properties;
+        this.transactions = new TransactionTemplate(transactionManager);
         this.handlers = handlers.stream()
                 .collect(Collectors.toUnmodifiableMap(
                         handler -> handler.kind().name() + ":" + handler.key(), Function.identity()));
@@ -204,6 +210,7 @@ public class TransferTaskService implements TransferTaskFacade {
     }
 
     /** Drains a bounded snapshot; atomic claims prevent duplicate work across worker instances. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public boolean executeQueuedTasks() {
         boolean succeeded = true;
         for (String id : repository.queued(properties.getDispatchBatchSize())) {
@@ -242,7 +249,7 @@ public class TransferTaskService implements TransferTaskFacade {
                     task.ownerId(),
                     repository.options(id),
                     (processed, total) -> report(id, processed, total));
-            try (FileDownloadResponse source = task.kind() == TransferKind.IMPORT
+            try (FileDownload source = task.kind() == TransferKind.IMPORT
                             ? files.download(task.sourceFileId(), task.ownerId(), false)
                             : null;
                     OutputStream sink =
@@ -261,15 +268,24 @@ public class TransferTaskService implements TransferTaskFacade {
                             .id();
                 }
             }
-            repository.succeed(id, uploadedId);
-            releaseSource(task);
+            String resultFileId = uploadedId;
+            transactions.executeWithoutResult(status -> {
+                repository.succeed(id, resultFileId);
+                releaseSource(task);
+            });
         } catch (Exception failure) {
-            if (uploadedId != null) {
-                deleteUnlinkedOutput(task, uploadedId);
-            }
-            releaseSource(task);
             try {
-                repository.fail(id, "Task processing failed");
+                boolean failed = Boolean.TRUE.equals(transactions.execute(status -> {
+                    if (!repository.fail(id, "Task processing failed")) {
+                        return false;
+                    }
+                    releaseSource(task);
+                    return true;
+                }));
+                // Cleanup is safe only after we know the output was never published as a result.
+                if (failed && uploadedId != null) {
+                    deleteUnlinkedOutput(task, uploadedId);
+                }
             } catch (RuntimeException stateFailure) {
                 failure.addSuppressed(stateFailure);
             }
@@ -310,17 +326,8 @@ public class TransferTaskService implements TransferTaskFacade {
     }
 
     private void releaseSource(TransferTask task) {
-        if (task.sourceFileId() == null) {
-            return;
-        }
-        try {
+        if (task.sourceFileId() != null) {
             files.detach(task.sourceFileId(), task.ownerId(), false, REF_TYPE, task.id());
-        } catch (RuntimeException cleanupFailure) {
-            LogUtil.warn(
-                    TransferTaskService.class,
-                    "Unable to release source reference for task {}",
-                    task.id(),
-                    cleanupFailure);
         }
     }
 

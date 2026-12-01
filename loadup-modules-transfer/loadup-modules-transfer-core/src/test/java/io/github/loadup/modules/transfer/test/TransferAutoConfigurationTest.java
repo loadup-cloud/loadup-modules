@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.runtime.time.ClockAutoConfiguration;
-import io.github.loadup.modules.file.app.service.FileResourceService;
+import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.transfer.app.autoconfigure.TransferAutoConfiguration;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
@@ -36,13 +36,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 class TransferAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withBean(DataSource.class, () -> mock(DataSource.class))
+            .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
             .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
             .withBean(IdGenerator.class, () -> () -> "id")
-            .withBean(FileResourceService.class, () -> mock(FileResourceService.class))
+            .withBean(FileResourceFacade.class, () -> mock(FileResourceFacade.class))
             .withBean(TransferHandler.class, () -> {
                 TransferHandler handler = mock(TransferHandler.class);
                 when(handler.kind()).thenReturn(TransferKind.EXPORT);

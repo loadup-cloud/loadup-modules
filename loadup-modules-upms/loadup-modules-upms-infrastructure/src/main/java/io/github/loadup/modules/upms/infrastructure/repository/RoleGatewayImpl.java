@@ -264,6 +264,20 @@ public class RoleGatewayImpl implements RoleGateway {
                 .single();
     }
 
+    @Override
+    public List<String> listMemberIds(String roleId, String afterUserId, int limit) {
+        String after = afterUserId == null ? "" : " AND user_id > :after";
+        var query = queries.sql("""
+                SELECT user_id FROM upms_user_role WHERE deleted = FALSE AND role_id = :role
+                """ + after + " ORDER BY user_id LIMIT :limit")
+                .param("role", roleId)
+                .param("limit", limit);
+        if (afterUserId != null) {
+            query.param("after", afterUserId);
+        }
+        return query.query(String.class).list();
+    }
+
     private void lockParent(String id) {
         if (id == null) {
             return;

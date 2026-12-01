@@ -105,6 +105,21 @@ public final class UpmsApprovalDirectory implements ApprovalDirectory {
     }
 
     @Override
+    public Stream<Person> peopleInRole(String app, String roleId) {
+        int pageSize = 100;
+        return Stream.iterate(
+                        roles.listMemberIds(roleId, null, pageSize),
+                        batch -> !batch.isEmpty(),
+                        batch -> batch.size() < pageSize
+                                ? List.<String>of()
+                                : roles.listMemberIds(roleId, batch.getLast(), pageSize))
+                .flatMap(List::stream)
+                .map(id -> person(app, id))
+                .flatMap(Optional::stream)
+                .filter(person -> person.roleIds().contains(roleId));
+    }
+
+    @Override
     public List<Option> search(String app, DirectoryType type, String input, int offset, int limit) {
         String query = input == null ? "" : input.toLowerCase(Locale.ROOT);
         return options(app, type)

@@ -35,6 +35,9 @@ public interface RoleFacade {
 
     List<RoleDTO> getRoleTree();
 
+    /** Read direct role membership, ordered by user ID, starting strictly after the supplied ID. */
+    List<String> listMemberIds(String roleId, String afterUserId, int limit);
+
     void assignRoleToUser(String roleId, String userId);
 
     void removeRoleFromUser(String roleId, String userId);

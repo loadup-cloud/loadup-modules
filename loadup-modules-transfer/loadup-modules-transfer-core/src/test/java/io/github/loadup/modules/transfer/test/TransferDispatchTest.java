@@ -17,7 +17,10 @@ package io.github.loadup.modules.transfer.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,6 +33,7 @@ import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
 import io.github.loadup.modules.transfer.app.service.TransferTaskService;
+import io.github.loadup.modules.transfer.client.spi.TransferHandler;
 import io.github.loadup.modules.transfer.domain.gateway.TransferGateway;
 import io.github.loadup.modules.transfer.domain.model.TransferKind;
 import io.github.loadup.modules.transfer.domain.model.TransferStatus;
@@ -37,8 +41,11 @@ import io.github.loadup.modules.transfer.domain.model.TransferTask;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 class TransferDispatchTest {
     private static TransferTask task(String id) {
@@ -72,7 +79,8 @@ class TransferDispatchTest {
                 new TransferTaskProperties(),
                 converter,
                 Clock.systemDefaultZone(),
-                () -> "task-id");
+                () -> "task-id",
+                mock(PlatformTransactionManager.class));
         service.retry("queued", "owner", false);
         verify(gateway).find("queued");
         verifyNoMoreInteractions(gateway);
@@ -95,7 +103,8 @@ class TransferDispatchTest {
                 new TransferTaskProperties(),
                 mock(TransferDTOConverter.class),
                 Clock.systemDefaultZone(),
-                () -> "task-id");
+                () -> "task-id",
+                mock(PlatformTransactionManager.class));
         assertThat(service.executeQueuedTasks()).isFalse();
         verify(gateway).start("duplicate");
         verify(gateway).start("second");
@@ -118,7 +127,65 @@ class TransferDispatchTest {
                 properties,
                 mock(TransferDTOConverter.class),
                 Clock.systemDefaultZone(),
-                () -> "task-id");
+                () -> "task-id",
+                mock(PlatformTransactionManager.class));
         assertThat(service.executeQueuedTasks()).isTrue();
+    }
+
+    @Test
+    void rollsBackTerminalUpdatesWhenSourceDetachFails() {
+        var gateway = mock(TransferGateway.class);
+        var files = mock(FileResourceFacade.class);
+        var manager = mock(PlatformTransactionManager.class);
+        var success = new SimpleTransactionStatus();
+        var failure = new SimpleTransactionStatus();
+        when(manager.getTransaction(any())).thenReturn(success, failure);
+        var handler = mock(TransferHandler.class);
+        when(handler.kind()).thenReturn(io.github.loadup.modules.transfer.client.enums.TransferKind.IMPORT);
+        when(handler.key()).thenReturn("test");
+        var task = new TransferTask(
+                "task",
+                "owner",
+                TransferKind.IMPORT,
+                "test",
+                "source",
+                null,
+                TransferStatus.QUEUED,
+                0,
+                0,
+                null,
+                LocalDateTime.now(),
+                null,
+                null);
+        when(gateway.queued(20)).thenReturn(List.of("task"));
+        when(gateway.find("task")).thenReturn(Optional.of(task));
+        when(gateway.start("task")).thenReturn(true);
+        when(gateway.options("task")).thenReturn(Map.of());
+        when(gateway.fail("task", "Task processing failed")).thenReturn(true);
+        doThrow(new IllegalStateException("Detach failed"))
+                .when(files)
+                .detach("source", "owner", false, "transfer-task", "task");
+        var service = new TransferTaskService(
+                gateway,
+                files,
+                List.of(handler),
+                new TransferTaskProperties(),
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "task-id",
+                manager);
+
+        assertThat(service.executeQueuedTasks()).isFalse();
+
+        var order = inOrder(gateway, files, manager);
+        order.verify(manager).getTransaction(any());
+        order.verify(gateway).succeed("task", null);
+        order.verify(files).detach("source", "owner", false, "transfer-task", "task");
+        order.verify(manager).rollback(success);
+        order.verify(manager).getTransaction(any());
+        order.verify(gateway).fail("task", "Task processing failed");
+        order.verify(files).detach("source", "owner", false, "transfer-task", "task");
+        order.verify(manager).rollback(failure);
+        verify(manager, never()).commit(any());
     }
 }

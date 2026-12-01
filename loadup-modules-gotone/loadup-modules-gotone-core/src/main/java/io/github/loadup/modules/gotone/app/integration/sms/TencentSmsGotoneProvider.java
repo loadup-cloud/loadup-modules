@@ -44,8 +44,10 @@ public final class TencentSmsGotoneProvider implements GotoneProvider {
     private static final String ALGORITHM = "TC3-HMAC-SHA256";
     private final JsonMapper json;
     private final Clock clock;
+    private final GotoneHttp http;
 
-    public TencentSmsGotoneProvider(JsonMapper json, Clock clock) {
+    public TencentSmsGotoneProvider(GotoneHttp http, JsonMapper json, Clock clock) {
+        this.http = http;
         this.json = json;
         this.clock = clock;
     }
@@ -130,7 +132,7 @@ public final class TencentSmsGotoneProvider implements GotoneProvider {
                     .header("X-TC-Region", settings.get("region"))
                     .header("X-TC-Timestamp", Long.toString(now.getEpochSecond()))
                     .build();
-            return GotoneHttp.sendJson(account, request, json, TencentSmsGotoneProvider::outcome);
+            return http.sendJson(account, request, json, TencentSmsGotoneProvider::outcome);
         } catch (GeneralSecurityException exception) {
             return Outcome.failed("TENCENT_SIGNING_UNAVAILABLE");
         }

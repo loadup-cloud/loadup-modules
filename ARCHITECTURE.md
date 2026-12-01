@@ -61,7 +61,7 @@ app 在其之后按 Gateway 和所需组件条件创建用例服务。消费者�
 
 ## 跨业务边界
 
-Transfer core 显式复用 File core 的权限、业务引用和 DFS 生命周期。UPMS web 通过 AuditFacade 记录敏感查询审计，但当前 Maven
+Transfer core 通过 `file-client` 复用 File 模块的权限、业务引用和存储生命周期，由宿主装配 `FileResourceFacade`。UPMS web 通过 AuditFacade 记录敏感查询审计，但当前 Maven
 可选依赖是 audit-core，且自动配置引用 AuditAutoConfiguration；不能将实际装配依赖写成只有 audit-client。
 商户事实归 Pay 的 merchantcenter，产品目录与合约事实归 Pay 的 productcenter，框架不再提供 merchant/contract 业务模块。
 

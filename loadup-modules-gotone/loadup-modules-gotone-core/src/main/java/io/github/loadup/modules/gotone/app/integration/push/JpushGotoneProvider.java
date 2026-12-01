@@ -34,8 +34,10 @@ import tools.jackson.databind.json.JsonMapper;
 public final class JpushGotoneProvider implements GotoneProvider {
     private static final URI ENDPOINT = URI.create("https://api.jpush.cn/v3/push");
     private final JsonMapper json;
+    private final GotoneHttp http;
 
-    public JpushGotoneProvider(JsonMapper json) {
+    public JpushGotoneProvider(GotoneHttp http, JsonMapper json) {
+        this.http = http;
         this.json = json;
     }
 
@@ -90,7 +92,7 @@ public final class JpushGotoneProvider implements GotoneProvider {
                         "Authorization",
                         "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)))
                 .build();
-        return GotoneHttp.sendJson(account, request, json, JpushGotoneProvider::outcome);
+        return http.sendJson(account, request, json, JpushGotoneProvider::outcome);
     }
 
     static Outcome outcome(JsonNode body) {

@@ -33,7 +33,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 final class ApprovalRules {
     private final ApprovalDirectory directory;
@@ -148,6 +151,16 @@ final class ApprovalRules {
                 && (rule.roleId() == null || person.roleIds().contains(rule.roleId()));
     }
 
+    Stream<Person> candidates(String app, Rule rule) {
+        if (!rule.scope().users().isEmpty()) {
+            return rule.scope().users().stream()
+                    .sorted()
+                    .map(id -> directory.person(app, id))
+                    .flatMap(Optional::stream);
+        }
+        return rule.roleId() == null ? directory.people(app) : directory.peopleInRole(app, rule.roleId());
+    }
+
     boolean assigned(Step step, Person person) {
         return matches(step.rule(), person)
                 && (step.assigneeUserId() == null || step.assigneeUserId().equals(person.id()));
@@ -175,16 +188,17 @@ final class ApprovalRules {
                 .filter(step -> !step.id().equals(decidingStep))
                 .toList();
         List<Set<String>> candidates = new ArrayList<>();
-        List<Person> directoryPeople = remaining.stream().anyMatch(step -> step.assigneeUserId() == null)
-                ? directory.people(app).toList()
-                : List.of();
+        // With n steps, keeping any n eligible people per step preserves existence of a distinct assignment.
+        int candidateLimit = spec.distinctApprovers() ? remaining.size() : 1;
         for (Step step : remaining) {
             var people = step.assigneeUserId() == null
-                    ? directoryPeople.stream()
+                    ? candidates(app, step.rule())
                     : directory.person(app, step.assigneeUserId()).stream();
-            Set<String> ids = new HashSet<>();
-            people.filter(person -> assigned(step, person) && !excluded.contains(person.id()))
-                    .forEach(person -> ids.add(person.id()));
+            Set<String> ids = people.filter(person -> assigned(step, person) && !excluded.contains(person.id()))
+                    .map(Person::id)
+                    .distinct()
+                    .limit(candidateLimit)
+                    .collect(Collectors.toSet());
             if (ids.isEmpty()) {
                 return false;
             }

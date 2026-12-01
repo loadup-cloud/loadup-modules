@@ -36,8 +36,10 @@ import tools.jackson.databind.json.JsonMapper;
 abstract class RobotWebhookGotoneProvider implements GotoneProvider {
     protected final JsonMapper json;
     private final String host;
+    private final GotoneHttp http;
 
-    RobotWebhookGotoneProvider(JsonMapper json, String host) {
+    RobotWebhookGotoneProvider(GotoneHttp http, JsonMapper json, String host) {
+        this.http = http;
         this.json = json;
         this.host = host;
     }
@@ -83,7 +85,7 @@ abstract class RobotWebhookGotoneProvider implements GotoneProvider {
             return Outcome.failed("WEBHOOK_TEXT_MISSING");
         }
         try {
-            return GotoneHttp.sendJson(account, request(uri, account, secret, text), json, this::outcome);
+            return http.sendJson(account, request(uri, account, secret, text), json, this::outcome);
         } catch (GeneralSecurityException exception) {
             return Outcome.failed("WEBHOOK_SIGNING_UNAVAILABLE");
         }

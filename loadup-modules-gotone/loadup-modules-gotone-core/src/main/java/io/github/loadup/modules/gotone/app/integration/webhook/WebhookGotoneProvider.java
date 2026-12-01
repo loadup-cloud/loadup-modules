@@ -34,8 +34,10 @@ import javax.crypto.spec.SecretKeySpec;
 
 public final class WebhookGotoneProvider implements GotoneProvider {
     private final Set<String> allowedHosts;
+    private final GotoneHttp http;
 
-    public WebhookGotoneProvider(Set<String> allowedHosts) {
+    public WebhookGotoneProvider(GotoneHttp http, Set<String> allowedHosts) {
+        this.http = http;
         this.allowedHosts = Set.copyOf(allowedHosts);
     }
 
@@ -116,8 +118,7 @@ public final class WebhookGotoneProvider implements GotoneProvider {
             }
         }
         try {
-            var response =
-                    GotoneHttp.send(account, request.build(), java.net.http.HttpResponse.BodyHandlers.discarding());
+            var response = http.send(account, request.build(), java.net.http.HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 return Outcome.sent(null);
             }

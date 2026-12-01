@@ -19,21 +19,10 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.kms.KmsSecretManager;
 import io.github.loadup.components.task.TaskAutoConfiguration;
 import io.github.loadup.components.task.TaskTemplate;
+import io.github.loadup.modules.gotone.app.integration.GotoneHttp;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider;
 import io.github.loadup.modules.gotone.app.integration.GotoneProviders;
 import io.github.loadup.modules.gotone.app.integration.GotoneSecrets;
-import io.github.loadup.modules.gotone.app.integration.email.SmtpGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.push.FcmGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.push.HuaweiPushGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.push.JpushGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.push.XiaomiPushGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.sms.AliyunSmsGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.sms.TencentSmsGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.sms.TwilioSmsProvider;
-import io.github.loadup.modules.gotone.app.integration.webhook.DingtalkWebhookGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.webhook.FeishuWebhookGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.webhook.WebhookGotoneProvider;
-import io.github.loadup.modules.gotone.app.integration.webhook.WecomWebhookGotoneProvider;
 import io.github.loadup.modules.gotone.app.service.EmailDeliveryHandler;
 import io.github.loadup.modules.gotone.app.service.GotoneAdministration;
 import io.github.loadup.modules.gotone.app.service.GotoneDeliveryReconciliation;
@@ -48,21 +37,16 @@ import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryS
 import io.github.loadup.modules.gotone.infrastructure.repository.GotoneRows;
 import io.github.loadup.modules.inbox.client.facade.InboxReceiver;
 import java.time.Clock;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
@@ -76,7 +60,12 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfiguration(after = TaskAutoConfiguration.class)
 @ConditionalOnBean(TaskTemplate.class)
 @ConditionalOnProperty(prefix = "loadup.modules.gotone", name = "enabled", matchIfMissing = true)
-@Import(GotoneAutoConfiguration.SmtpConfiguration.class)
+@Import({
+    GotoneSmsConfiguration.class,
+    GotonePushConfiguration.class,
+    GotoneWebhookConfiguration.class,
+    GotoneSmtpConfiguration.class
+})
 public class GotoneAutoConfiguration {
     @Bean
     GotoneRows gotoneRows(IdGenerator ids, Clock clock) {
@@ -106,64 +95,9 @@ public class GotoneAutoConfiguration {
     }
 
     @Bean
-    GotoneProvider twilioGotoneProvider(JsonMapper json) {
-        return new TwilioSmsProvider(json);
-    }
-
-    @Bean
-    GotoneProvider aliyunGotoneProvider(JsonMapper json, Clock clock) {
-        return new AliyunSmsGotoneProvider(json, clock);
-    }
-
-    @Bean
-    GotoneProvider fcmGotoneProvider(JsonMapper json, Clock clock) {
-        return new FcmGotoneProvider(json, clock);
-    }
-
-    @Bean
-    GotoneProvider tencentSmsGotoneProvider(JsonMapper json, Clock clock) {
-        return new TencentSmsGotoneProvider(json, clock);
-    }
-
-    @Bean
-    GotoneProvider jpushGotoneProvider(JsonMapper json) {
-        return new JpushGotoneProvider(json);
-    }
-
-    @Bean
-    GotoneProvider xiaomiPushGotoneProvider(JsonMapper json) {
-        return new XiaomiPushGotoneProvider(json);
-    }
-
-    @Bean
-    GotoneProvider huaweiPushGotoneProvider(JsonMapper json) {
-        return new HuaweiPushGotoneProvider(json);
-    }
-
-    @Bean
-    GotoneProvider dingtalkWebhookGotoneProvider(JsonMapper json, Clock clock) {
-        return new DingtalkWebhookGotoneProvider(json, clock);
-    }
-
-    @Bean
-    GotoneProvider wecomWebhookGotoneProvider(JsonMapper json) {
-        return new WecomWebhookGotoneProvider(json);
-    }
-
-    @Bean
-    GotoneProvider feishuWebhookGotoneProvider(JsonMapper json, Clock clock) {
-        return new FeishuWebhookGotoneProvider(json, clock);
-    }
-
-    @Bean
-    GotoneProvider webhookGotoneProvider(Environment environment) {
-        Set<String> hosts = Arrays.stream(environment
-                        .getProperty("loadup.modules.gotone.webhook.allowed-hosts", "")
-                        .split(","))
-                .map(host -> host.strip().toLowerCase(Locale.ROOT))
-                .filter(host -> !host.isEmpty())
-                .collect(Collectors.toSet());
-        return new WebhookGotoneProvider(hosts);
+    @ConditionalOnMissingBean(GotoneHttp.class)
+    GotoneHttp gotoneHttp() {
+        return new GotoneHttp();
     }
 
     @Bean
@@ -275,14 +209,5 @@ public class GotoneAutoConfiguration {
             @Qualifier("gotoneTransactions") TransactionTemplate tx,
             @Qualifier("gotoneTransportExecutor") ExecutorService executor) {
         return new WebhookDeliveryHandler(store, configuration, providers, secrets, clock, tx, executor);
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = {"org.springframework.mail.javamail.JavaMailSenderImpl", "jakarta.mail.Session"})
-    static class SmtpConfiguration {
-        @Bean
-        GotoneProvider smtpGotoneProvider() {
-            return new SmtpGotoneProvider();
-        }
     }
 }

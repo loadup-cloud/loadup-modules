@@ -215,16 +215,16 @@ public class TransferGatewayImpl implements TransferGateway {
     }
 
     @Override
-    public void fail(String id, String message) {
+    public boolean fail(String id, String message) {
         LocalDateTime now = LocalDateTime.now(clock);
-        // A terminal task is not overwritten by a stale failure.
-        jdbc.update(
-                "UPDATE transfer_task SET status = 'FAILED', error_message = ?, finished_at = ?, updated_at = ? "
-                        + "WHERE id = ? AND status IN ('QUEUED', 'RUNNING') AND deleted = FALSE",
-                message,
-                now,
-                now,
-                id);
+        return jdbc.update(
+                        "UPDATE transfer_task SET status = 'FAILED', error_message = ?, finished_at = ?, updated_at = ? "
+                                + "WHERE id = ? AND status = 'RUNNING' AND deleted = FALSE",
+                        message,
+                        now,
+                        now,
+                        id)
+                == 1;
     }
 
     @Override

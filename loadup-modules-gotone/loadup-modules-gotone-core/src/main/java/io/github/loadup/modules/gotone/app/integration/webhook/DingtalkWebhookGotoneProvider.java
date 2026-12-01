@@ -28,8 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
 public final class DingtalkWebhookGotoneProvider extends RobotWebhookGotoneProvider {
     private final Clock clock;
 
-    public DingtalkWebhookGotoneProvider(JsonMapper json, Clock clock) {
-        super(json, "oapi.dingtalk.com");
+    public DingtalkWebhookGotoneProvider(GotoneHttp http, JsonMapper json, Clock clock) {
+        super(http, json, "oapi.dingtalk.com");
         this.clock = clock;
     }
 
