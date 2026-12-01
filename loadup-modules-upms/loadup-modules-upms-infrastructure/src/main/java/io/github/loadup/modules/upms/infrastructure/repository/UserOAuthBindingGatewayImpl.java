@@ -15,7 +15,7 @@
  */
 package io.github.loadup.modules.upms.infrastructure.repository;
 
-import io.github.loadup.commons.util.IdUtils;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.modules.upms.domain.gateway.UserOAuthBindingGateway;
 import io.github.loadup.modules.upms.domain.model.UserOAuthBinding;
@@ -37,13 +37,15 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcClient queries;
     private final Clock clock;
+    private final IdGenerator ids;
     private final UserOAuthBindingConverter converter;
 
     public UserOAuthBindingGatewayImpl(
-            NamedParameterJdbcTemplate jdbc, UserOAuthBindingConverter converter, Clock clock) {
+            NamedParameterJdbcTemplate jdbc, UserOAuthBindingConverter converter, Clock clock, IdGenerator ids) {
         this.jdbc = jdbc;
         this.queries = JdbcClient.create(jdbc);
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
     }
 
@@ -59,7 +61,7 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
             throw new IllegalArgumentException("Active user for OAuth binding not found");
         }
         if (row.getId() == null) {
-            row.setId(IdUtils.uuid());
+            row.setId(ids.generate());
         }
         var now = LocalDateTime.now(clock);
         if (row.getCreatedAt() == null) {

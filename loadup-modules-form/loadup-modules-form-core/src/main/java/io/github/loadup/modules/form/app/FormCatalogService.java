@@ -32,6 +32,7 @@ import static io.github.loadup.modules.form.domain.FormRules.field;
 import static io.github.loadup.modules.form.domain.FormRules.reference;
 import static io.github.loadup.modules.form.domain.FormRules.require;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.form.client.FormCatalog;
 import io.github.loadup.modules.form.client.FormException;
 import io.github.loadup.modules.form.domain.FormCompiler;
@@ -39,16 +40,17 @@ import io.github.loadup.modules.form.infrastructure.FormStore;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
 public class FormCatalogService implements FormCatalog {
     private final FormStore store;
+    private final IdGenerator ids;
     private final FormCompiler compiler = new FormCompiler();
 
-    public FormCatalogService(FormStore store) {
+    public FormCatalogService(FormStore store, IdGenerator ids) {
         this.store = store;
+        this.ids = ids;
     }
 
     private static void expected(Version<?> version, long expected, Status status) {
@@ -62,10 +64,6 @@ public class FormCatalogService implements FormCatalog {
 
     private static void verifyPage(int offset, int limit) {
         require(offset >= 0 && limit > 0 && limit <= 100, "Invalid pagination");
-    }
-
-    private static String nextId() {
-        return UUID.randomUUID().toString();
     }
 
     @Override
@@ -82,7 +80,7 @@ public class FormCatalogService implements FormCatalog {
         code(namespace);
         require(version > 0, "Version must be positive");
         Field field = field(definition);
-        var identity = store.fieldIdentity(nextId(), namespace, field, systemOwned);
+        var identity = store.fieldIdentity(ids.generate(), namespace, field, systemOwned);
         if (identity.type() != field.type()
                 || identity.multiple() != field.multiple()
                 || identity.systemOwned() != systemOwned
@@ -91,7 +89,7 @@ public class FormCatalogService implements FormCatalog {
             throw new FormException(
                     CONFLICT, null, field.key(), "Field identity is already registered with another contract");
         }
-        store.insertField(nextId(), identity.id(), version, field);
+        store.insertField(ids.generate(), identity.id(), version, field);
         FieldVersion recorded = store.fieldVersion(identity.id(), version);
         if (!recorded.field().equals(field)) {
             throw new FormException(CONFLICT, null, field.key(), "This field version already has another definition");
@@ -128,8 +126,8 @@ public class FormCatalogService implements FormCatalog {
 
     private <T> Version<T> save(String namespace, Kind kind, Save<T> command, Class<T> type) {
         if (command.expectedRowVersion() == null) {
-            var created =
-                    new Version<>(nextId(), command.code(), command.version(), 1, Status.DRAFT, command.definition());
+            var created = new Version<>(
+                    ids.generate(), command.code(), command.version(), 1, Status.DRAFT, command.definition());
             if (!store.insertDefinition(namespace, kind, created)) {
                 throw new FormException(CONFLICT, "Definition version already exists");
             }
@@ -211,7 +209,7 @@ public class FormCatalogService implements FormCatalog {
             return publishedRelease(id);
         }
         expected(draft, expectedRowVersion, Status.DRAFT);
-        Release release = compile(namespace, id, draft.code(), draft.version(), draft.definition(), nextId());
+        Release release = compile(namespace, id, draft.code(), draft.version(), draft.definition(), ids.generate());
         store.insertRelease(release);
         store.setStatus(id, Status.PUBLISHED);
         return release;
@@ -249,7 +247,7 @@ public class FormCatalogService implements FormCatalog {
     }
 
     private <T> Version<T> version(String namespace, Kind kind, String id, Class<T> type, boolean lock) {
-        return store.definition(code(namespace), kind, reference(id, 36), type, lock)
+        return store.definition(code(namespace), kind, reference(id, 64), type, lock)
                 .orElseThrow(() -> new FormException(NOT_FOUND, "Definition version not found"));
     }
 }

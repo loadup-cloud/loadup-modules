@@ -19,6 +19,7 @@ import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.model.FileDownloadResponse;
 import io.github.loadup.components.dfs.model.FileMetadata;
@@ -41,13 +42,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 public class FileResourceService implements FileResourceFacade {
     private final Clock clock;
+    private final IdGenerator ids;
     private final FileDTOConverter converter;
     private final FileResourceGateway repository;
     private final DfsTemplate dfs;
 
     public FileResourceService(
-            FileResourceGateway repository, DfsTemplate dfs, FileDTOConverter converter, Clock clock) {
+            FileResourceGateway repository, DfsTemplate dfs, FileDTOConverter converter, Clock clock, IdGenerator ids) {
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
         this.repository = repository;
         this.dfs = dfs;
@@ -87,20 +90,12 @@ public class FileResourceService implements FileResourceFacade {
         }
         String type =
                 contentType == null || contentType.isBlank() ? "application/octet-stream" : required(contentType, 255);
+        String id = ids.generate();
         FileMetadata stored = dfs.upload(
                 new FileUploadRequest(safeName, content, size, type, "resources/" + UUID.randomUUID(), Map.of()));
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
         FileResource file = new FileResource(
-                UUID.randomUUID().toString(),
-                owner,
-                stored.fileId(),
-                safeName,
-                type,
-                stored.size(),
-                stored.provider(),
-                "ACTIVE",
-                now,
-                now);
+                id, owner, stored.fileId(), safeName, type, stored.size(), stored.provider(), "ACTIVE", now, now);
         try {
             repository.insert(file);
         } catch (RuntimeException failure) {
@@ -142,7 +137,7 @@ public class FileResourceService implements FileResourceFacade {
     public FileReferenceDTO attach(String id, String actorId, boolean admin, String referenceType, String referenceId) {
         FileResource file = lockActive(id, actorId, admin);
         FileReference reference = new FileReference(
-                UUID.randomUUID().toString(),
+                ids.generate(),
                 file.id(),
                 key(referenceType),
                 key(referenceId),

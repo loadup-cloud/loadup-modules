@@ -28,14 +28,14 @@
 
 ## 数据库与持久化
 
+- 开发期以空 schema 初始化为基准，结构变化直接改各方言的初始迁移，同步模型、调用方和生成的整库 SQL。历史数据和兼容迁移仅在用户明确要求时处理。
 - 每张业务表包含 `id VARCHAR(64)` 主键、`created_at TIMESTAMP(6)`、`updated_at TIMESTAMP(6)` 和
   `deleted BOOLEAN NOT NULL DEFAULT FALSE`。DO 继承 `BaseDO`，主键使用 Database 的 `IdGenerator`。Mapper 和 TableDef 使用
   Database 注解处理器生成。
 - 当前部署模型为每套部署一个固定租户和 schema；业务表不加 `tenant_id`。不建外键，也不写跨表
   JOIN；通过应用层组合查询，并用事务、约束和显式校验维护关系。
 - 持久化 SQL 与迁移应保持数据库可移植，使用参数化 SQL，避免依赖单一数据库方言。新增持久化实现与迁移前，核对模块架构和数据库组件规范。
-- Flyway 迁移放在 `src/main/resources/db/migration/` 下，版本使用 14 位时间戳（`VyyyyMMddHHmmss__desc.sql`
-  ）。生产迁移只管理结构，不插入测试或演示数据。测试夹具放在独立测试资源中。
+- Flyway 迁移位于资源目录的 `db/migration/modules/<方言>/<模块>`，方言为 `postgresql`、`mysql` 或 `common`，文件名使用 `VyyyyMMddHHmmss__desc.sql`。应用迁移管理结构，测试和演示数据放在独立测试资源中。
 
 ## 可变配置与模板
 

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.file.app.autoconfigure;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.autoconfigure.DfsAutoConfiguration;
 import io.github.loadup.modules.file.app.converter.FileDTOConverter;
@@ -43,7 +44,7 @@ public class FileResourceAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(FileResourceFacade.class)
     public FileResourceService fileResourceService(
-            FileResourceGateway repository, DfsTemplate dfs, FileDTOConverter converter, Clock clock) {
-        return new FileResourceService(repository, dfs, converter, clock);
+            FileResourceGateway repository, DfsTemplate dfs, FileDTOConverter converter, Clock clock, IdGenerator ids) {
+        return new FileResourceService(repository, dfs, converter, clock, ids);
     }
 }

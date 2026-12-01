@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.model.FileDownloadResponse;
 import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
@@ -44,7 +45,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransferTaskService implements TransferTaskFacade {
     private static final String REF_TYPE = "transfer-task";
     private final Clock clock;
+    private final IdGenerator ids;
     private final TransferDTOConverter converter;
     private final TransferGateway repository;
     private final FileResourceFacade files;
@@ -64,8 +65,10 @@ public class TransferTaskService implements TransferTaskFacade {
             List<TransferHandler> handlers,
             TransferTaskProperties properties,
             TransferDTOConverter converter,
-            Clock clock) {
+            Clock clock,
+            IdGenerator ids) {
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
         this.repository = repository;
         this.files = files;
@@ -119,7 +122,7 @@ public class TransferTaskService implements TransferTaskFacade {
         } else if (sourceFileId != null) {
             throw new CommonException(TransferResultCodeEnum.EXPORT_SOURCE_FORBIDDEN);
         }
-        String id = UUID.randomUUID().toString();
+        String id = ids.generate();
         TransferTask task = new TransferTask(
                 id,
                 owner,

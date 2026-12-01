@@ -11,8 +11,7 @@ Web 模块提供。Pay 接入方式与后续验收见 [架构设计](ARCHITECTUR
 | `loadup-modules-form-core`   | PostgreSQL 持久化，自动装配 `FormCatalog` 和 `FormRuntime` |
 | `loadup-modules-form-web`    | Spring MVC 接口，使用 LoadUp 方法授权和结果信封            |
 
-宿主提供单一或主数据源及其事务管理器。为 Flyway 增加 `classpath:db/migration/framework/form`，使用宿主选择的 PostgreSQL
-schema。`loadup.modules.form.enabled=false` 可关闭用例自动装配。Web 需要 LoadUp 方法授权启用。
+宿主提供单一或主数据源及其事务管理器。为 Flyway 增加 `classpath:db/migration/modules/{vendor}/form`。主键通过 `IdGenerator` 生成。默认 `BusinessIdGenerator` 使用宿主在同一 schema 内安装的号段表。`loadup.modules.form.enabled=false` 可关闭用例自动装配。Web 需要 LoadUp 方法授权启用。
 
 ## 前后端字段约定
 

@@ -20,6 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.autoconfigure.DfsAutoConfiguration;
 import io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration;
@@ -47,6 +48,7 @@ class FileAutoConfigurationTest {
             .withBean(DataSource.class, () -> mock(DataSource.class))
             .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
             .withBean("databaseClock", Clock.class, Clock::systemDefaultZone)
+            .withBean(IdGenerator.class, () -> () -> "file-id")
             .withConfiguration(AutoConfigurations.of(
                     FilePersistenceAutoConfiguration.class,
                     FileResourceAutoConfiguration.class,
@@ -111,7 +113,8 @@ class FileAutoConfigurationTest {
                 new FileResource("file", "owner", "storage", "name", "text/plain", 0, "database", "ACTIVE", now, now);
         when(gateway.find("file")).thenReturn(Optional.of(file));
         when(dfs.download("storage")).thenReturn(null);
-        var service = new FileResourceService(gateway, dfs, mock(FileDTOConverter.class), Clock.systemUTC());
+        var service =
+                new FileResourceService(gateway, dfs, mock(FileDTOConverter.class), Clock.systemUTC(), () -> "file-id");
         service.download("file", "owner", false);
         verify(dfs).download("storage");
     }

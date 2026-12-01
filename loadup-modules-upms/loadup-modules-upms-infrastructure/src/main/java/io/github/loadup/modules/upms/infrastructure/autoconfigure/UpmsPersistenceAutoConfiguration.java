@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.upms.infrastructure.autoconfigure;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.gateway.LoginLogGateway;
 import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
@@ -48,39 +49,42 @@ public class UpmsPersistenceAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(DepartmentGateway.class)
     public DepartmentGatewayImpl departmentGatewayImpl(
-            NamedParameterJdbcTemplate jdbc, DepartmentConverter converter, Clock clock) {
-        return new DepartmentGatewayImpl(jdbc, converter, clock);
+            NamedParameterJdbcTemplate jdbc, DepartmentConverter converter, Clock clock, IdGenerator ids) {
+        return new DepartmentGatewayImpl(jdbc, converter, clock, ids);
     }
 
     @Bean
     @ConditionalOnMissingBean(LoginLogGateway.class)
-    public LoginLogGatewayImpl loginLogGatewayImpl(JdbcClient jdbc, LoginLogConverter converter, Clock clock) {
-        return new LoginLogGatewayImpl(jdbc, converter, clock);
+    public LoginLogGatewayImpl loginLogGatewayImpl(
+            JdbcClient jdbc, LoginLogConverter converter, Clock clock, IdGenerator ids) {
+        return new LoginLogGatewayImpl(jdbc, converter, clock, ids);
     }
 
     @Bean
     @ConditionalOnMissingBean(PermissionGateway.class)
     public PermissionGatewayImpl permissionGatewayImpl(
-            NamedParameterJdbcTemplate jdbc, PermissionConverter converter, Clock clock) {
-        return new PermissionGatewayImpl(jdbc, converter, clock);
+            NamedParameterJdbcTemplate jdbc, PermissionConverter converter, Clock clock, IdGenerator ids) {
+        return new PermissionGatewayImpl(jdbc, converter, clock, ids);
     }
 
     @Bean
     @ConditionalOnMissingBean(RoleGateway.class)
-    public RoleGatewayImpl roleGatewayImpl(NamedParameterJdbcTemplate jdbc, RoleConverter converter, Clock clock) {
-        return new RoleGatewayImpl(jdbc, converter, clock);
+    public RoleGatewayImpl roleGatewayImpl(
+            NamedParameterJdbcTemplate jdbc, RoleConverter converter, Clock clock, IdGenerator ids) {
+        return new RoleGatewayImpl(jdbc, converter, clock, ids);
     }
 
     @Bean
     @ConditionalOnMissingBean(UserGateway.class)
-    public UserGatewayImpl userGatewayImpl(NamedParameterJdbcTemplate jdbc, UserConverter converter, Clock clock) {
-        return new UserGatewayImpl(jdbc, converter, clock);
+    public UserGatewayImpl userGatewayImpl(
+            NamedParameterJdbcTemplate jdbc, UserConverter converter, Clock clock, IdGenerator ids) {
+        return new UserGatewayImpl(jdbc, converter, clock, ids);
     }
 
     @Bean
     @ConditionalOnMissingBean(UserOAuthBindingGateway.class)
     public UserOAuthBindingGatewayImpl userOAuthBindingGatewayImpl(
-            NamedParameterJdbcTemplate jdbc, UserOAuthBindingConverter converter, Clock clock) {
-        return new UserOAuthBindingGatewayImpl(jdbc, converter, clock);
+            NamedParameterJdbcTemplate jdbc, UserOAuthBindingConverter converter, Clock clock, IdGenerator ids) {
+        return new UserOAuthBindingGatewayImpl(jdbc, converter, clock, ids);
     }
 }

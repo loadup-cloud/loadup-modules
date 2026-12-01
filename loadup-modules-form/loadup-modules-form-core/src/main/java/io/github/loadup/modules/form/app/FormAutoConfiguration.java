@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.form.app;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.form.client.FormCatalog;
 import io.github.loadup.modules.form.client.FormRuntime;
 import io.github.loadup.modules.form.infrastructure.FormStore;
@@ -39,13 +40,13 @@ public class FormAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    FormCatalog formCatalog(FormStore store) {
-        return new FormCatalogService(store);
+    FormCatalog formCatalog(FormStore store, IdGenerator ids) {
+        return new FormCatalogService(store, ids);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    FormRuntime formRuntime(FormStore store) {
-        return new FormRuntimeService(store);
+    FormRuntime formRuntime(FormStore store, IdGenerator ids) {
+        return new FormRuntimeService(store, ids);
     }
 }

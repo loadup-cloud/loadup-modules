@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.approval.app;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskAutoConfiguration;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskTemplate;
@@ -48,8 +49,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnableConfigurationProperties(ApprovalProperties.class)
 public class ApprovalAutoConfiguration {
     @Bean
-    ApprovalStore approvalStore(DataSource source) {
-        return new ApprovalStore(new JdbcTemplate(source));
+    ApprovalStore approvalStore(DataSource source, IdGenerator ids) {
+        return new ApprovalStore(new JdbcTemplate(source), ids);
     }
 
     @Bean

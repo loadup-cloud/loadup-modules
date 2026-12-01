@@ -13,7 +13,7 @@ ConfigCenter 的应用配置职责。
 ```
 
 模块使用 JDBC，数据库连接与驱动由消费应用配置；模块引入 Flyway，迁移脚本为
-`db/migration/framework/dictionary/V20261002000002__create_data_dictionary.sql`。Pay 消费基线为 PostgreSQL。已有非空库首次启用
+`db/migration/modules/{vendor}/dictionary/V20261002000002__create_data_dictionary.sql`。Pay 消费基线为 PostgreSQL。已有非空库首次启用
 Flyway 时，按应用现有配置处理 baseline。需要 HTTP 接口时再引入 `loadup-modules-dictionary-web`。
 
 ## 业务 API
@@ -72,6 +72,6 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 
 ## Flyway 迁移目录
 
-正式迁移位于 `db/migration/framework/dictionary/`，文件名、版本和 SQL 内容保持不变。消费应用在
-`loadup.flyway.locations` 中显式加入 `classpath:db/migration/framework/dictionary`，与应用自己的迁移共同自动执行。
-不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。已执行版本只追加升级，不改写历史。
+正式迁移位于 `db/migration/modules/{vendor}/dictionary/`。消费应用在
+`spring.flyway.locations` 中显式加入 `classpath:db/migration/modules/{vendor}/dictionary`，与应用自己的迁移共同自动执行。
+不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。

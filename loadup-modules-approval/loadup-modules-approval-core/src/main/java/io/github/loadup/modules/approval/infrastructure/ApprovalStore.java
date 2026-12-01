@@ -25,6 +25,7 @@ import static io.github.loadup.modules.approval.client.Approval.Spec;
 import static io.github.loadup.modules.approval.client.Approval.Status;
 import static io.github.loadup.modules.approval.client.Approval.Step;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -36,7 +37,6 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -48,12 +48,14 @@ public final class ApprovalStore {
         SELECT i.*, d.version FROM approval_instance i JOIN approval_definition d ON d.id = i.definition_id
         """;
     private final JdbcTemplate template;
+    private final IdGenerator ids;
     private final JdbcClient jdbc;
     private final String lockFlowSql;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public ApprovalStore(JdbcTemplate template) {
+    public ApprovalStore(JdbcTemplate template, IdGenerator ids) {
         this.template = template;
+        this.ids = ids;
         this.jdbc = JdbcClient.create(template);
         String vendor = template.execute((ConnectionCallback<String>)
                 connection -> connection.getMetaData().getDatabaseProductName());
@@ -63,8 +65,8 @@ public final class ApprovalStore {
                 : lockRow + "ON CONFLICT (app_code, flow_key) DO UPDATE SET flow_key = EXCLUDED.flow_key";
     }
 
-    public static String id() {
-        return UUID.randomUUID().toString();
+    public String nextId() {
+        return ids.generate();
     }
 
     public JdbcClient.StatementSpec sql(String statement, Object... parameters) {

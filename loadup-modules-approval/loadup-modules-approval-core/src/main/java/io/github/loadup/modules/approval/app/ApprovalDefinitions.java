@@ -73,7 +73,7 @@ final class ApprovalDefinitions {
                 input = original.spec();
             }
             rules.validateSpec(app, input, false);
-            String id = ApprovalStore.id();
+            String id = store.nextId();
             int changed = store.insertIfAbsent(
                     """
                     INSERT INTO approval_definition

@@ -36,7 +36,7 @@ Web → App → Domain Gateway → Infrastructure；认证适配连接 UPMS 凭�
 
 测试启动器只开启 Boot 自动配置，不再手动扫描 `io.github.loadup.components.database`，并沿用 UPMS 的 JDBC 自动装配。正式自动配置负责装配顺序与条件判断，真实数据库不会替换为 Mock。
 
-本地与 CI 共用 `application.yml` 的 SQL 初始化：先重置 UPMS 测试表及 Sequence 分配元数据，再执行 UPMS 初始迁移和 Database 提供的 `db/schema/sequence_allocation.sql`。测试容器数据可清理；这些初始化脚本不得用于生产数据库。
+本地与 CI 共用 `application.yml` 的 SQL 初始化：先重置 UPMS 测试表及 Sequence 分配元数据，再执行 UPMS 初始迁移和 Database 提供的 `db/sequence/pg/schema.sql`。测试容器数据可清理；这些初始化脚本不得用于生产数据库。
 
 测试使用 Database 的正式 ID 与事务装配。`UserServiceIT` 通过 `@TestifyTest` 注入 `FixtureSession`，再由 `given` 执行 `DepartmentUserFixture` 定义的计划。创建用例在服务事务开始前提交部门，查询用例在一个夹具事务内提交部门和用户。结束时按用户、部门的顺序清理，遵循 UPMS 通过应用层维护关联的建表约定。
 

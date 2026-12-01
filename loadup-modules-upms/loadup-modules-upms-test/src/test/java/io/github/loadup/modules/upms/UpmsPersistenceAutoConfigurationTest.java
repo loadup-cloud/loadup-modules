@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration;
 import io.github.loadup.modules.upms.app.service.AuthenticationService;
 import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
@@ -45,6 +46,7 @@ class UpmsPersistenceAutoConfigurationTest {
             .withConfiguration(
                     AutoConfigurations.of(UpmsAutoConfiguration.class, UpmsPersistenceAutoConfiguration.class))
             .withBean(Clock.class, Clock::systemUTC)
+            .withBean(IdGenerator.class, () -> () -> "generated-id")
             .withBean(NamedParameterJdbcTemplate.class, () -> mock(NamedParameterJdbcTemplate.class))
             .withBean(JdbcClient.class, () -> mock(JdbcClient.class));
 

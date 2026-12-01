@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.transfer.app.autoconfigure;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
@@ -58,8 +59,9 @@ public class TransferAutoConfiguration {
             List<TransferHandler> handlers,
             TransferTaskProperties properties,
             TransferDTOConverter converter,
-            Clock clock) {
-        return new TransferTaskService(repository, files, handlers, properties, converter, clock);
+            Clock clock,
+            IdGenerator ids) {
+        return new TransferTaskService(repository, files, handlers, properties, converter, clock, ids);
     }
 
     @Bean

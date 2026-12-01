@@ -1,9 +1,8 @@
 spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/modules/postgresql/transfer
   application:
     name: transfer-test
   main:
     web-application-type: none
-loadup:
-  flyway:
-    enabled: true
-    locations: classpath:db/postgresql/migration/framework/transfer

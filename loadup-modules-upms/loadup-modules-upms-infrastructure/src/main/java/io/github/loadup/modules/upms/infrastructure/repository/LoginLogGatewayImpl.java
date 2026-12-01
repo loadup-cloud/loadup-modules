@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.infrastructure.repository;
 
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.dto.PageQuery;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.upms.domain.gateway.LoginLogGateway;
 import io.github.loadup.modules.upms.domain.model.LoginLog;
 import io.github.loadup.modules.upms.infrastructure.converter.LoginLogConverter;
@@ -27,7 +28,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -44,11 +44,13 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final IdGenerator ids;
     private final LoginLogConverter converter;
 
-    public LoginLogGatewayImpl(JdbcClient jdbc, LoginLogConverter converter, Clock clock) {
+    public LoginLogGatewayImpl(JdbcClient jdbc, LoginLogConverter converter, Clock clock, IdGenerator ids) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
     }
 
@@ -76,7 +78,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
     public LoginLog save(LoginLog entity) {
         LoginLogDO row = converter.toDataObject(entity);
         if (row.getId() == null) {
-            row.setId(UUID.randomUUID().toString());
+            row.setId(ids.generate());
         }
         var now = LocalDateTime.now(clock);
         if (row.getCreatedAt() == null) {

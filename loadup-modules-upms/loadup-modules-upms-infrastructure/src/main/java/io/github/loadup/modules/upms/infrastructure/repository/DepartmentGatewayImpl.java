@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.upms.infrastructure.repository;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.model.Department;
 import io.github.loadup.modules.upms.infrastructure.converter.DepartmentConverter;
@@ -23,7 +24,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -37,12 +37,15 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcClient queries;
     private final Clock clock;
+    private final IdGenerator ids;
     private final DepartmentConverter converter;
 
-    public DepartmentGatewayImpl(NamedParameterJdbcTemplate jdbc, DepartmentConverter converter, Clock clock) {
+    public DepartmentGatewayImpl(
+            NamedParameterJdbcTemplate jdbc, DepartmentConverter converter, Clock clock, IdGenerator ids) {
         this.jdbc = jdbc;
         this.queries = JdbcClient.create(jdbc);
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
     }
 
@@ -52,7 +55,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
         DepartmentDO row = converter.toDataObject(department);
         lockParent(row.getParentId());
         if (row.getId() == null) {
-            row.setId(UUID.randomUUID().toString());
+            row.setId(ids.generate());
         }
         var now = LocalDateTime.now(clock);
         if (row.getCreatedAt() == null) {

@@ -117,7 +117,7 @@ Gotone 迁移不使用数据库专属 JSON 类型或 PostgreSQL 专属运行时 
 PostgreSQL，其他引擎的完整应用接入尚未验证。Gotone 依赖宿主提供 Framework Task；任务状态用于请求查询对账。收件人消息存于
 Inbox 的 `inbox_message`，运行记录和配置按部署 schema 隔离。
 
-Boot 与 Pay NotificationCenter 启用 `classpath:db/migration/modules/gotone` 和 `classpath:db/migration/modules/inbox`
+Boot 与 Pay NotificationCenter 启用 `classpath:db/migration/modules/{vendor}/gotone` 和 `classpath:db/migration/modules/{vendor}/inbox`
 。Flyway 只创建表和索引，不插入示例服务、系统账号或渠道种子数据；部署后由管理员配置账号并发布 Service Code。Approval 通过
 `approval.reminder` 后台提交 `approval.pending`，使用提醒前，管理员须在 Gotone 创建并发布同编码的 `IN_APP` 服务配置。示例：声明参数
 `actionUrl`，设置 `category=APPROVAL`、`title=待办审批`、`body=你有一项审批待处理`、`actionPath=${actionUrl}`。Admin 使用

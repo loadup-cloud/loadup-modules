@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.audit.app.autoconfigure;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.audit.app.converter.AuditDTOConverter;
 import io.github.loadup.modules.audit.app.converter.AuditDTOConverterImpl;
 import io.github.loadup.modules.audit.app.service.AuditService;
@@ -39,7 +40,8 @@ public class AuditAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public AuditService auditService(AuditGateway repository, AuditDTOConverter converter, Clock clock) {
-        return new AuditService(repository, converter, clock);
+    public AuditService auditService(
+            AuditGateway repository, AuditDTOConverter converter, Clock clock, IdGenerator ids) {
+        return new AuditService(repository, converter, clock, ids);
     }
 }

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.dictionary.app.autoconfigure;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.dictionary.app.converter.DictionaryDTOConverter;
 import io.github.loadup.modules.dictionary.app.converter.DictionaryDTOConverterImpl;
 import io.github.loadup.modules.dictionary.app.service.DictionaryService;
@@ -45,7 +46,7 @@ public class DictionaryAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(DictionaryFacade.class)
     public DictionaryService dictionaryService(
-            DictionaryGateway repository, DictionaryDTOConverter converter, Clock clock) {
-        return new DictionaryService(repository, converter, clock);
+            DictionaryGateway repository, DictionaryDTOConverter converter, Clock clock, IdGenerator ids) {
+        return new DictionaryService(repository, converter, clock, ids);
     }
 }

@@ -72,12 +72,12 @@ import org.springframework.transaction.support.TransactionTemplate;
         properties = {
             "loadup.task.worker-enabled=false",
             "loadup.database.schema=gotone_it",
-            "loadup.flyway.locations=classpath:db/{vendor}/migration/modules/inbox,classpath:db/{vendor}/migration/modules/gotone",
+            "spring.flyway.locations=classpath:db/migration/modules/{vendor}/inbox,classpath:db/migration/modules/{vendor}/gotone",
             "GOTONE_SECRET_TEST=fixture"
         })
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 @Sql(
-        scripts = {"classpath:db/schema/sequence_allocation.sql", "classpath:db/task/pg/schema.sql"},
+        scripts = {"classpath:db/sequence/pg/schema.sql", "classpath:db/task/pg/schema.sql"},
         executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class GotoneDeliveryIT {
     @Autowired

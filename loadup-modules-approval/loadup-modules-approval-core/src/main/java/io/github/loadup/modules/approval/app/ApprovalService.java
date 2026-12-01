@@ -229,7 +229,7 @@ final class ApprovalService implements ApprovalFacade {
                 return sameRequest(existing.get(), caller, key, digest);
             }
             Definition definition = expectedDefinition(app, command.flowKey(), command.expectedDefinitionVersion());
-            String id = ApprovalStore.id();
+            String id = store.nextId();
             List<Step> steps = assignAtStart(app, definition.spec(), selected);
             require(rules.viable(app, definition.spec(), caller.subject(), steps, null, null), "候选审批人无法满足流程规则");
             var earlierHash = store.sql("""
@@ -312,7 +312,7 @@ final class ApprovalService implements ApprovalFacade {
                 rules.validateUser(app, rule, user);
             }
             steps.add(new Step(
-                    ApprovalStore.id(),
+                    store.nextId(),
                     rule,
                     user,
                     role,
@@ -715,7 +715,7 @@ final class ApprovalService implements ApprovalFacade {
                            command_key, command_hash, result_revision, result_jsonb)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        ApprovalStore.id(),
+                        store.nextId(),
                         result.id(),
                         stepId,
                         action,

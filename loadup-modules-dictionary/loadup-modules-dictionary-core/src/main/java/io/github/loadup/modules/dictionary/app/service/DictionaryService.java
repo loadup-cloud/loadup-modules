@@ -19,6 +19,7 @@ import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.dictionary.app.converter.DictionaryDTOConverter;
 import io.github.loadup.modules.dictionary.client.command.DictionaryItemCreateCommand;
 import io.github.loadup.modules.dictionary.client.command.DictionaryItemUpdateCommand;
@@ -35,17 +36,19 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 public class DictionaryService implements DictionaryFacade {
     private final Clock clock;
+    private final IdGenerator ids;
     private final DictionaryDTOConverter converter;
     private final DictionaryGateway repository;
 
-    public DictionaryService(DictionaryGateway repository, DictionaryDTOConverter converter, Clock clock) {
+    public DictionaryService(
+            DictionaryGateway repository, DictionaryDTOConverter converter, Clock clock, IdGenerator ids) {
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
         this.repository = repository;
     }
@@ -91,7 +94,7 @@ public class DictionaryService implements DictionaryFacade {
         }
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
         DictionaryType type = new DictionaryType(
-                UUID.randomUUID().toString(),
+                ids.generate(),
                 code,
                 name,
                 optional(command.description(), 500),
@@ -146,7 +149,7 @@ public class DictionaryService implements DictionaryFacade {
         DictionaryType type = requireTypeByCode(command.typeCode());
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
         DictionaryItem item = new DictionaryItem(
-                UUID.randomUUID().toString(),
+                ids.generate(),
                 type.id(),
                 required(command.value(), 128),
                 required(command.label(), 200),

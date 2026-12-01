@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.infrastructure.repository;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.User;
@@ -27,7 +28,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
@@ -48,12 +48,14 @@ public class UserGatewayImpl implements UserGateway {
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcClient queries;
     private final Clock clock;
+    private final IdGenerator ids;
     private final UserConverter converter;
 
-    public UserGatewayImpl(NamedParameterJdbcTemplate jdbc, UserConverter converter, Clock clock) {
+    public UserGatewayImpl(NamedParameterJdbcTemplate jdbc, UserConverter converter, Clock clock, IdGenerator ids) {
         this.jdbc = jdbc;
         this.queries = JdbcClient.create(jdbc);
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
     }
 
@@ -63,7 +65,7 @@ public class UserGatewayImpl implements UserGateway {
         UserDO row = converter.toDataObject(user);
         lockDepartment(row.getDeptId());
         if (row.getId() == null) {
-            row.setId(UUID.randomUUID().toString());
+            row.setId(ids.generate());
         }
         var now = LocalDateTime.now(clock);
         if (row.getCreatedAt() == null) {

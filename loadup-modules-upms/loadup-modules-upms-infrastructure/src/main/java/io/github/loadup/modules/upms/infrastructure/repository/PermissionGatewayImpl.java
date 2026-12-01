@@ -16,6 +16,7 @@
 package io.github.loadup.modules.upms.infrastructure.repository;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
 import io.github.loadup.modules.upms.domain.model.Permission;
@@ -25,7 +26,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
@@ -40,12 +40,15 @@ public class PermissionGatewayImpl implements PermissionGateway {
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcClient queries;
     private final Clock clock;
+    private final IdGenerator ids;
     private final PermissionConverter converter;
 
-    public PermissionGatewayImpl(NamedParameterJdbcTemplate jdbc, PermissionConverter converter, Clock clock) {
+    public PermissionGatewayImpl(
+            NamedParameterJdbcTemplate jdbc, PermissionConverter converter, Clock clock, IdGenerator ids) {
         this.jdbc = jdbc;
         this.queries = JdbcClient.create(jdbc);
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
     }
 
@@ -55,7 +58,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
         PermissionDO row = converter.toDataObject(permission);
         lockParent(row.getParentId());
         if (row.getId() == null) {
-            row.setId(UUID.randomUUID().toString());
+            row.setId(ids.generate());
         }
         var now = LocalDateTime.now(clock);
         if (row.getCreatedAt() == null) {

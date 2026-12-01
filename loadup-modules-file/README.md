@@ -74,6 +74,6 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 
 ## Flyway 迁移目录
 
-正式迁移位于 `db/migration/framework/file/`，文件名、版本和 SQL 内容保持不变。消费应用在
-`loadup.flyway.locations` 中显式加入 `classpath:db/migration/framework/file`，与应用自己的迁移共同自动执行。
-不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。已执行版本只追加升级，不改写历史。
+正式迁移位于 `db/migration/modules/{vendor}/file/`。消费应用在
+`spring.flyway.locations` 中显式加入 `classpath:db/migration/modules/{vendor}/file`，与应用自己的迁移共同自动执行。
+不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。

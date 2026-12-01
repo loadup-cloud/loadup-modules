@@ -13,11 +13,11 @@ schema，不提供租户间数据库隔离，详见[数据库 README](../../load
 ```
 
 模块使用 JDBC，数据库连接与驱动由消费应用配置；模块引入 Flyway 并提供
-`db/migration/framework/audit/V20261002000001__create_audit_event.sql`。Pay 消费基线为 PostgreSQL。如需自动采集 MVC
+`db/migration/modules/{vendor}/audit/V20261002000001__create_audit_event.sql`。Pay 消费基线为 PostgreSQL。如需自动采集 MVC
 操作和查询接口，引入 `loadup-modules-audit-web`。
 
 若将 Flyway 首次接入已有非空数据库，请按应用现有的 Flyway 配置决定是否设置 `spring.flyway.baseline-on-migrate`（使用
-LoadUp Database 时为 `loadup.flyway.baseline-on-migrate`）。
+LoadUp Database 时为 `spring.flyway.baseline-on-migrate`）。
 
 ## 程序化记录
 
@@ -76,6 +76,6 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 
 ## Flyway 迁移目录
 
-正式迁移位于 `db/migration/framework/audit/`，文件名、版本和 SQL 内容保持不变。消费应用在
-`loadup.flyway.locations` 中显式加入 `classpath:db/migration/framework/audit`，与应用自己的迁移共同自动执行。
-不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。已执行版本只追加升级，不改写历史。
+正式迁移位于 `db/migration/modules/{vendor}/audit/`。消费应用在
+`spring.flyway.locations` 中显式加入 `classpath:db/migration/modules/{vendor}/audit`，与应用自己的迁移共同自动执行。
+不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。

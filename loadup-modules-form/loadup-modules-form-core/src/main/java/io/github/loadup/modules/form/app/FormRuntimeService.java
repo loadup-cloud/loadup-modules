@@ -38,6 +38,7 @@ import static io.github.loadup.modules.form.domain.FormRules.reference;
 import static io.github.loadup.modules.form.domain.FormRules.require;
 import static io.github.loadup.modules.form.domain.FormRules.value;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.form.client.FormDefinitions.FieldSchema;
 import io.github.loadup.modules.form.client.FormDefinitions.ItemSchema;
 import io.github.loadup.modules.form.client.FormDefinitions.Origin;
@@ -53,7 +54,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -61,9 +61,11 @@ import tools.jackson.databind.JsonNode;
 @Transactional
 public class FormRuntimeService implements FormRuntime {
     private final FormStore store;
+    private final IdGenerator ids;
 
-    public FormRuntimeService(FormStore store) {
+    public FormRuntimeService(FormStore store, IdGenerator ids) {
         this.store = store;
+        this.ids = ids;
     }
 
     private static ItemSchema item(Detail detail, String itemKey, String key) {
@@ -109,7 +111,7 @@ public class FormRuntimeService implements FormRuntime {
         code(namespace);
         reference(actor, 256);
         require(command != null, "A start request is required");
-        reference(command.releaseId(), 36);
+        reference(command.releaseId(), 64);
         reference(command.requestKey(), 128);
         var existing = store.byStartKey(namespace, actor, command.requestKey());
         if (existing.isPresent()) {
@@ -119,7 +121,7 @@ public class FormRuntimeService implements FormRuntime {
         // Hold a shared template lock until the draft is created. Retirement takes an exclusive lock.
         Release release = store.release(namespace, command.releaseId(), true)
                 .orElseThrow(() -> new FormException(NOT_FOUND, "Published release not found"));
-        String id = UUID.randomUUID().toString();
+        String id = ids.generate();
         if (!store.insertInstance(namespace, actor, id, release.id(), command.requestKey())) {
             return replayStart(
                     namespace,
@@ -325,7 +327,7 @@ public class FormRuntimeService implements FormRuntime {
     }
 
     private Instance instance(String namespace, String actor, String id, boolean lock) {
-        return store.instance(code(namespace), reference(actor, 256), reference(id, 36), lock)
+        return store.instance(code(namespace), reference(actor, 256), reference(id, 64), lock)
                 .orElseThrow(() -> new FormException(NOT_FOUND, "Instance not found"));
     }
 }

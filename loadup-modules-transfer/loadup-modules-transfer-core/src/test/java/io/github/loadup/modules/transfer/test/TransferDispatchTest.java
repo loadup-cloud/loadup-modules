@@ -66,7 +66,13 @@ class TransferDispatchTest {
         var files = mock(FileResourceFacade.class);
         var converter = mock(TransferDTOConverter.class);
         var service = new TransferTaskService(
-                gateway, files, List.of(), new TransferTaskProperties(), converter, Clock.systemDefaultZone());
+                gateway,
+                files,
+                List.of(),
+                new TransferTaskProperties(),
+                converter,
+                Clock.systemDefaultZone(),
+                () -> "task-id");
         service.retry("queued", "owner", false);
         verify(gateway).find("queued");
         verifyNoMoreInteractions(gateway);
@@ -88,7 +94,8 @@ class TransferDispatchTest {
                 List.of(),
                 new TransferTaskProperties(),
                 mock(TransferDTOConverter.class),
-                Clock.systemDefaultZone());
+                Clock.systemDefaultZone(),
+                () -> "task-id");
         assertThat(service.executeQueuedTasks()).isFalse();
         verify(gateway).start("duplicate");
         verify(gateway).start("second");
@@ -110,7 +117,8 @@ class TransferDispatchTest {
                 List.of(),
                 properties,
                 mock(TransferDTOConverter.class),
-                Clock.systemDefaultZone());
+                Clock.systemDefaultZone(),
+                () -> "task-id");
         assertThat(service.executeQueuedTasks()).isTrue();
     }
 }

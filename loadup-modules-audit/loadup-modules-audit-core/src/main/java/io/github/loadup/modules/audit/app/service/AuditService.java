@@ -17,6 +17,7 @@ package io.github.loadup.modules.audit.app.service;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.audit.app.converter.AuditDTOConverter;
 import io.github.loadup.modules.audit.client.command.AuditRecordCommand;
 import io.github.loadup.modules.audit.client.dto.AuditEventDTO;
@@ -27,15 +28,16 @@ import io.github.loadup.modules.audit.domain.gateway.AuditGateway;
 import io.github.loadup.modules.audit.domain.model.AuditEvent;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 public class AuditService implements AuditFacade {
     private final Clock clock;
+    private final IdGenerator ids;
     private final AuditDTOConverter converter;
     private final AuditGateway repository;
 
-    public AuditService(AuditGateway repository, AuditDTOConverter converter, Clock clock) {
+    public AuditService(AuditGateway repository, AuditDTOConverter converter, Clock clock, IdGenerator ids) {
         this.clock = clock;
+        this.ids = ids;
         this.converter = converter;
         this.repository = repository;
     }
@@ -45,7 +47,7 @@ public class AuditService implements AuditFacade {
             throw new CommonException(AuditResultCodeEnum.AUDIT_ACTION_IS_REQUIRED);
         }
         repository.insert(new AuditEvent(
-                UUID.randomUUID().toString(),
+                ids.generate(),
                 write.actorId(),
                 write.action(),
                 write.method(),
