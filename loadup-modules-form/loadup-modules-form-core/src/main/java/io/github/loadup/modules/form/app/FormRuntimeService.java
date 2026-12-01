@@ -39,6 +39,7 @@ import static io.github.loadup.modules.form.domain.FormRules.require;
 import static io.github.loadup.modules.form.domain.FormRules.value;
 
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.form.client.FormDefinitions.FieldSchema;
 import io.github.loadup.modules.form.client.FormDefinitions.ItemSchema;
 import io.github.loadup.modules.form.client.FormDefinitions.Origin;
@@ -54,18 +55,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 @Transactional
 public class FormRuntimeService implements FormRuntime {
+    private static final String FORM_ATTACHMENT = "form-instance";
     private final FormStore store;
     private final IdGenerator ids;
+    private final ObjectProvider<FileUploadFacade> uploads;
 
-    public FormRuntimeService(FormStore store, IdGenerator ids) {
+    public FormRuntimeService(FormStore store, IdGenerator ids, ObjectProvider<FileUploadFacade> uploads) {
         this.store = store;
         this.ids = ids;
+        this.uploads = uploads;
     }
 
     private static ItemSchema item(Detail detail, String itemKey, String key) {
@@ -115,7 +120,7 @@ public class FormRuntimeService implements FormRuntime {
         reference(command.requestKey(), 128);
         var existing = store.byStartKey(namespace, actor, command.requestKey());
         if (existing.isPresent()) {
-            return replayStart(namespace, command, existing.get());
+            return replayStart(namespace, actor, command, existing.get());
         }
 
         // Hold a shared template lock until the draft is created. Retirement takes an exclusive lock.
@@ -125,6 +130,7 @@ public class FormRuntimeService implements FormRuntime {
         if (!store.insertInstance(namespace, actor, id, release.id(), command.requestKey())) {
             return replayStart(
                     namespace,
+                    actor,
                     command,
                     store.byStartKey(namespace, actor, command.requestKey()).orElseThrow());
         }
@@ -135,21 +141,21 @@ public class FormRuntimeService implements FormRuntime {
             }
         }
         store.replaceSelection(id, selected);
-        return view(new Instance(id, release.id(), 1, null), release);
+        return view(new Instance(id, release.id(), 1, null), release, actor);
     }
 
-    private Detail replayStart(String namespace, Start command, Instance existing) {
+    private Detail replayStart(String namespace, String actor, Start command, Instance existing) {
         if (!existing.releaseId().equals(command.releaseId())) {
             throw new FormException(CONFLICT, "The creation key is already bound to another release");
         }
-        return view(existing, release(namespace, existing));
+        return view(existing, release(namespace, existing), actor);
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Detail detail(String namespace, String actor, String instanceId) {
         Instance instance = instance(namespace, actor, instanceId, false);
-        return view(instance, release(namespace, instance));
+        return view(instance, release(namespace, instance), actor);
     }
 
     @Override
@@ -189,20 +195,25 @@ public class FormRuntimeService implements FormRuntime {
             }
         }
         store.advanceInstance(instance.id(), null);
-        return view(new Instance(instance.id(), instance.releaseId(), instance.rowVersion() + 1, null), release);
+        return view(new Instance(instance.id(), instance.releaseId(), instance.rowVersion() + 1, null), release, actor);
     }
 
     @Override
     public Detail submit(String namespace, String actor, Submit command) {
         require(command != null, "A submit request is required");
         reference(command.requestKey(), 128);
+        List<String> attachments = attachmentTokens(command.uploadTokens());
         Instance instance = instance(namespace, actor, command.instanceId(), true);
         Release release = release(namespace, instance);
         if (instance.submitKey() != null && instance.submitKey().equals(command.requestKey())) {
             if (command.expectedRowVersion() != instance.rowVersion() - 1) {
                 throw new FormException(CONFLICT, "The submitted draft version differs");
             }
-            return view(instance, release);
+            var detail = view(instance, release, actor);
+            if (!new HashSet<>(detail.attachmentIds()).equals(new HashSet<>(attachments))) {
+                throw new FormException(CONFLICT, "The submitted attachments differ");
+            }
+            return detail;
         }
         checkDraft(instance, command.expectedRowVersion());
         Set<String> selected = store.selectedItems(instance.id());
@@ -227,10 +238,20 @@ public class FormRuntimeService implements FormRuntime {
                 store.insertValue(instance.id(), item.itemKey(), field.fieldVersionId(), entry.value(), entry.origin());
             }
         }
+        if (!attachments.isEmpty()) {
+            var files = uploads.getIfAvailable();
+            if (files == null) {
+                throw new FormException(INVALID_STATE, "Direct file uploads are unavailable");
+            }
+            for (String token : attachments) {
+                files.archive(actor, token, FORM_ATTACHMENT, instance.id());
+            }
+        }
         store.advanceInstance(instance.id(), command.requestKey());
         return view(
                 new Instance(instance.id(), instance.releaseId(), instance.rowVersion() + 1, command.requestKey()),
-                release);
+                release,
+                actor);
     }
 
     @Override
@@ -290,17 +311,31 @@ public class FormRuntimeService implements FormRuntime {
         }
     }
 
-    private Detail view(Instance instance, Release release) {
+    private static List<String> attachmentTokens(List<String> input) {
+        if (input == null || input.isEmpty()) {
+            return List.of();
+        }
+        if (input.size() > 20
+                || input.stream().anyMatch(token -> token == null || !token.matches("[A-Za-z0-9_-]{1,64}"))
+                || new HashSet<>(input).size() != input.size()) {
+            throw new FormException(INVALID_VALUE, "Provide up to 20 distinct upload tokens");
+        }
+        return input.stream().sorted().toList();
+    }
+
+    private Detail view(Instance instance, Release release, String actor) {
         var selected = store.selectedItems(instance.id());
         var stored = store.values(instance.id());
         boolean submitted = instance.submitKey() != null;
+        var files = submitted ? uploads.getIfAvailable() : null;
         return new Detail(
                 instance.id(),
                 release,
                 submitted ? Status.SUBMITTED : Status.DRAFT,
                 instance.rowVersion(),
                 selected,
-                submitted ? stored : defaults(release, selected, stored));
+                submitted ? stored : defaults(release, selected, stored),
+                files == null ? List.of() : files.attachments(actor, FORM_ATTACHMENT, instance.id()));
     }
 
     private Map<String, Map<String, Value>> defaults(

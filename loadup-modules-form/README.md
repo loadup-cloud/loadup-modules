@@ -80,3 +80,8 @@ Pay 生成模板、合约绑定和对应管理页面属于后续接入。
 - 客户端契约的[接入](loadup-modules-form-client/README.md)与[设计](loadup-modules-form-client/ARCHITECTURE.md)。
 - 业务实现的[接入](loadup-modules-form-core/README.md)与[设计](loadup-modules-form-core/ARCHITECTURE.md)。
 - Web 适配的[接入](loadup-modules-form-web/README.md)与[设计](loadup-modules-form-web/ARCHITECTURE.md)。
+
+## 提交附件
+
+提交草稿时可在 `uploadTokens` 中传入最多 20 个已完成的 File 直传 token。提交事务同时登记附件归档，
+返回的 `attachmentIds` 等于这些 token，可通过 File 查询归档状态。用相同幂等键重试时提交相同的附件集合。

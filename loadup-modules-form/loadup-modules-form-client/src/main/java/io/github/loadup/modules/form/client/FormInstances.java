@@ -18,6 +18,7 @@ package io.github.loadup.modules.form.client;
 import io.github.loadup.modules.form.client.FormDefinitions.Origin;
 import io.github.loadup.modules.form.client.FormDefinitions.Release;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
@@ -60,7 +61,10 @@ public final class FormInstances {
             long expectedRowVersion,
 
             @Schema(description = "Idempotency key for submitting the draft")
-            String requestKey) {}
+            String requestKey,
+
+            @Schema(description = "Completed direct upload tokens to archive with the submission")
+            List<String> uploadTokens) {}
 
     @Schema(name = "FormValue", description = "Resolved field value and its source")
     public record Value(JsonNode value, Origin origin) {}
@@ -74,5 +78,8 @@ public final class FormInstances {
             Set<String> selectedItems,
 
             @Schema(description = "Resolved values keyed first by item key and then by field key")
-            Map<String, Map<String, Value>> values) {}
+            Map<String, Map<String, Value>> values,
+
+            @Schema(description = "Attachment file IDs, including files waiting for archive")
+            List<String> attachmentIds) {}
 }

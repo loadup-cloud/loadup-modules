@@ -1,2 +1,3 @@
 io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration
 io.github.loadup.modules.file.infrastructure.autoconfigure.FilePersistenceAutoConfiguration
+io.github.loadup.modules.file.app.autoconfigure.FileUploadAutoConfiguration

@@ -24,13 +24,17 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.dfs.DfsDirectUpload;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.autoconfigure.DfsAutoConfiguration;
 import io.github.loadup.components.dfs.model.FileDownloadResponse;
 import io.github.loadup.components.dfs.model.FileMetadata;
+import io.github.loadup.components.scheduler.ScheduledTask;
 import io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration;
+import io.github.loadup.modules.file.app.autoconfigure.FileUploadAutoConfiguration;
 import io.github.loadup.modules.file.app.converter.FileDTOConverter;
 import io.github.loadup.modules.file.app.service.FileResourceService;
+import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.file.domain.gateway.FileResourceGateway;
 import io.github.loadup.modules.file.domain.model.FileResource;
 import io.github.loadup.modules.file.infrastructure.autoconfigure.FilePersistenceAutoConfiguration;
@@ -65,6 +69,7 @@ class FileAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(
                     FilePersistenceAutoConfiguration.class,
                     FileResourceAutoConfiguration.class,
+                    FileUploadAutoConfiguration.class,
                     DfsAutoConfiguration.class));
 
     @Test
@@ -76,6 +81,18 @@ class FileAutoConfigurationTest {
                     .hasSingleBean(FileDTOConverter.class)
                     .hasSingleBean(FileResourceService.class);
         });
+    }
+
+    @Test
+    void addsDirectUploadAndMaintenanceOnlyForCapableStorage() {
+        var withFiles = runner.withBean(DfsTemplate.class, () -> mock(DfsTemplate.class));
+        withFiles.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(FileUploadFacade.class));
+        withFiles
+                .withBean(DfsDirectUpload.class, () -> mock(DfsDirectUpload.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(FileUploadFacade.class);
+                    assertThat(context.getBean(ScheduledTask.class).name()).isEqualTo("file.upload.maintenance");
+                });
     }
 
     @Test

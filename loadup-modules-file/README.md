@@ -79,3 +79,28 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 正式迁移位于 `db/migration/modules/{vendor}/file/`。消费应用在
 `spring.flyway.locations` 中显式加入 `classpath:db/migration/modules/{vendor}/file`，与应用自己的迁移共同自动执行。
 不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。
+
+## S3 直传与提交归档
+
+启用 S3 binder 后，File 自动提供下列认证接口。原 `POST /files` 的浏览器 multipart 路径拒绝文件写入。
+后端生成导出文件等用例仍可使用 `FileResourceFacade.upload`。
+
+| 入口 | 调用方式 |
+|---|---|
+| `POST /files/uploads` | 提交 `filename`、`contentType`、`size`，取得 `token`、`partSize`、`partCount`、`expiresAt` |
+| `POST /files/uploads/{token}/grant` | 单对象模式直接调用。分片模式提供 `?partNumber=1` 等参数，片号从 1 开始 |
+| `POST /files/uploads/{token}/complete` | 文件或全部分片上传完成后调用。服务端核对已写入的字节并关闭分片上传 |
+| `GET /files/uploads/{token}` | 查询自己的会话状态，`ARCHIVED` 后可用 token 作为正式文件 ID |
+
+`partSize=0` 使用一次 PUT，超过 16 MiB 的文件按 16 MiB 切片。当前单文件最大 5,000,000,000 字节。
+会话有效 24 小时，每次签名最多有效 10 分钟，签名过期可在会话内重新获取。重试分片时只需重传该片。
+以 `fetch(grant.url, { method: 'PUT', headers: grant.headers, body: blob, credentials: 'omit' })`
+直接传送原始 Blob。分片使用 `file.slice(start, end)`，最后一片按实际剩余长度发送。
+
+表单提交请求可携带 `uploadTokens`。其他业务在鉴权和校验完成后，在保存业务数据的同一事务调用
+`FileUploadFacade.archive(owner, token, referenceType, referenceId)`。目录类型和业务 ID 来自该用例。
+提交后由 `file.upload.maintenance` 每分钟执行归档与过期清理，也可由宿主通过 Scheduler 覆盖 cron。
+宿主启用 S3 时应同时装配 Scheduler binder。
+
+Bucket 保持私有，CORS 允许实际前端来源进行 PUT，并允许签名所需的请求头，包括 `Content-Type` 和 `If-None-Match`。
+建议配置仅覆盖 `<key-prefix>/temp/` 的 S3 Lifecycle，回收崩溃遗留的未完成分片。若启用版本控制，也配置临时前缀的非当前版本过期。

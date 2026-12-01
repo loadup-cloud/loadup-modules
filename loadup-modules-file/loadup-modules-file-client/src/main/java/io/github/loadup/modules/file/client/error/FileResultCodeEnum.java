@@ -29,7 +29,12 @@ public enum FileResultCodeEnum implements ResultCode {
             "FILE_FILE_IS_REFERENCED_BY_A_BUSINESS_OBJECT", "file is referenced by a business object"),
     LIMIT_MUST_BE_BETWEEN_1_AND_1000("FILE_LIMIT_MUST_BE_BETWEEN_1_AND_1000", "limit must be between 1 and 1000"),
     SOME_PENDING_FILE_DELETIONS_FAILED("FILE_SOME_PENDING_FILE_DELETIONS_FAILED", "some pending file deletions failed"),
-    FILE_IS_NOT_PENDING_DELETION("FILE_FILE_IS_NOT_PENDING_DELETION", "file is not pending deletion");
+    FILE_IS_NOT_PENDING_DELETION("FILE_FILE_IS_NOT_PENDING_DELETION", "file is not pending deletion"),
+    UPLOAD_INVALID("FILE_UPLOAD_INVALID", "invalid direct upload request"),
+    UPLOAD_EXPIRED("FILE_UPLOAD_EXPIRED", "the direct upload session has expired"),
+    UPLOAD_INCOMPLETE("FILE_UPLOAD_INCOMPLETE", "the uploaded object or its parts are incomplete"),
+    UPLOAD_CONFLICT("FILE_UPLOAD_CONFLICT", "the upload has already been finalized"),
+    DIRECT_UPLOAD_REQUIRED("FILE_DIRECT_UPLOAD_REQUIRED", "upload file content directly to storage");
     private final String code;
     private final String message;
 

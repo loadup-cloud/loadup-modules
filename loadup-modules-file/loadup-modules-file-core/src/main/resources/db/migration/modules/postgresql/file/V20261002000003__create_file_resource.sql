@@ -37,3 +37,26 @@ CREATE TABLE file_resource_reference
 CREATE UNIQUE INDEX uk_file_resource_reference ON file_resource_reference (file_id, reference_type, reference_id);
 
 CREATE INDEX idx_file_resource_reference_target ON file_resource_reference (reference_type, reference_id);
+
+CREATE TABLE file_upload
+(
+    id             VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
+    owner_id       VARCHAR(64) COLLATE "C" NOT NULL,
+    filename       VARCHAR(255) NOT NULL,
+    content_type   VARCHAR(255) NOT NULL,
+    file_size      BIGINT NOT NULL,
+    multipart_id   VARCHAR(1024),
+    expires_at_ms  BIGINT NOT NULL,
+    status         VARCHAR(16) NOT NULL,
+    reference_type VARCHAR(64) COLLATE "C",
+    reference_id   VARCHAR(128) COLLATE "C",
+    retry_at       TIMESTAMP(6),
+    temp_cleaned   BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMP(6) NOT NULL,
+    updated_at     TIMESTAMP(6) NOT NULL,
+    deleted        BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE INDEX idx_file_upload_queue ON file_upload (status, deleted, retry_at, updated_at);
+CREATE INDEX idx_file_upload_expiry ON file_upload (temp_cleaned, deleted, expires_at_ms);
+CREATE INDEX idx_file_upload_reference ON file_upload (owner_id, reference_type, reference_id);

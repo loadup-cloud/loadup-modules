@@ -60,13 +60,15 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 public class FileResourceController {
     private final FileWebConverter converter;
     private final FileResourceFacade service;
+    private final boolean directUpload;
 
-    public FileResourceController(FileResourceFacade service, FileWebConverter converter) {
+    public FileResourceController(FileResourceFacade service, FileWebConverter converter, boolean directUpload) {
         this.converter = converter;
         this.service = service;
+        this.directUpload = directUpload;
     }
 
-    private static String actor(Authentication authentication) {
+    static String actor(Authentication authentication) {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof LoadUpUser user)
@@ -87,6 +89,9 @@ public class FileResourceController {
     @PreAuthorize("isAuthenticated()")
     public SuccessResponse<FileResourceViewDTO> upload(
             @RequestParam("file") MultipartFile file, Authentication authentication) throws IOException {
+        if (directUpload) {
+            throw new CommonException(FileResultCodeEnum.DIRECT_UPLOAD_REQUIRED);
+        }
         try (var content = file.getInputStream()) {
             return SuccessResponse.of(converter.toView(service.upload(
                     actor(authentication),

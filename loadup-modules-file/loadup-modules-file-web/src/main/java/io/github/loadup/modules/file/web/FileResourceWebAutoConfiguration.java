@@ -16,18 +16,30 @@
 package io.github.loadup.modules.file.web;
 
 import io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration;
+import io.github.loadup.modules.file.app.autoconfigure.FileUploadAutoConfiguration;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
+import io.github.loadup.modules.file.client.facade.FileUploadFacade;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 @Import(FileWebConverterImpl.class)
-@AutoConfiguration(after = FileResourceAutoConfiguration.class)
+@AutoConfiguration(after = {FileResourceAutoConfiguration.class, FileUploadAutoConfiguration.class})
 @ConditionalOnBean(FileResourceFacade.class)
 public class FileResourceWebAutoConfiguration {
     @Bean
-    public FileResourceController fileResourceController(FileResourceFacade service, FileWebConverter converter) {
-        return new FileResourceController(service, converter);
+    public FileResourceController fileResourceController(
+            FileResourceFacade service, FileWebConverter converter, ObjectProvider<FileUploadFacade> uploads) {
+        return new FileResourceController(service, converter, uploads.getIfAvailable() != null);
+    }
+
+    @Bean
+    @ConditionalOnBean(FileUploadFacade.class)
+    @ConditionalOnMissingBean(FileUploadController.class)
+    public FileUploadController fileUploadController(FileUploadFacade uploads) {
+        return new FileUploadController(uploads);
     }
 }
