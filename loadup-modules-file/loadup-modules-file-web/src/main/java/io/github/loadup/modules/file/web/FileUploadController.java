@@ -69,6 +69,12 @@ public class FileUploadController {
         return SuccessResponse.success();
     }
 
+    @PostMapping("/{token}/archive")
+    public SuccessResponse<Void> archiveResource(@PathVariable String token, Authentication authentication) {
+        uploads.archiveResource(FileResourceController.actor(authentication), token);
+        return SuccessResponse.success();
+    }
+
     @GetMapping("/{token}")
     public SuccessResponse<Status> status(@PathVariable String token, Authentication authentication) {
         return SuccessResponse.of(uploads.status(FileResourceController.actor(authentication), token));

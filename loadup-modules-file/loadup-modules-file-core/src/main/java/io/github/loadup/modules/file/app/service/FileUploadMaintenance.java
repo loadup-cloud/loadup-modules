@@ -109,7 +109,12 @@ public final class FileUploadMaintenance implements ScheduledTask {
     }
 
     private void publish(Upload upload) {
-        String storageId = storage.archive(upload.id(), upload.referenceType(), upload.referenceId(), upload.size());
+        boolean standalone = upload.referenceType() == null;
+        String storageId = storage.archive(
+                upload.id(),
+                standalone ? "file-resource" : upload.referenceType(),
+                standalone ? "standalone" : upload.referenceId(),
+                upload.size());
         var now = now();
         files.insert(new FileResource(
                 upload.id(),
@@ -122,8 +127,10 @@ public final class FileUploadMaintenance implements ScheduledTask {
                 "ACTIVE",
                 now,
                 now));
-        files.addReference(
-                new FileReference(ids.generate(), upload.id(), upload.referenceType(), upload.referenceId(), now));
+        if (!standalone) {
+            files.addReference(
+                    new FileReference(ids.generate(), upload.id(), upload.referenceType(), upload.referenceId(), now));
+        }
         uploads.archived(upload.id(), now);
     }
 

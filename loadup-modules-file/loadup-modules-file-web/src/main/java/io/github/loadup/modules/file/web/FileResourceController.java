@@ -84,6 +84,15 @@ public class FileResourceController {
                 .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
     }
 
+    @GetMapping("/upload-mode")
+    @Operation(summary = "Get the file upload mode for this deployment")
+    @PreAuthorize("isAuthenticated()")
+    public SuccessResponse<UploadMode> uploadMode() {
+        return SuccessResponse.of(new UploadMode(directUpload));
+    }
+
+    public record UploadMode(boolean direct) {}
+
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Upload a file")
     @PreAuthorize("isAuthenticated()")

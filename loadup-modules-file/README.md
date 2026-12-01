@@ -87,9 +87,11 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 
 | 入口 | 调用方式 |
 |---|---|
+| `GET /files/upload-mode` | 查询当前部署的浏览器上传方式，`direct: true` 表示启用直传 |
 | `POST /files/uploads` | 提交 `filename`、`contentType`、`size`，取得 `token`、`partSize`、`partCount`、`expiresAt` |
 | `POST /files/uploads/{token}/grant` | 单对象模式直接调用。分片模式提供 `?partNumber=1` 等参数，片号从 1 开始 |
 | `POST /files/uploads/{token}/complete` | 文件或全部分片上传完成后调用。服务端核对已写入的字节并关闭分片上传 |
+| `POST /files/uploads/{token}/archive` | 用户确认提交后调用，将自己的会话排入独立文件资源归档队列。可使用同一 token 重试 |
 | `GET /files/uploads/{token}` | 查询自己的会话状态，`ARCHIVED` 后可用 token 作为正式文件 ID |
 
 `partSize=0` 使用一次 PUT，超过 16 MiB 的文件按 16 MiB 切片。当前单文件最大 5,000,000,000 字节。
@@ -97,6 +99,7 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 以 `fetch(grant.url, { method: 'PUT', headers: grant.headers, body: blob, credentials: 'omit' })`
 直接传送原始 Blob。分片使用 `file.slice(start, end)`，最后一片按实际剩余长度发送。
 
+独立文件归档到 `resources/file-resource/standalone/{token}`，元数据归会话所有者，归档时无需创建业务引用。
 表单提交请求可携带 `uploadTokens`。其他业务在鉴权和校验完成后，在保存业务数据的同一事务调用
 `FileUploadFacade.archive(owner, token, referenceType, referenceId)`。目录类型和业务 ID 来自该用例。
 提交后由 `file.upload.maintenance` 每分钟执行归档与过期清理，也可由宿主通过 Scheduler 覆盖 cron。

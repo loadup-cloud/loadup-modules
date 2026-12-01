@@ -33,5 +33,8 @@ public interface FileUploadFacade {
     /** Register archive intent in the caller's business transaction. The token is the eventual file ID. */
     void archive(String owner, String token, String referenceType, String referenceId);
 
+    /** Queue a standalone resource owned by the caller. The token is the eventual file ID. */
+    void archiveResource(String owner, String token);
+
     List<String> attachments(String owner, String referenceType, String referenceId);
 }

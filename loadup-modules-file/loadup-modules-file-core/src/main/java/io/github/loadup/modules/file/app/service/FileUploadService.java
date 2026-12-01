@@ -159,9 +159,19 @@ public class FileUploadService implements FileUploadFacade {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void archive(String owner, String token, String referenceType, String referenceId) {
-        uploads.requireBusinessTransaction();
         requireSegment(referenceType, 64);
         requireSegment(referenceId, 128);
+        queueArchive(owner, token, referenceType, referenceId);
+    }
+
+    @Override
+    @Transactional
+    public void archiveResource(String owner, String token) {
+        queueArchive(owner, token, null, null);
+    }
+
+    private void queueArchive(String owner, String token, String referenceType, String referenceId) {
+        uploads.requireBusinessTransaction();
         Upload upload = owned(owner, token);
         if (upload.status() == Status.QUEUED || upload.status() == Status.ARCHIVED) {
             if (Objects.equals(referenceType, upload.referenceType())

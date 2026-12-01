@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -80,6 +81,23 @@ class FileUploadServiceTest {
     }
 
     @Test
+    void standaloneConfirmationQueuesOnceAndRejectsBusinessUploads() {
+        var ready = upload("token", Status.READY, NOW.plusHours(1), null, null);
+        var queued = upload("token", Status.QUEUED, NOW.plusHours(1), null, null);
+        when(uploads.lock("token")).thenReturn(Optional.of(ready), Optional.of(queued));
+        when(uploads.lock("attachment"))
+                .thenReturn(Optional.of(upload("attachment", Status.QUEUED, NOW.plusHours(1), "form-instance", "f1")));
+
+        service.archiveResource("owner", "token");
+        service.archiveResource("owner", "token");
+        assertThatThrownBy(() -> service.archiveResource("other", "token")).isInstanceOf(CommonException.class);
+        assertThatThrownBy(() -> service.archiveResource("owner", "attachment")).isInstanceOf(CommonException.class);
+
+        verify(uploads).queue("token", null, null, NOW);
+        verifyNoInteractions(storage);
+    }
+
+    @Test
     void workerPublishesQueuedReferenceAndClearsOnlyExpiredUnusedTemp() {
         var files = mock(FileResourceGateway.class);
         var transactions = mock(PlatformTransactionManager.class);
@@ -113,6 +131,36 @@ class FileUploadServiceTest {
         verify(uploads).archived("queued", NOW);
         verify(storage).discard("unused", "mpu");
         verify(uploads).cleaned(unused, NOW);
+    }
+
+    @Test
+    void workerPublishesStandaloneResourceWithoutCreatingAReference() {
+        var files = mock(FileResourceGateway.class);
+        var transactions = mock(PlatformTransactionManager.class);
+        when(transactions.getTransaction(any())).thenAnswer(ignored -> new SimpleTransactionStatus());
+        var worker = new FileUploadMaintenance(uploads, files, storage, CLOCK, () -> "ref-id", transactions);
+        when(uploads.queued(NOW, 32)).thenReturn(List.of("token"));
+        when(uploads.lock("token"))
+                .thenReturn(Optional.of(upload("token", Status.QUEUED, NOW.plusHours(1), null, null)));
+        when(storage.archive("token", "file-resource", "standalone", PART_SIZE + 3))
+                .thenReturn("resources/file-resource/standalone/token");
+
+        worker.execute();
+
+        verify(files)
+                .insert(new FileResource(
+                        "token",
+                        "owner",
+                        "resources/file-resource/standalone/token",
+                        "test.bin",
+                        "application/octet-stream",
+                        PART_SIZE + 3,
+                        "s3",
+                        "ACTIVE",
+                        NOW,
+                        NOW));
+        verify(files, never()).addReference(any());
+        verify(uploads).archived("token", NOW);
     }
 
     private static Upload upload(String id, Status status, LocalDateTime expiration, String type, String referenceId) {
