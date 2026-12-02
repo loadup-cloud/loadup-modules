@@ -92,7 +92,7 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 | `POST /files/uploads/{token}/grant` | 单对象模式直接调用。分片模式提供 `?partNumber=1` 等参数，片号从 1 开始 |
 | `POST /files/uploads/{token}/complete` | 文件或全部分片上传完成后调用。服务端核对已写入的字节并关闭分片上传 |
 | `POST /files/uploads/{token}/archive` | 用户确认提交后调用，将自己的会话排入独立文件资源归档队列。可使用同一 token 重试 |
-| `GET /files/uploads/{token}` | 查询自己的会话状态，`ARCHIVED` 后可用 token 作为正式文件 ID |
+| `GET /files/uploads/{token}` | 查询自己的会话状态、有效期和文件字节数；`ARCHIVED` 后可用 token 作为正式文件 ID |
 
 `partSize=0` 使用一次 PUT，超过 16 MiB 的文件按 16 MiB 切片。当前单文件最大 5,000,000,000 字节。
 会话有效 24 小时，每次签名最多有效 10 分钟，签名过期可在会话内重新获取。重试分片时只需重传该片。

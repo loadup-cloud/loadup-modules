@@ -34,6 +34,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -67,8 +68,15 @@ public class TransferTaskController {
                 .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
     }
 
+    @GetMapping("/import-settings")
+    @Operation(summary = "Get import source limits and direct upload availability")
+    @PreAuthorize("isAuthenticated()")
+    public SuccessResponse<TransferTaskFacade.ImportSettings> importSettings() {
+        return SuccessResponse.of(service.importSettings());
+    }
+
     @PostMapping("/imports")
-    @Operation(summary = "Submit an import using a previously uploaded file")
+    @Operation(summary = "Submit an import using a file ID or a completed direct upload")
     @PreAuthorize("isAuthenticated()")
     public SuccessResponse<TransferViewDTO> submitImport(
             @RequestBody TransferTaskSubmitCommand request, Authentication authentication) {
@@ -80,6 +88,7 @@ public class TransferTaskController {
                 TransferKind.IMPORT,
                 request.handlerKey(),
                 request.sourceFileId(),
+                request.sourceUploadToken(),
                 request.options())));
     }
 
@@ -96,6 +105,7 @@ public class TransferTaskController {
                 TransferKind.EXPORT,
                 request.handlerKey(),
                 request.sourceFileId(),
+                request.sourceUploadToken(),
                 request.options())));
     }
 

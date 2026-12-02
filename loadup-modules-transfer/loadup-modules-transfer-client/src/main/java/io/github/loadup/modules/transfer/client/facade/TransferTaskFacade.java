@@ -25,6 +25,18 @@ public interface TransferTaskFacade {
     TransferTaskDTO submit(
             String ownerId, TransferKind kind, String handlerKey, String sourceFileId, Map<String, String> options);
 
+    TransferTaskDTO submit(
+            String ownerId,
+            TransferKind kind,
+            String handlerKey,
+            String sourceFileId,
+            String sourceUploadToken,
+            Map<String, String> options);
+
+    ImportSettings importSettings();
+
+    record ImportSettings(boolean directUpload, long maxInputBytes) {}
+
     TransferTaskDTO get(String id, String actorId, boolean admin);
 
     default PageDTO<TransferTaskDTO> list(String actorId, boolean admin, String ownerId, int page, int size) {

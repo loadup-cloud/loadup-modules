@@ -17,6 +17,7 @@ package io.github.loadup.modules.transfer.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.modules.transfer.domain.gateway.TransferGateway;
@@ -36,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
 
 @SpringBootTest(classes = TransferClaimIT.Application.class)
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
@@ -65,7 +67,8 @@ class TransferClaimIT {
                         LocalDateTime.now(),
                         null,
                         null),
-                Map.of());
+                Map.of("importId", "reconciliation-1"));
+        assertThat(gateway.options(id)).containsExactlyEntriesOf(Map.of("importId", "reconciliation-1"));
         assertThat(gateway.queued(100)).contains(id);
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
@@ -97,5 +100,10 @@ class TransferClaimIT {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    static class Application {}
+    static class Application {
+        @Bean
+        IdGenerator idGenerator() {
+            return () -> UUID.randomUUID().toString();
+        }
+    }
 }

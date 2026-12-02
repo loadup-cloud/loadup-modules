@@ -9,7 +9,9 @@ transfer.scan），只调用 service 的有界队列扫描。文件操作复用 
 
 ```mermaid
 stateDiagram-v2
-    [*] --> QUEUED: 提交并建立文件引用
+    [*] --> QUEUED: 提交已有文件导入或导出
+    [*] --> WAITING_SOURCE: 提交直传源文件
+    WAITING_SOURCE --> QUEUED: 确认源文件已归档
     QUEUED --> RUNNING: 扫描器条件领取
     RUNNING --> SUCCEEDED: 保存处理结果
     RUNNING --> FAILED: 执行失败并完成清理
@@ -17,8 +19,9 @@ stateDiagram-v2
     SUCCEEDED --> [*]
 ```
 
-提交在同一业务数据库事务内建立源文件引用并插入 QUEUED 记录；显式重试在事务内 CAS 重排队并保护输入引用。不调用远程调度
-API，消除“业务库已提交、远程任务未注册”的双写窗口。文件资源表与任务表必须使用同一事务 DataSource。
+已有文件导入在同一数据库事务内建立源文件引用并创建任务。直传导入在同一事务内登记 File 归档意图并插入 WAITING_SOURCE，
+文件归档时提交正式文件记录和引用。显式重试在事务内 CAS 重排队并保护输入引用。任务、文件和上传会话使用同一事务 DataSource。
+扫描器按上次检查时间轮转等待归档批次，已归档项通过条件更新进入 QUEUED。
 
 Scheduler 本地或 PowerJob binder 触发 transfer.scan，读取本部署有界候选 ID，使用
 QUEUED → RUNNING 条件更新抢占。RUNNING 不属于可领取条件，重复投递不会并发再次执行同一任务。扫描单个失败不阻断后续项，失败项保留

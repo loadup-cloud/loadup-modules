@@ -28,6 +28,10 @@ public interface TransferGateway {
 
     List<String> queued(int limit);
 
+    List<String> waitingSources(int limit);
+
+    void recordSourceCheck(String id, boolean archived);
+
     Optional<TransferTask> find(String id);
 
     PageResult<TransferTask> list(String ownerId, TransferKind kind, TransferStatus status, int page, int size);

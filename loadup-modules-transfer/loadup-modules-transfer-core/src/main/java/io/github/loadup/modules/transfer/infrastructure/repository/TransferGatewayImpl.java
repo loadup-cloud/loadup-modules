@@ -114,6 +114,28 @@ public class TransferGatewayImpl implements TransferGateway {
                 limit);
     }
 
+    @Override
+    public List<String> waitingSources(int limit) {
+        if (limit < 1 || limit > 100) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
+        }
+        return jdbc.query(
+                "SELECT id FROM transfer_task WHERE status = 'WAITING_SOURCE' AND deleted = FALSE "
+                        + "ORDER BY updated_at ASC, created_at ASC, id ASC LIMIT ?",
+                (resultSet, rowNumber) -> resultSet.getString("id"),
+                limit);
+    }
+
+    @Override
+    public void recordSourceCheck(String id, boolean archived) {
+        jdbc.update(
+                "UPDATE transfer_task SET status = ?, updated_at = ? "
+                        + "WHERE id = ? AND status = 'WAITING_SOURCE' AND deleted = FALSE",
+                archived ? TransferStatus.QUEUED.name() : TransferStatus.WAITING_SOURCE.name(),
+                LocalDateTime.now(clock),
+                id);
+    }
+
     /** Internal bootstrap lookup; user-facing callers verify ownership. */
     @Override
     public Optional<TransferTask> find(String id) {
@@ -165,9 +187,7 @@ public class TransferGatewayImpl implements TransferGateway {
                 "SELECT option_name, option_value FROM transfer_task_option "
                         + "WHERE task_id = ? AND deleted = FALSE ORDER BY option_name ASC",
                 resultSet -> {
-                    while (resultSet.next()) {
-                        result.put(resultSet.getString("option_name"), resultSet.getString("option_value"));
-                    }
+                    result.put(resultSet.getString("option_name"), resultSet.getString("option_value"));
                 },
                 id);
         return Map.copyOf(result);

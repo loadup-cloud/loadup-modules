@@ -32,6 +32,10 @@ binder；本地 @Scheduled 不需要独立 Server。
 按租户和所有者查询；`retry` 可重发 `QUEUED` 或重试 `FAILED` 任务。结果的 `resultFileId`
 可交给文件资源模块下载。导入源文件在处理期间被任务引用，完成或失败后释放。未知处理器、无权访问的源文件及超限文件会被拒绝。
 
+启用 S3 直传后，导入也可通过六参数 `submit` 提交 `sourceUploadToken`。新文件先上传到 `temp/`，任务提交时仅能指定
+`sourceFileId` 或 `sourceUploadToken` 之一。后者进入 `WAITING_SOURCE`，文件归档到 `resources/transfer-task/{taskId}/{token}`
+后才进入执行队列。File 自动归档时创建源文件引用。导出仍由服务端生成结果。
+
 默认输入限制 20 MiB、输出限制 100 MiB；分别配置 `loadup.modules.transfer.max-input-bytes`、
 `loadup.modules.transfer.max-output-bytes`。输出先写入工作节点的临时文件，随后上传 DFS；临时目录需有足够空间。结果文件的留存由业务应用管理。
 
@@ -89,9 +93,10 @@ loadup:
         cron: "0 * * * * *"
 ```
 
-PowerJob 部署使用 `binder-type: powerjob` 和相同的任务配置。任务由 PowerJob binder 同步。未配置扫描时，任务保持 QUEUED。
+PowerJob 部署使用 `binder-type: powerjob` 和相同的任务配置。任务由 PowerJob binder 同步。直传导入同时依赖 File 的
+`file.upload.maintenance`。未启用 File 归档或 Transfer 扫描时，直传任务可能停留在 `WAITING_SOURCE`。
 
-每次扫描最多 `loadup.modules.transfer.dispatch-batch-size`（默认 20，上限 100）项 QUEUED 任务。扫描器遍历处理，单项失败存为
+每批最多 `loadup.modules.transfer.dispatch-batch-size`（默认 20，上限 100）项。每次扫描先检查等待归档的一批，再执行已排队的一批。执行失败存为
 FAILED，扫描正常返回不代表所有业务任务成功。失败任务通过现有 retry API 重排；RUNNING 不自动重排。业务处理器以 taskId
 幂等；Worker 崩溃后的租约、对账和恢复仍是待办。
 

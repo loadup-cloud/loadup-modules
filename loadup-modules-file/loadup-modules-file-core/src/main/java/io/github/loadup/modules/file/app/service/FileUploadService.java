@@ -153,7 +153,7 @@ public class FileUploadService implements FileUploadFacade {
         String state = awaitingSubmission && !clock.instant().isBefore(upload.expiresAt())
                 ? "EXPIRED"
                 : upload.status().name();
-        return new DirectFileUpload.Status(state, upload.expiresAt());
+        return new DirectFileUpload.Status(state, upload.expiresAt(), upload.size());
     }
 
     @Override

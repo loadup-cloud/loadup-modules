@@ -21,8 +21,8 @@ import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.file.client.dto.FileDownload;
-import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
+import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
 import io.github.loadup.modules.transfer.client.dto.TransferTaskDTO;
@@ -59,6 +59,7 @@ public class TransferTaskService implements TransferTaskFacade {
     private final TransferDTOConverter converter;
     private final TransferGateway repository;
     private final FileResourceFacade files;
+    private final FileUploadFacade uploads;
     private final Map<String, TransferHandler> handlers;
     private final TransferTaskProperties properties;
     private final TransactionTemplate transactions;
@@ -72,11 +73,25 @@ public class TransferTaskService implements TransferTaskFacade {
             Clock clock,
             IdGenerator ids,
             PlatformTransactionManager transactionManager) {
+        this(repository, files, handlers, properties, converter, clock, ids, transactionManager, null);
+    }
+
+    public TransferTaskService(
+            TransferGateway repository,
+            FileResourceFacade files,
+            List<TransferHandler> handlers,
+            TransferTaskProperties properties,
+            TransferDTOConverter converter,
+            Clock clock,
+            IdGenerator ids,
+            PlatformTransactionManager transactionManager,
+            FileUploadFacade uploads) {
         this.clock = clock;
         this.ids = ids;
         this.converter = converter;
         this.repository = repository;
         this.files = files;
+        this.uploads = uploads;
         this.properties = properties;
         this.transactions = new TransactionTemplate(transactionManager);
         this.handlers = handlers.stream()
@@ -110,6 +125,7 @@ public class TransferTaskService implements TransferTaskFacade {
         return value.trim();
     }
 
+    @Override
     @Transactional
     public TransferTaskDTO submit(
             String ownerId,
@@ -117,36 +133,76 @@ public class TransferTaskService implements TransferTaskFacade {
             String handlerKey,
             String sourceFileId,
             Map<String, String> options) {
+        return submit(ownerId, kind, handlerKey, sourceFileId, null, options);
+    }
+
+    @Override
+    @Transactional
+    public TransferTaskDTO submit(
+            String ownerId,
+            io.github.loadup.modules.transfer.client.enums.TransferKind kind,
+            String handlerKey,
+            String sourceFileId,
+            String sourceUploadToken,
+            Map<String, String> options) {
         String owner = required(ownerId, 64);
+        if (kind == null) {
+            throw new CommonException(TransferResultCodeEnum.KIND_IS_REQUIRED);
+        }
         TransferHandler handler = handler(TransferKind.valueOf(kind.name()), handlerKey);
         Map<String, String> args = options(options);
+        String source = null;
+        boolean stagedSource = sourceUploadToken != null;
+        String id = ids.generate();
         if (kind == io.github.loadup.modules.transfer.client.enums.TransferKind.IMPORT) {
-            FileResourceDTO source = files.get(required(sourceFileId, 64), owner, false);
-            if (source.size() > properties.getMaxInputBytes()) {
-                throw new CommonException(TransferResultCodeEnum.SOURCE_FILE_EXCEEDS_IMPORT_LIMIT);
+            if ((sourceFileId == null) == (sourceUploadToken == null)) {
+                throw new CommonException(TransferResultCodeEnum.IMPORT_SOURCE_REQUIRED);
             }
-        } else if (sourceFileId != null) {
+            if (stagedSource) {
+                if (uploads == null) {
+                    throw new CommonException(TransferResultCodeEnum.DIRECT_UPLOAD_UNAVAILABLE);
+                }
+                source = required(sourceUploadToken, 64);
+                checkInputSize(uploads.status(owner, source).size());
+                uploads.archive(owner, source, REF_TYPE, id);
+            } else {
+                source = required(sourceFileId, 64);
+                checkInputSize(files.get(source, owner, false).size());
+            }
+        } else if (sourceFileId != null || stagedSource) {
             throw new CommonException(TransferResultCodeEnum.EXPORT_SOURCE_FORBIDDEN);
         }
-        String id = ids.generate();
         TransferTask task = new TransferTask(
                 id,
                 owner,
                 TransferKind.valueOf(handler.kind().name()),
                 handler.key(),
-                sourceFileId,
+                source,
                 null,
-                TransferStatus.QUEUED,
+                stagedSource ? TransferStatus.WAITING_SOURCE : TransferStatus.QUEUED,
                 0,
                 0,
                 null,
                 LocalDateTime.ofInstant(clock.instant(), clock.getZone()),
                 null,
                 null);
-        protectSource(task);
+        if (!stagedSource) {
+            protectSource(task);
+        }
         repository.insert(task, args);
         // The inserted row is already known; re-reading through a different connection could hide it.
         return converter.toDTO(task);
+    }
+
+    @Override
+    public ImportSettings importSettings() {
+        return new ImportSettings(uploads != null, properties.getMaxInputBytes());
+    }
+
+    private void checkInputSize(long size) {
+        if (size > properties.getMaxInputBytes()) {
+            throw new CommonException(TransferResultCodeEnum.SOURCE_FILE_EXCEEDS_IMPORT_LIMIT);
+        }
     }
 
     public TransferTaskDTO get(String id, String actorId, boolean admin) {
@@ -212,6 +268,9 @@ public class TransferTaskService implements TransferTaskFacade {
     /** Drains a bounded snapshot; atomic claims prevent duplicate work across worker instances. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public boolean executeQueuedTasks() {
+        if (uploads != null) {
+            prepareArchivedSources();
+        }
         boolean succeeded = true;
         for (String id : repository.queued(properties.getDispatchBatchSize())) {
             try {
@@ -226,6 +285,37 @@ public class TransferTaskService implements TransferTaskFacade {
             }
         }
         return succeeded;
+    }
+
+    private void prepareArchivedSources() {
+        for (String id : repository.waitingSources(properties.getDispatchBatchSize())) {
+            try {
+                var task = repository.find(id).orElse(null);
+                if (task != null && task.status() == TransferStatus.WAITING_SOURCE) {
+                    repository.recordSourceCheck(id, isSourceArchived(task));
+                }
+            } catch (RuntimeException failure) {
+                LogUtil.warn(
+                        TransferTaskService.class,
+                        "Transfer source check failed taskId={} type={}",
+                        id,
+                        failure.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private boolean isSourceArchived(TransferTask task) {
+        try {
+            return "ARCHIVED"
+                    .equals(uploads.status(task.ownerId(), task.sourceFileId()).state());
+        } catch (RuntimeException failure) {
+            LogUtil.warn(
+                    TransferTaskService.class,
+                    "Unable to read transfer source status taskId={} type={}",
+                    task.id(),
+                    failure.getClass().getSimpleName());
+            return false;
+        }
     }
 
     private void execute(String id) throws Exception {

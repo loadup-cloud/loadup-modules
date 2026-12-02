@@ -15,7 +15,6 @@
  */
 package io.github.loadup.modules.transfer.client.command;
 
-import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
 
@@ -25,10 +24,13 @@ public record TransferTaskSubmitCommand(
         @Schema(description = "Uploaded source file identifier")
         String sourceFileId,
 
+        @Schema(description = "Completed direct upload token for an import source")
+        String sourceUploadToken,
+
         @Schema(description = "Handler-specific options; do not place credentials here")
         Map<String, String> options) {
     @Override
     public String toString() {
-        return ToStringAsJson.reflectionToString(this);
+        return "TransferTaskSubmitCommand[handlerKey=" + handlerKey + "]";
     }
 }

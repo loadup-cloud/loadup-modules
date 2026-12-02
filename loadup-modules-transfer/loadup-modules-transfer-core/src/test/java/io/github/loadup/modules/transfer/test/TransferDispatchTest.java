@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -29,7 +30,9 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.modules.file.client.dto.DirectFileUpload.Status;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
+import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
 import io.github.loadup.modules.transfer.app.service.TransferTaskService;
@@ -39,15 +42,20 @@ import io.github.loadup.modules.transfer.domain.model.TransferKind;
 import io.github.loadup.modules.transfer.domain.model.TransferStatus;
 import io.github.loadup.modules.transfer.domain.model.TransferTask;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
 class TransferDispatchTest {
+    private static final io.github.loadup.modules.transfer.client.enums.TransferKind IMPORT =
+            io.github.loadup.modules.transfer.client.enums.TransferKind.IMPORT;
+
     private static TransferTask task(String id) {
         return new TransferTask(
                 id,
@@ -130,6 +138,94 @@ class TransferDispatchTest {
                 () -> "task-id",
                 mock(PlatformTransactionManager.class));
         assertThat(service.executeQueuedTasks()).isTrue();
+    }
+
+    @Test
+    void directImportRecordsTheFileAndWaitsForItsArchive() {
+        var gateway = mock(TransferGateway.class);
+        var files = mock(FileResourceFacade.class);
+        var uploads = mock(FileUploadFacade.class);
+        var handler = mock(TransferHandler.class);
+        when(handler.kind()).thenReturn(IMPORT);
+        when(handler.key()).thenReturn("test");
+        var converter = mock(TransferDTOConverter.class);
+        var properties = new TransferTaskProperties();
+        var service = new TransferTaskService(
+                gateway,
+                files,
+                List.of(handler),
+                properties,
+                converter,
+                Clock.systemUTC(),
+                () -> "task-id",
+                mock(PlatformTransactionManager.class),
+                uploads);
+        when(uploads.status("owner", "token"))
+                .thenReturn(new Status("READY", Instant.MAX, properties.getMaxInputBytes() + 1))
+                .thenReturn(new Status("READY", Instant.MAX, 1024));
+
+        assertThatThrownBy(() -> service.submit("owner", IMPORT, "test", "existing", "token", Map.of()))
+                .isInstanceOf(CommonException.class);
+        assertThatThrownBy(() -> service.submit("owner", IMPORT, "test", null, "token", Map.of()))
+                .isInstanceOf(CommonException.class);
+        verify(gateway, never()).insert(any(), any());
+        verify(uploads, never()).archive(any(), any(), any(), any());
+
+        service.submit("owner", IMPORT, "test", null, "token", Map.of());
+
+        var task = ArgumentCaptor.forClass(TransferTask.class);
+        var order = inOrder(uploads, gateway);
+        order.verify(uploads).archive("owner", "token", "transfer-task", "task-id");
+        order.verify(gateway).insert(task.capture(), eq(Map.of()));
+        assertThat(task.getValue().status()).isEqualTo(TransferStatus.WAITING_SOURCE);
+        assertThat(task.getValue().sourceFileId()).isEqualTo("token");
+        verifyNoInteractions(files);
+    }
+
+    @Test
+    void dispatchPromotesOnlyArchivedSources() {
+        var gateway = mock(TransferGateway.class);
+        var uploads = mock(FileUploadFacade.class);
+        var waiting = new TransferTask(
+                "task",
+                "owner",
+                TransferKind.IMPORT,
+                "test",
+                "token",
+                null,
+                TransferStatus.WAITING_SOURCE,
+                0,
+                0,
+                null,
+                LocalDateTime.now(),
+                null,
+                null);
+        when(gateway.waitingSources(20)).thenReturn(List.of("task"));
+        when(gateway.find("task")).thenReturn(Optional.of(waiting));
+        when(gateway.queued(20)).thenReturn(List.of());
+        when(uploads.status("owner", "token"))
+                .thenReturn(new Status("QUEUED", Instant.MAX, 1024))
+                .thenReturn(new Status("ARCHIVED", Instant.MAX, 1024));
+        var service = new TransferTaskService(
+                gateway,
+                mock(FileResourceFacade.class),
+                List.of(),
+                new TransferTaskProperties(),
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "task-id",
+                mock(PlatformTransactionManager.class),
+                uploads);
+
+        assertThat(service.executeQueuedTasks()).isTrue();
+        verify(gateway).recordSourceCheck("task", false);
+        verify(gateway, never()).start(anyString());
+
+        when(gateway.queued(20)).thenReturn(List.of("task"));
+        assertThat(service.executeQueuedTasks()).isTrue();
+        var order = inOrder(gateway);
+        order.verify(gateway).recordSourceCheck("task", true);
+        order.verify(gateway).start("task");
     }
 
     @Test

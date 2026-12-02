@@ -17,6 +17,7 @@ package io.github.loadup.modules.transfer.app.autoconfigure;
 
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
+import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverterImpl;
@@ -29,6 +30,7 @@ import io.github.loadup.modules.transfer.infrastructure.autoconfigure.TransferPe
 import java.time.Clock;
 import java.util.List;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -42,7 +44,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Import(TransferDTOConverterImpl.class)
 @AutoConfiguration(
         after = TransferPersistenceAutoConfiguration.class,
-        afterName = "io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration")
+        afterName = {
+            "io.github.loadup.modules.file.app.autoconfigure.FileResourceAutoConfiguration",
+            "io.github.loadup.modules.file.app.autoconfigure.FileUploadAutoConfiguration"
+        })
 @ConditionalOnSingleCandidate(DataSource.class)
 @ConditionalOnBean({TransferGateway.class, FileResourceFacade.class})
 @ConditionalOnProperty(
@@ -58,6 +63,7 @@ public class TransferAutoConfiguration {
     public TransferTaskService transferTaskService(
             TransferGateway repository,
             FileResourceFacade files,
+            ObjectProvider<FileUploadFacade> uploads,
             List<TransferHandler> handlers,
             TransferTaskProperties properties,
             TransferDTOConverter converter,
@@ -65,7 +71,15 @@ public class TransferAutoConfiguration {
             IdGenerator ids,
             PlatformTransactionManager transactionManager) {
         return new TransferTaskService(
-                repository, files, handlers, properties, converter, clock, ids, transactionManager);
+                repository,
+                files,
+                handlers,
+                properties,
+                converter,
+                clock,
+                ids,
+                transactionManager,
+                uploads.getIfAvailable());
     }
 
     @Bean

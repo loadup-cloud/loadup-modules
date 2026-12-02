@@ -31,7 +31,7 @@ public final class DirectFileUpload {
         }
     }
 
-    public record Status(String state, Instant expiresAt) {}
+    public record Status(String state, Instant expiresAt, long size) {}
 
     public record Grant(URI url, Map<String, String> headers, Instant expiresAt) {
         @Override
