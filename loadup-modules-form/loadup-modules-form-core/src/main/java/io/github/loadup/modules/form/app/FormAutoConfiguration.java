@@ -29,6 +29,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandi
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @AutoConfiguration(after = DataSourceAutoConfiguration.class)
 @ConditionalOnSingleCandidate(DataSource.class)
@@ -48,7 +50,11 @@ public class FormAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    FormRuntime formRuntime(FormStore store, IdGenerator ids, ObjectProvider<FileUploadFacade> uploads) {
-        return new FormRuntimeService(store, ids, uploads);
+    FormRuntime formRuntime(
+            FormStore store,
+            IdGenerator ids,
+            ObjectProvider<FileUploadFacade> uploads,
+            PlatformTransactionManager transactionManager) {
+        return new FormRuntimeService(store, ids, uploads, new TransactionTemplate(transactionManager));
     }
 }

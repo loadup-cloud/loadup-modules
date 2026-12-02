@@ -58,19 +58,25 @@ import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.JsonNode;
 
-@Transactional
 public class FormRuntimeService implements FormRuntime {
     private static final String FORM_ATTACHMENT = "form-instance";
     private final FormStore store;
     private final IdGenerator ids;
     private final ObjectProvider<FileUploadFacade> uploads;
+    private final TransactionOperations transactions;
 
-    public FormRuntimeService(FormStore store, IdGenerator ids, ObjectProvider<FileUploadFacade> uploads) {
+    public FormRuntimeService(
+            FormStore store,
+            IdGenerator ids,
+            ObjectProvider<FileUploadFacade> uploads,
+            TransactionOperations transactions) {
         this.store = store;
         this.ids = ids;
         this.uploads = uploads;
+        this.transactions = transactions;
     }
 
     private static ItemSchema item(Detail detail, String itemKey, String key) {
@@ -112,6 +118,7 @@ public class FormRuntimeService implements FormRuntime {
     }
 
     @Override
+    @Transactional
     public Detail start(String namespace, String actor, Start command) {
         code(namespace);
         reference(actor, 256);
@@ -160,10 +167,15 @@ public class FormRuntimeService implements FormRuntime {
 
     @Override
     public Detail saveDraft(String namespace, String actor, SaveDraft command) {
+        return transactions.execute(status -> writeDraft(prepareDraft(new DraftRequest(namespace, actor, command))));
+    }
+
+    private PreparedDraft prepareDraft(DraftRequest request) {
+        SaveDraft command = request.command();
         require(command != null, "A draft request is required");
-        Instance instance = instance(namespace, actor, command.instanceId(), true);
+        Instance instance = instance(request.namespace(), request.actor(), command.instanceId(), true);
         checkDraft(instance, command.expectedRowVersion());
-        Release release = release(namespace, instance);
+        Release release = release(request.namespace(), instance);
         Set<String> selected = command.selectedItems();
         Map<String, Map<String, JsonNode>> values = command.values();
         if (selected == null
@@ -173,7 +185,15 @@ public class FormRuntimeService implements FormRuntime {
             throw new FormException(INVALID_SELECTION, "Only selected items may contain values");
         }
         verifySelection(release, selected, false);
-        store.replaceSelection(instance.id(), selected);
+        return new PreparedDraft(request, instance, release);
+    }
+
+    private Detail writeDraft(PreparedDraft draft) {
+        Instance instance = draft.instance();
+        Release release = draft.release();
+        SaveDraft command = draft.request().command();
+        Map<String, Map<String, JsonNode>> values = command.values();
+        store.replaceSelection(instance.id(), command.selectedItems());
         for (ItemSchema item : release.items()) {
             if (!values.containsKey(item.itemKey())) {
                 continue;
@@ -195,10 +215,18 @@ public class FormRuntimeService implements FormRuntime {
             }
         }
         store.advanceInstance(instance.id(), null);
-        return view(new Instance(instance.id(), instance.releaseId(), instance.rowVersion() + 1, null), release, actor);
+        return view(
+                new Instance(instance.id(), instance.releaseId(), instance.rowVersion() + 1, null),
+                release,
+                draft.request().actor());
     }
 
+    private record DraftRequest(String namespace, String actor, SaveDraft command) {}
+
+    private record PreparedDraft(DraftRequest request, Instance instance, Release release) {}
+
     @Override
+    @Transactional
     public Detail submit(String namespace, String actor, Submit command) {
         require(command != null, "A submit request is required");
         reference(command.requestKey(), 128);
