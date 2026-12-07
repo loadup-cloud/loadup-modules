@@ -49,6 +49,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/** REST endpoints for form definitions, releases, and instances. */
 @RestController
 @Tag(name = "Forms", description = "Versioned form definitions, releases and form instances")
 @RequestMapping("/forms/{namespace}")
@@ -228,13 +229,31 @@ public class FormController {
     }
 
     @Schema(name = "FormPublishField", description = "Field definition and its version number")
+    /**
+     * Field version published as part of a request.
+     *
+     * @param version field version number
+     * @param field field definition
+     */
     public record PublishField(int version, Field field) {}
 
+    /**
+     * Expected revision for a group or template mutation.
+     *
+     * @param expectedRowVersion current row version of the group or template
+     */
     @Schema(name = "FormRevision")
     public record Revision(
             @Schema(description = "Current rowVersion of the group or template", example = "1")
             long expectedRowVersion) {}
 
+    /**
+     * Form failure details with the affected item and field when available.
+     *
+     * @param itemKey affected item key
+     * @param fieldKey affected field key
+     * @param reason failure reason
+     */
     @Schema(
             name = "FormErrorDetail",
             description = "Form failure details with the affected item and field when available")

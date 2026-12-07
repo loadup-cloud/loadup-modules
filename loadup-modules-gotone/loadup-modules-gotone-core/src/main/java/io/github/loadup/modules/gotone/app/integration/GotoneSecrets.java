@@ -19,6 +19,7 @@ import io.github.loadup.components.kms.KmsSecretManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
 
+/** Resolves provider credentials referenced by Gotone accounts. */
 public final class GotoneSecrets {
     private final ObjectProvider<KmsSecretManager> kms;
     private final Environment environment;

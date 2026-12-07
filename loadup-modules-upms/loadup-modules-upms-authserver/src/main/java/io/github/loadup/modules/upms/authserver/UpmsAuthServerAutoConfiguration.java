@@ -32,6 +32,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
+/** Auto-configures the upms OAuth2 authorization server integration. */
 @AutoConfiguration(
         after = UpmsAutoConfiguration.class,
         afterName = "io.github.loadup.components.authserver.sas.SasAuthServerAutoConfiguration")

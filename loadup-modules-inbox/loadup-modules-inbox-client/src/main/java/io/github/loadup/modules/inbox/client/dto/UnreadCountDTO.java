@@ -18,6 +18,11 @@ package io.github.loadup.modules.inbox.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Number of unread notifications.
+ *
+ * @param count unread notification count
+ */
 public record UnreadCountDTO(@Schema(description = "Count") long count) {
     @Override
     public String toString() {

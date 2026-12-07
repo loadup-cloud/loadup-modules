@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.client.query;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/** Empty query marker for the account security overview. */
 public record AccountSecurityQuery() {
     @Override
     public String toString() {

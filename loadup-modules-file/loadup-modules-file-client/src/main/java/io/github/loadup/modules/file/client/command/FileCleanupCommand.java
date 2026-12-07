@@ -18,6 +18,11 @@ package io.github.loadup.modules.file.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to purge expired or orphaned file uploads.
+ *
+ * @param limit maximum number of entries to process
+ */
 public record FileCleanupCommand(
         @Schema(description = "Maximum number of entries to process", minimum = "1")
         Integer limit) {

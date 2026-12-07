@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.stereotype.Service;
 
+/** Issues and verifies one-time email and SMS verification codes. */
 @Service
 public class VerificationCodeService {
     private static final int CODE_LENGTH = 6;

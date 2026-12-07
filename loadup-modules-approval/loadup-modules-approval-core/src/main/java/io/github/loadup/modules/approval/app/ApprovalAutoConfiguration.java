@@ -41,6 +41,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Auto-configures the approval module. */
 @AutoConfiguration(
         after = TaskAutoConfiguration.class,
         afterName = "io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration")

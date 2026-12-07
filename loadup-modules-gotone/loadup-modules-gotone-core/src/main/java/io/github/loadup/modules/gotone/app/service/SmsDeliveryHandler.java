@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.util.concurrent.ExecutorService;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Delivers notifications over SMS. */
 public final class SmsDeliveryHandler extends ExternalDeliveryHandler {
     public SmsDeliveryHandler(
             GotoneDeliveryStore store,

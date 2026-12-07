@@ -49,6 +49,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** File facade backed by the file resource gateway and DFS storage. */
 public class FileResourceService implements FileResourceFacade {
     private final Clock clock;
     private final IdGenerator ids;

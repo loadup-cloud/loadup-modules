@@ -19,6 +19,18 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Read-only view of a stored file resource.
+ *
+ * @param id resource identifier
+ * @param ownerId owner user identifier
+ * @param filename original filename
+ * @param contentType MIME content type
+ * @param size file length in bytes
+ * @param provider storage provider
+ * @param createdAt creation time in the application local time zone
+ * @param updatedAt last update time in the application local time zone
+ */
 public record FileResourceViewDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Owner user identifier") String ownerId,

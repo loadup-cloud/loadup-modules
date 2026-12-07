@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Configures sensitive read auditing when the audit module is present. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(AuditFacade.class)
 @ConditionalOnBean(AuditFacade.class)
@@ -38,6 +39,7 @@ public class SensitiveReadAuditConfiguration {
         return new AuditRecorder(audit);
     }
 
+    /** Records sensitive reads through the audit facade. */
     public static class AuditRecorder implements SensitiveReadAudit {
         private final AuditFacade audit;
 

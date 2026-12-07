@@ -22,6 +22,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** Command to create a department. */
 public class DepartmentCreateCommand {
 
     @Schema(description = "Parent id")

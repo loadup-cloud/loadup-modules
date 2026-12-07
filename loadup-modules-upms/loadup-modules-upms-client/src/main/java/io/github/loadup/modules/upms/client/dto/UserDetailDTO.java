@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Data transfer object describing a user account in detail. */
 public class UserDetailDTO {
 
     @Schema(description = "Resource identifier")
@@ -302,6 +303,7 @@ public class UserDetailDTO {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link UserDetailDTO}. */
     public static class Builder {
         private String id;
         private String username;

@@ -20,6 +20,7 @@ import io.github.loadup.modules.upms.domain.model.UserOAuthBinding;
 import io.github.loadup.modules.upms.infrastructure.dataobject.UserOAuthBindingDO;
 import org.mapstruct.Mapper;
 
+/** Maps OAuth binding data objects to and from the domain model. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface UserOAuthBindingConverter {
     UserOAuthBinding toEntity(UserOAuthBindingDO value);

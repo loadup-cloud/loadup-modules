@@ -20,6 +20,7 @@ import io.github.loadup.modules.transfer.client.dto.TransferTaskDTO;
 import io.github.loadup.modules.transfer.client.dto.TransferViewDTO;
 import org.mapstruct.Mapper;
 
+/** Maps transfer tasks to web view DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface TransferWebConverter {
     TransferViewDTO toView(TransferTaskDTO value);

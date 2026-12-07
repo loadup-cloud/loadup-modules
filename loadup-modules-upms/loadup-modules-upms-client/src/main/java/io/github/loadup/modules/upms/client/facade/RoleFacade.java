@@ -22,6 +22,7 @@ import io.github.loadup.modules.upms.client.dto.RoleDTO;
 import io.github.loadup.modules.upms.client.query.RolePageQuery;
 import java.util.List;
 
+/** Facade for role management and role hierarchy queries. */
 public interface RoleFacade {
     RoleDTO createRole(RoleCreateCommand command);
 

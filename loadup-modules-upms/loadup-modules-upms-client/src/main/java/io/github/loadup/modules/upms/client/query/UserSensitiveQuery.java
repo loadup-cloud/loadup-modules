@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+/**
+ * Query for reading sensitive user profile fields.
+ *
+ * @param id user id
+ * @param purpose stated reason for the read
+ */
 public record UserSensitiveQuery(
         @Schema(description = "Resource identifier") @NotNull @Pattern(regexp = "[A-Za-z0-9_-]{1,64}") String id,
 

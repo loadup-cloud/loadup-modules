@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * Command to move a department under a new parent.
+ *
+ * @param deptId department id
+ * @param newParentId new parent department id
+ */
 public record DepartmentMoveCommand(
         @NotBlank @Schema(description = "Department ID") String deptId,
 

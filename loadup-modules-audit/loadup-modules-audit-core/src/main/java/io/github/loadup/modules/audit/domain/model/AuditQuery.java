@@ -21,6 +21,17 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.modules.audit.client.error.AuditResultCodeEnum;
 import java.time.LocalDateTime;
 
+/**
+ * Audit search criteria.
+ *
+ * @param actorId actor identifier filter
+ * @param action audited action filter
+ * @param outcome outcome filter
+ * @param from inclusive start time
+ * @param to inclusive end time
+ * @param page page number, starting at 1
+ * @param size page size
+ */
 public record AuditQuery(
         String actorId, String action, String outcome, LocalDateTime from, LocalDateTime to, int page, int size) {
     public AuditQuery {

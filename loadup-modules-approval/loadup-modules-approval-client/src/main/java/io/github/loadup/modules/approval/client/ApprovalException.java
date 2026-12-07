@@ -17,6 +17,7 @@ package io.github.loadup.modules.approval.client;
 
 import io.github.loadup.commons.result.ResultCode;
 
+/** Runtime exception raised for approval failures. */
 public final class ApprovalException extends RuntimeException {
     private final Code code;
 
@@ -29,6 +30,7 @@ public final class ApprovalException extends RuntimeException {
         return code;
     }
 
+    /** Result codes raised by approval failures. */
     public enum Code implements ResultCode {
         APPROVAL_INVALID(422, "审批数据无效"),
         APPROVAL_FORBIDDEN(403, "没有此审批操作权限"),

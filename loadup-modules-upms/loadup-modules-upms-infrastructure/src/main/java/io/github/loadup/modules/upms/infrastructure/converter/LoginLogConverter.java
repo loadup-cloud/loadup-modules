@@ -21,6 +21,7 @@ import io.github.loadup.modules.upms.infrastructure.dataobject.LoginLogDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps login log data objects to and from the domain model. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface LoginLogConverter {
 

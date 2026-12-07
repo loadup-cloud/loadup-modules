@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent notification request. */
 @Table("gotone_request")
 public class GotoneRequestDO extends BaseDO {
     private String source;

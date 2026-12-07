@@ -19,6 +19,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 
+/** Lifecycle status values for a user account. */
 public class UserStatus {
 
     public static final short NORMAL = 1;

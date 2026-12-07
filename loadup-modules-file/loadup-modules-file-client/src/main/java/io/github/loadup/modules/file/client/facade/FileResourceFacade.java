@@ -22,6 +22,7 @@ import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import java.io.InputStream;
 import java.util.List;
 
+/** Facade for file resource retrieval and management. */
 public interface FileResourceFacade {
     FileResourceDTO upload(String ownerId, String filename, String contentType, long size, InputStream content);
 

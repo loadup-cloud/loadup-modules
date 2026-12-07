@@ -32,6 +32,7 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 
+/** Email provider backed by SMTP. */
 public final class SmtpGotoneProvider implements GotoneProvider {
     @Override
     public String code() {

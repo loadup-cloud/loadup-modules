@@ -34,6 +34,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
+/** Auto-configures audit persistence. */
 @AutoConfiguration(
         after = {
             DataSourceAutoConfiguration.class,

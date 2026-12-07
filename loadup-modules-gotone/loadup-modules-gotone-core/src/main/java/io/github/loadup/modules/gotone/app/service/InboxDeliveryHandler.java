@@ -23,6 +23,7 @@ import io.github.loadup.modules.inbox.client.facade.InboxReceiver;
 import java.time.Clock;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Delivers notifications to the in-app inbox. */
 public final class InboxDeliveryHandler extends GotoneDeliveryHandler {
     private final InboxReceiver inbox;
 

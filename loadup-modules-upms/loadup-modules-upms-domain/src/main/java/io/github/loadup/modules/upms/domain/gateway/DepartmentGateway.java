@@ -19,6 +19,7 @@ import io.github.loadup.modules.upms.domain.model.Department;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence gateway for departments. */
 public interface DepartmentGateway {
 
     /** Save department */

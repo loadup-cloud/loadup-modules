@@ -22,6 +22,7 @@ import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+/** Spring Data JDBC repository for dictionary types. */
 public interface DictionaryTypeRepository extends Repository<DictionaryTypeDO, String> {
     String ALL_TYPES = """
         SELECT id, type_code, type_name, description, enabled, created_at, updated_at

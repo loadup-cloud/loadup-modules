@@ -19,6 +19,14 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Sensitive user profile fields returned only by audited reads.
+ *
+ * @param id resource identifier
+ * @param realName real name
+ * @param email email address
+ * @param mobile mobile number
+ */
 public record UserSensitiveDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Real name") @DiagnosticHidden String realName,

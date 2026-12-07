@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/** Web capture settings for the audit module. */
 @ConfigurationProperties(prefix = "loadup.modules.audit.web")
 public class AuditWebProperties {
     private List<String> includePaths = new ArrayList<>();

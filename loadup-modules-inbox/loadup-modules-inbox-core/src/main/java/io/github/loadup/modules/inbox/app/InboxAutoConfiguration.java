@@ -29,6 +29,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandi
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+/** Auto-configures the inbox module. */
 @Import(InboxDTOConverterImpl.class)
 @AutoConfiguration(after = InboxPersistenceAutoConfiguration.class)
 @ConditionalOnSingleCandidate(DataSource.class)

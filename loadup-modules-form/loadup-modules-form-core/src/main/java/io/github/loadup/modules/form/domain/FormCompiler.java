@@ -44,6 +44,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 
+/** Compiles stored definitions into resolved release schemas. */
 public final class FormCompiler {
     public void validateGroup(Group group, Function<String, FieldVersion> fields) {
         groupFields(null, group, Map.of(), fields);

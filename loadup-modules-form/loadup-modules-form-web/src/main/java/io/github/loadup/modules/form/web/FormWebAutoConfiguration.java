@@ -24,6 +24,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 
+/** Auto-configures form web endpoints. */
 @AutoConfiguration(after = {FormAutoConfiguration.class, AuthorizationAutoConfiguration.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBean({FormCatalog.class, FormRuntime.class, AuthorizationAutoConfiguration.class})

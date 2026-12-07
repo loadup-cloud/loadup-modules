@@ -21,6 +21,7 @@ import io.github.loadup.modules.dictionary.client.dto.DictionaryOptionDTO;
 import java.util.List;
 import org.mapstruct.Mapper;
 
+/** Maps dictionary items to selectable option views. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface DictionaryWebConverter {
     DictionaryOptionDTO toOption(DictionaryItemDTO value);

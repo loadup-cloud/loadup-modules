@@ -20,6 +20,7 @@ import io.github.loadup.modules.audit.client.command.AuditRecordCommand;
 import io.github.loadup.modules.audit.client.dto.AuditEventDTO;
 import io.github.loadup.modules.audit.client.query.AuditPageQuery;
 
+/** Facade for recording and searching audit events. */
 public interface AuditFacade {
     void record(AuditRecordCommand write);
 

@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.client.facade;
 
 import io.github.loadup.modules.upms.client.validation.PasswordPolicy;
 
+/** Facade exposing the active password policy. */
 public interface PasswordPolicyFacade {
     PasswordPolicy currentPolicy();
 }

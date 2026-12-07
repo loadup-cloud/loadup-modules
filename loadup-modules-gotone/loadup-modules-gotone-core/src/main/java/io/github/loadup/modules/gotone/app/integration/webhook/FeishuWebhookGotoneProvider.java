@@ -26,6 +26,7 @@ import java.util.Map;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Webhook provider for Feishu group robots. */
 public final class FeishuWebhookGotoneProvider extends RobotWebhookGotoneProvider {
     private final Clock clock;
 

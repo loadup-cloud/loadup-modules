@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "PermissionMenuQuery")
+/** Empty query marker for the current user's permission menu. */
 public record PermissionMenuQuery() {
     @Override
     public String toString() {

@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Derives effective permissions and menus for a user. */
 public class UserPermissionService {
 
     private final RoleGateway roleGateway;

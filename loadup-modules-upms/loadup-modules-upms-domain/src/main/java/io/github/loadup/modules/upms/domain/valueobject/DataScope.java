@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.domain.valueobject;
 import java.util.Arrays;
 import java.util.Optional;
 
+/** Data scopes controlling which resources a role may access. */
 public enum DataScope {
     ALL((short) 1),
     CUSTOM_DEPARTMENTS((short) 2),

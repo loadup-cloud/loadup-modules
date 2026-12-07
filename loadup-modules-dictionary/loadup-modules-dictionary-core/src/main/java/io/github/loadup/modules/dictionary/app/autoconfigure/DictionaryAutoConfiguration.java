@@ -32,6 +32,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandi
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+/** Auto-configures the dictionary module. */
 @Import(DictionaryDTOConverterImpl.class)
 @AutoConfiguration(after = DictionaryPersistenceAutoConfiguration.class)
 @ConditionalOnSingleCandidate(DataSource.class)

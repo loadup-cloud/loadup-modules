@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.infrastructure.dataobject;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent permission record. */
 @Table("upms_permission")
 public class PermissionDO extends BaseDO {
     private Boolean deleted;

@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Data transfer object describing a permission. */
 public class PermissionDTO {
 
     @Schema(description = "Resource identifier")
@@ -244,6 +245,7 @@ public class PermissionDTO {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link PermissionDTO}. */
     public static class Builder {
         private String id;
         private String parentId;

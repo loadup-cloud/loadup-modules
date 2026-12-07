@@ -30,6 +30,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Inbox gateway backed by JDBC. */
 public class InboxGatewayImpl implements InboxGateway {
     private static final String OWNED = " WHERE recipient_id = :recipient";
     private static final String VISIBLE = OWNED + " AND archived_at IS NULL";

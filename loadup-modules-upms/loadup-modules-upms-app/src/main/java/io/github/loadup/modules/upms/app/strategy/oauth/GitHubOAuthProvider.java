@@ -32,6 +32,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** OAuth provider for GitHub. */
 @Component
 @ConditionalOnProperty(prefix = "loadup.modules.upms.security.oauth.github", name = "enabled", havingValue = "true")
 public class GitHubOAuthProvider implements OAuthProvider {

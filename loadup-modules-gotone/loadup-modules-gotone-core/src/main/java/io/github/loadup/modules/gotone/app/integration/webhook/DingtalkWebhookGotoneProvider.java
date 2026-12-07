@@ -25,6 +25,7 @@ import java.util.Map;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Webhook provider for DingTalk group robots. */
 public final class DingtalkWebhookGotoneProvider extends RobotWebhookGotoneProvider {
     private final Clock clock;
 

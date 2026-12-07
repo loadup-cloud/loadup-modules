@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.io.Serial;
 import java.io.Serializable;
 
+/** User profile returned by an OAuth provider. */
 public class OAuthUserInfo implements Serializable {
 
     @Serial
@@ -104,6 +105,7 @@ public class OAuthUserInfo implements Serializable {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link OAuthUserInfo}. */
     public static class Builder {
         private String openId;
         private String unionId;

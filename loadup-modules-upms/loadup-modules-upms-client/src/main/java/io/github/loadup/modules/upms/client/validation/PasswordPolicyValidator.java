@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.client.validation;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
+/** Validates passwords against the configured password policy. */
 public final class PasswordPolicyValidator implements ConstraintValidator<ValidPassword, String> {
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {

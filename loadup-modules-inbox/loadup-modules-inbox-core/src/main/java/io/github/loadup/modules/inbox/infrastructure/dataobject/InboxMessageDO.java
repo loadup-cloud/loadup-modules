@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent inbox message. */
 @Table("inbox_message")
 public class InboxMessageDO extends BaseDO {
     private String recipientId;

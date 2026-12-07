@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.domain.model;
 import io.github.loadup.commons.domain.BaseEntity;
 import java.time.LocalDateTime;
 
+/** Role aggregate. */
 public class Role extends BaseEntity {
 
     private String roleName;

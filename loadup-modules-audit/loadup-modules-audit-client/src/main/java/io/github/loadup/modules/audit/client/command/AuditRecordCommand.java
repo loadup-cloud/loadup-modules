@@ -18,6 +18,16 @@ package io.github.loadup.modules.audit.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to record an audit event.
+ *
+ * @param actorId actor identifier
+ * @param action audited action
+ * @param method HTTP request method
+ * @param path HTTP request path
+ * @param outcome outcome
+ * @param traceId trace identifier for request diagnostics
+ */
 public record AuditRecordCommand(
         @Schema(description = "Actor identifier") String actorId,
         @Schema(description = "Action") String action,

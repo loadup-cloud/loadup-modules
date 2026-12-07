@@ -39,6 +39,7 @@ import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Dictionary facade backed by the dictionary gateway. */
 public class DictionaryService implements DictionaryFacade {
     private final Clock clock;
     private final IdGenerator ids;

@@ -19,12 +19,23 @@ import java.net.URI;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Approval module settings.
+ *
+ * @param webhooks outcome webhook targets keyed by application code
+ */
 @ConfigurationProperties("loadup.modules.approval")
 public record ApprovalProperties(Map<String, Webhook> webhooks) {
     public ApprovalProperties {
         webhooks = webhooks == null ? Map.of() : Map.copyOf(webhooks);
     }
 
+    /**
+     * Outcome webhook target.
+     *
+     * @param url webhook URL
+     * @param bearerToken bearer token sent with webhook calls
+     */
     public record Webhook(URI url, String bearerToken) {
         @Override
         public String toString() {

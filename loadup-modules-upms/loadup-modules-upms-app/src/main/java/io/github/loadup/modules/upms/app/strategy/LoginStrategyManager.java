@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
+/** Selects the login strategy for a login type. */
 @Component
 public class LoginStrategyManager {
 

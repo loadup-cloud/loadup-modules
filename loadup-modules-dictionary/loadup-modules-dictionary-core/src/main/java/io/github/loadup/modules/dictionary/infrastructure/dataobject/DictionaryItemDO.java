@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent dictionary item. */
 @Table("dictionary_item")
 public class DictionaryItemDO extends BaseDO {
     private String typeId;

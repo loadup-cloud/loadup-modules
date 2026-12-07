@@ -18,6 +18,15 @@ package io.github.loadup.modules.file.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Link between a file and a business object.
+ *
+ * @param id reference identifier
+ * @param fileId file identifier
+ * @param referenceType business reference type
+ * @param referenceId business reference identifier
+ * @param createdAt creation time
+ */
 public record FileReference(
         String id, String fileId, String referenceType, String referenceId, LocalDateTime createdAt) {
     @Override

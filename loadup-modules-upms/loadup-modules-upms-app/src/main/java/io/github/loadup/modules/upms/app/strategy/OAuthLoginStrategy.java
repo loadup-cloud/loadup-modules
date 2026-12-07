@@ -37,6 +37,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+/** Login strategy authenticating through an external OAuth provider. */
 @Component
 public class OAuthLoginStrategy implements LoginStrategy {
     private final Clock clock;

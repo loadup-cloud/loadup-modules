@@ -20,6 +20,13 @@ import java.util.Collection;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+/**
+ * Authenticated upms principal.
+ *
+ * @param subjectId user subject id
+ * @param username username
+ * @param authorities granted authorities
+ */
 public record UpmsPrincipal(String subjectId, String username, Collection<? extends GrantedAuthority> authorities)
         implements UserDetails, LoadUpSubject {
 

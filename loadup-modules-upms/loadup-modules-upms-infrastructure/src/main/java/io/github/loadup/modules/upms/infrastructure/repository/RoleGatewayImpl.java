@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Role gateway backed by JDBC. */
 @Repository
 public class RoleGatewayImpl implements RoleGateway {
     private static final String FROM = " FROM upms_role r WHERE r.deleted = FALSE AND ";

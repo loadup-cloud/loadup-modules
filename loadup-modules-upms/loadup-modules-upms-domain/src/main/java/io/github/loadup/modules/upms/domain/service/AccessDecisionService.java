@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
+/** Evaluates role-based access decisions against resource attributes. */
 public class AccessDecisionService {
     private final UserGateway userGateway;
     private final RoleGateway roleGateway;

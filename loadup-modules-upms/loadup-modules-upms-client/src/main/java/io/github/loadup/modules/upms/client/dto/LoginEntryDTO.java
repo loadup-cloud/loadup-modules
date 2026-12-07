@@ -19,6 +19,15 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * One login history entry.
+ *
+ * @param id resource identifier
+ * @param loginAt login time
+ * @param ipAddress client IP address
+ * @param success whether the login succeeded
+ * @param loginType login type
+ */
 public record LoginEntryDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Login at") LocalDateTime loginAt,

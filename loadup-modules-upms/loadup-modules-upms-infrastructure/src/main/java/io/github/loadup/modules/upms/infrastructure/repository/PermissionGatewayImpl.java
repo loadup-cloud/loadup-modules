@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Permission gateway backed by JDBC. */
 @Repository
 public class PermissionGatewayImpl implements PermissionGateway {
     private final NamedParameterJdbcTemplate jdbc;

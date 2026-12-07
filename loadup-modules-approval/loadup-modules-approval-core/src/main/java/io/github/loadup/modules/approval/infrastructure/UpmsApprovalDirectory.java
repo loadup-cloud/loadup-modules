@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+/** Approval directory backed by the UPMS module. */
 public final class UpmsApprovalDirectory implements ApprovalDirectory {
     private final UserFacade users;
     private final RoleFacade roles;

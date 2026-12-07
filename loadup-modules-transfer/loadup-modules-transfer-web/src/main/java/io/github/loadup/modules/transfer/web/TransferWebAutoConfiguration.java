@@ -22,6 +22,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+/** Auto-configures transfer web endpoints. */
 @Import(TransferWebConverterImpl.class)
 @AutoConfiguration(after = TransferAutoConfiguration.class)
 @ConditionalOnBean(TransferTaskFacade.class)

@@ -22,6 +22,11 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.Objects;
 
 @Schema(description = "UserUnlockCommand")
+/**
+ * Command to unlock a user account.
+ *
+ * @param id resource identifier
+ */
 public record UserUnlockCommand(
         @Schema(description = "Resource identifier") @NotBlank String id) implements DTO {
 

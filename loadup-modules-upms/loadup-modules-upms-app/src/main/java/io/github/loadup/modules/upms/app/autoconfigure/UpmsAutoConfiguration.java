@@ -31,6 +31,7 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+/** Auto-configures the upms application layer. */
 @AutoConfiguration
 @EnableConfigurationProperties(UpmsSecurityProperties.class)
 @ComponentScan(basePackages = "io.github.loadup.modules.upms.app")

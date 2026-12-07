@@ -19,6 +19,18 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Data transfer object describing an audit event.
+ *
+ * @param id resource identifier
+ * @param actorId actor identifier
+ * @param action audited action
+ * @param method HTTP request method
+ * @param path HTTP request path
+ * @param outcome outcome
+ * @param traceId trace identifier for request diagnostics
+ * @param occurredAt event time in the application local time zone
+ */
 public record AuditEventDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Actor identifier") String actorId,

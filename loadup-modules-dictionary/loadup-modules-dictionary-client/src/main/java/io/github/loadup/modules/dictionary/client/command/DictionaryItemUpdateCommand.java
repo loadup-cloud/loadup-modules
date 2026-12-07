@@ -18,6 +18,15 @@ package io.github.loadup.modules.dictionary.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to update a dictionary item.
+ *
+ * @param id resource identifier
+ * @param label item label
+ * @param description description
+ * @param sortOrder display order
+ * @param enabled whether the item is enabled
+ */
 public record DictionaryItemUpdateCommand(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Label") String label,

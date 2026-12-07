@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Endpoints for audited reads of sensitive user data. */
 @RestController
 @RequestMapping("/upms/user")
 @Tag(name = "User Sensitive Data")

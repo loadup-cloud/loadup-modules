@@ -21,6 +21,7 @@ import io.github.loadup.modules.file.domain.model.FileResource;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence gateway for file resources and references. */
 public interface FileResourceGateway {
     void insert(FileResource file);
 

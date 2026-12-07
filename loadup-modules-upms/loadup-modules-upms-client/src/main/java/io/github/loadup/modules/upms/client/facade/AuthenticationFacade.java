@@ -20,6 +20,7 @@ import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
 import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
 
+/** Facade for login and registration. */
 public interface AuthenticationFacade {
 
     /** Public business facade. */

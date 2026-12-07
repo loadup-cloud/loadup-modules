@@ -44,6 +44,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Issues first-party JSON login tokens. */
 @RestController
 @Tag(name = "UPMS Authentication", description = "First-party JSON login")
 public class UpmsTokenController {
@@ -118,6 +119,12 @@ public class UpmsTokenController {
         }
     }
 
+    /**
+     * First-party login request.
+     *
+     * @param username login name
+     * @param password password
+     */
     public record LoginRequest(
             @Schema(description = "Login name", example = "admin")
             String username,
@@ -135,6 +142,13 @@ public class UpmsTokenController {
         }
     }
 
+    /**
+     * Issued token details.
+     *
+     * @param accessToken JWT access token
+     * @param tokenType authorization scheme
+     * @param expiresIn token lifetime in seconds
+     */
     public record TokenData(
             @Schema(description = "JWT access token") String accessToken,
 

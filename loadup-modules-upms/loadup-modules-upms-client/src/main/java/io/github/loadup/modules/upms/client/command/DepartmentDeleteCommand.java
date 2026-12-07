@@ -22,6 +22,11 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.Objects;
 
 @Schema(description = "DepartmentDeleteCommand")
+/**
+ * Command to delete a department.
+ *
+ * @param id resource identifier
+ */
 public record DepartmentDeleteCommand(
         @Schema(description = "Resource identifier") @NotBlank String id) implements DTO {
 

@@ -22,6 +22,11 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.Objects;
 
 @Schema(description = "RoleDeleteCommand")
+/**
+ * Command to delete a role.
+ *
+ * @param id resource identifier
+ */
 public record RoleDeleteCommand(
         @Schema(description = "Resource identifier") @NotBlank String id) implements DTO {
 

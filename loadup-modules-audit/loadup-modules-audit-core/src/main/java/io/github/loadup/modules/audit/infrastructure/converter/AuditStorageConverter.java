@@ -21,6 +21,7 @@ import io.github.loadup.modules.audit.infrastructure.dataobject.AuditEventDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps audit data objects to and from the domain model. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface AuditStorageConverter {
     @Mapping(target = "createdAt", ignore = true)

@@ -33,6 +33,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/** Login log gateway backed by JDBC. */
 @Repository
 public class LoginLogGatewayImpl implements LoginLogGateway {
     private static final Short SUCCESS = 1;

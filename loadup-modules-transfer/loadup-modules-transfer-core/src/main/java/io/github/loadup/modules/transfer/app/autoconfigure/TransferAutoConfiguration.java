@@ -41,6 +41,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
 
+/** Auto-configures the transfer module. */
 @Import(TransferDTOConverterImpl.class)
 @AutoConfiguration(
         after = TransferPersistenceAutoConfiguration.class,

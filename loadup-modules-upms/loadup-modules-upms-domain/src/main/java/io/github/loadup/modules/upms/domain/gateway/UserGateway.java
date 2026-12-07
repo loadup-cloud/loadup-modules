@@ -21,6 +21,7 @@ import io.github.loadup.modules.upms.domain.model.User;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence gateway for user accounts. */
 public interface UserGateway {
 
     /** Save user */

@@ -24,6 +24,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+/**
+ * Paged query for transfer tasks.
+ *
+ * @param ownerId owner user identifier
+ * @param kind filter by import or export
+ * @param status filter by current task status
+ * @param page page number, starting at 1
+ * @param size page size, at most 100
+ */
 public record TransferTaskPageQuery(
         @Schema(description = "Owner user identifier") String ownerId,
         @Schema(description = "Filter by import or export") TransferKind kind,

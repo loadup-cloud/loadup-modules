@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Department gateway backed by JDBC. */
 @Repository
 public class DepartmentGatewayImpl implements DepartmentGateway {
     private final NamedParameterJdbcTemplate jdbc;

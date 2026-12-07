@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/** Registry of configured delivery providers. */
 public final class GotoneProviders {
     private final Map<Key, GotoneProvider> adapters;
 

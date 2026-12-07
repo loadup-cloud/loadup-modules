@@ -46,6 +46,7 @@ import java.util.Map;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Administrative Gotone operations backed by configuration and delivery stores. */
 public final class GotoneAdministration implements GotoneOperations {
     private final GotoneConfigurationStore configuration;
     private final GotoneDeliveryStore store;

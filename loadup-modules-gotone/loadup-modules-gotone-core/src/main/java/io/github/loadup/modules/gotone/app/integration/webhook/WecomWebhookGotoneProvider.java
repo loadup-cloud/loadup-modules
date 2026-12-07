@@ -23,6 +23,7 @@ import java.util.Map;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Webhook provider for WeCom group robots. */
 public final class WecomWebhookGotoneProvider extends RobotWebhookGotoneProvider {
     public WecomWebhookGotoneProvider(GotoneHttp http, JsonMapper json) {
         super(http, json, "qyapi.weixin.qq.com");

@@ -18,6 +18,23 @@ package io.github.loadup.modules.transfer.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Import or export task.
+ *
+ * @param id task id
+ * @param ownerId owner user id
+ * @param kind task kind
+ * @param handlerKey handler key
+ * @param sourceFileId source file id
+ * @param resultFileId result file id
+ * @param status lifecycle status
+ * @param processedCount number of entries processed
+ * @param totalCount total entries to process
+ * @param errorMessage error message, if any
+ * @param createdAt creation time
+ * @param startedAt start time
+ * @param finishedAt finish time
+ */
 public record TransferTask(
         String id,
         String ownerId,

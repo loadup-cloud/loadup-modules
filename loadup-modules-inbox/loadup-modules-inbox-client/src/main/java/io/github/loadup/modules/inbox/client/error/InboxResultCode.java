@@ -18,6 +18,7 @@ package io.github.loadup.modules.inbox.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Result codes raised by the inbox module. */
 public enum InboxResultCode implements ResultCode {
     INVALID_PAGE("INBOX_INVALID_PAGE", "Page must be positive and size must be between 1 and 100"),
     INVALID_ACTION_URL("INBOX_INVALID_ACTION_URL", "actionUrl must be an application-relative path"),

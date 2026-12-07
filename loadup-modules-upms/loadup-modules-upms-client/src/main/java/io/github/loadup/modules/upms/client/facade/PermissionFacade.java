@@ -20,6 +20,7 @@ import io.github.loadup.modules.upms.client.command.PermissionUpdateCommand;
 import io.github.loadup.modules.upms.client.dto.PermissionDTO;
 import java.util.List;
 
+/** Facade for permission management and permission tree queries. */
 public interface PermissionFacade {
     PermissionDTO createPermission(PermissionCreateCommand command);
 

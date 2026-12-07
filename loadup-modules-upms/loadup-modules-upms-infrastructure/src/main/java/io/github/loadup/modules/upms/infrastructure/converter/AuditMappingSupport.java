@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.upms.infrastructure.converter;
 
+/** Mapping helpers shared by upms MapStruct converters. */
 public final class AuditMappingSupport {
     private AuditMappingSupport() {}
 

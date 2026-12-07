@@ -22,6 +22,11 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.Objects;
 
 @Schema(description = "UserDeleteCommand")
+/**
+ * Command to delete a user.
+ *
+ * @param id resource identifier
+ */
 public record UserDeleteCommand(
         @Schema(description = "Resource identifier") @NotBlank String id) implements DTO {
 

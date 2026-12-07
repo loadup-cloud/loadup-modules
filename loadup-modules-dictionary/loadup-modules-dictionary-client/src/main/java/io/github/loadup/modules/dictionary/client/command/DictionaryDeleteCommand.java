@@ -18,6 +18,11 @@ package io.github.loadup.modules.dictionary.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to delete a dictionary type or item.
+ *
+ * @param id resource identifier
+ */
 public record DictionaryDeleteCommand(
         @Schema(description = "Resource identifier") String id) {
     @Override

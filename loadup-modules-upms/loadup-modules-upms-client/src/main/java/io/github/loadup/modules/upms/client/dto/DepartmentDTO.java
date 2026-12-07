@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Data transfer object describing a department. */
 public class DepartmentDTO {
 
     @Schema(description = "Resource identifier")
@@ -231,6 +232,7 @@ public class DepartmentDTO {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link DepartmentDTO}. */
     public static class Builder {
         private String id;
         private String parentId;

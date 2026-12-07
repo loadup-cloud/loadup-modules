@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent transfer task row. */
 @Table("transfer_task")
 public class TransferTaskRow extends BaseDO {
     private String ownerId;

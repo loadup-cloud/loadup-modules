@@ -18,6 +18,12 @@ package io.github.loadup.modules.transfer.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Download information for a generated result file.
+ *
+ * @param fileId file id
+ * @param downloadPath download path
+ */
 public record ResultFileDTO(
         @Schema(description = "File id") String fileId,
         @Schema(description = "Download path") String downloadPath) {

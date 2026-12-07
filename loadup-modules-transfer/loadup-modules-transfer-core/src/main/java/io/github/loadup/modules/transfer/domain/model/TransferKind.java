@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.transfer.domain.model;
 
+/** Kind of transfer task. */
 public enum TransferKind {
     IMPORT,
     EXPORT

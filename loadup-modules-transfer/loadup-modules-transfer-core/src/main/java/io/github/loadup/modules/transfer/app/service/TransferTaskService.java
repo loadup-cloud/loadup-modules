@@ -53,6 +53,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Default transfer facade that executes import and export tasks. */
 public class TransferTaskService implements TransferTaskFacade {
     private static final String REF_TYPE = "transfer-task";
     private final Clock clock;

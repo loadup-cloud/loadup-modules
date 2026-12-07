@@ -44,6 +44,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JDBC store for approval definitions, instances, and delivery state. */
 public final class ApprovalStore {
     private static final String INSTANCES = """
         SELECT i.*, d.version FROM approval_instance i JOIN approval_definition d ON d.id = i.definition_id
@@ -436,8 +437,24 @@ public final class ApprovalStore {
                 .list();
     }
 
+    /**
+     * Stored approval instance row.
+     *
+     * @param instance approval instance
+     * @param definitionId definition identifier
+     * @param requestHash digest of the original start request
+     * @param deliveryTaskId outcome delivery task identifier
+     * @param deliveredAt outcome delivery time, or {@code null} while pending
+     */
     public record Record(
             Instance instance, String definitionId, String requestHash, String deliveryTaskId, Instant deliveredAt) {}
 
+    /**
+     * Idempotent mutation receipt.
+     *
+     * @param actor actor user identifier
+     * @param hash request digest
+     * @param result resulting approval instance
+     */
     public record Receipt(String actor, String hash, Instance result) {}
 }

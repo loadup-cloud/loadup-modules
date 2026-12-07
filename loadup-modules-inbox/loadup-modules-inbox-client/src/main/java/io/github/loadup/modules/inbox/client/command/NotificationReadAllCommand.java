@@ -18,6 +18,7 @@ package io.github.loadup.modules.inbox.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/** Command to mark all notifications as read. */
 @Schema(description = "NotificationReadAllCommand")
 public record NotificationReadAllCommand() {
     @Override

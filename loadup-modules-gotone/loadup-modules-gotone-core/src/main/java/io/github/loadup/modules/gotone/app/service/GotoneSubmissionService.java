@@ -58,6 +58,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Default Gotone facade that plans and accepts notification submissions. */
 public final class GotoneSubmissionService implements GotoneFacade {
     private final GotoneConfigurationStore configuration;
     private final GotoneDeliveryStore store;

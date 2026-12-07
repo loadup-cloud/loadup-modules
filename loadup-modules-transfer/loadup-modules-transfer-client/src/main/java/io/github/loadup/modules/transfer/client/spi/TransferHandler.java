@@ -19,6 +19,7 @@ import io.github.loadup.modules.transfer.client.enums.TransferKind;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+/** SPI for implementing an import or export handler. */
 public interface TransferHandler {
     String key();
 

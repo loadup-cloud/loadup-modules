@@ -18,6 +18,16 @@ package io.github.loadup.modules.dictionary.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to create a dictionary item.
+ *
+ * @param typeCode dictionary type code
+ * @param value item value
+ * @param label item label
+ * @param description description
+ * @param sortOrder display order
+ * @param enabled whether the item is enabled
+ */
 public record DictionaryItemCreateCommand(
         @Schema(description = "Dictionary type code") String typeCode,
         @Schema(description = "Value") String value,

@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** File resource gateway backed by JDBC. */
 public class FileResourceGatewayImpl implements FileResourceGateway {
     private final JdbcTemplate jdbc;
     private final Clock clock;

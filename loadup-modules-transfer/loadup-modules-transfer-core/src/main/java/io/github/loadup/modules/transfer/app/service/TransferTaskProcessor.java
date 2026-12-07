@@ -17,6 +17,7 @@ package io.github.loadup.modules.transfer.app.service;
 
 import io.github.loadup.components.scheduler.ScheduledTask;
 
+/** Scheduled task that dispatches queued transfer tasks. */
 public class TransferTaskProcessor implements ScheduledTask {
     private final TransferTaskService service;
 

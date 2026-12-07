@@ -18,6 +18,20 @@ package io.github.loadup.modules.file.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Stored file resource.
+ *
+ * @param id resource identifier
+ * @param ownerId owner user identifier
+ * @param storageId storage object identifier
+ * @param filename original filename
+ * @param contentType MIME content type
+ * @param size file length in bytes
+ * @param provider storage provider
+ * @param state resource state
+ * @param createdAt creation time
+ * @param updatedAt last update time
+ */
 public record FileResource(
         String id,
         String ownerId,

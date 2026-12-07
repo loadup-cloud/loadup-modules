@@ -34,6 +34,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Dictionary gateway backed by JDBC. */
 public class DictionaryGatewayImpl implements DictionaryGateway {
     private final NamedParameterJdbcTemplate jdbc;
     private final DictionaryTypeRepository types;

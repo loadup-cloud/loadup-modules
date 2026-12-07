@@ -23,6 +23,7 @@ import io.github.loadup.modules.upms.client.validation.PasswordPolicy;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
+/** Password policy facade backed by upms security settings. */
 @Component
 public class PasswordPolicySettings implements PasswordPolicyFacade {
     public static final String CONFIG_KEY = "loadup.modules.upms.security.password-strength";

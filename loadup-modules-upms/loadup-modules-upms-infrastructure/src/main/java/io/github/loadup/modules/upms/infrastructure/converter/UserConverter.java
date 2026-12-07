@@ -21,6 +21,7 @@ import io.github.loadup.modules.upms.infrastructure.dataobject.UserDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps user data objects to and from the domain model. */
 @Mapper(config = LoadUpMapStructConfig.class, uses = AuditMappingSupport.class)
 public interface UserConverter {
 

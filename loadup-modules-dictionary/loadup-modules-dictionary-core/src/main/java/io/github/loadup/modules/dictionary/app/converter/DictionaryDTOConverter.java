@@ -25,6 +25,7 @@ import io.github.loadup.modules.dictionary.domain.model.DictionaryType;
 import java.util.List;
 import org.mapstruct.Mapper;
 
+/** Maps dictionary domain models to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface DictionaryDTOConverter {
     DictionaryTypeDTO toDTO(DictionaryType value);

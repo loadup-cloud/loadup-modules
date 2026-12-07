@@ -31,6 +31,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandi
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+/** Auto-configures the audit module. */
 @Import(AuditDTOConverterImpl.class)
 @AutoConfiguration(after = AuditPersistenceAutoConfiguration.class)
 @ConditionalOnSingleCandidate(DataSource.class)

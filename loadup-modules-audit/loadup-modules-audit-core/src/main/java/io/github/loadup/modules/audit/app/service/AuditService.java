@@ -29,6 +29,7 @@ import io.github.loadup.modules.audit.domain.model.AuditEvent;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
+/** Audit facade backed by the audit gateway. */
 public class AuditService implements AuditFacade {
     private final Clock clock;
     private final IdGenerator ids;

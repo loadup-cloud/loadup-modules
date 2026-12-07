@@ -25,6 +25,7 @@ import io.github.loadup.modules.gotone.client.Gotone.SmsBinding;
 import java.util.List;
 import java.util.Map;
 
+/** Administrative operations for Gotone configuration and deliveries. */
 public interface GotoneOperations {
     List<Route> routes();
 

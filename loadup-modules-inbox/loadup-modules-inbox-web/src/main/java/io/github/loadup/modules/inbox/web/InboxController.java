@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** REST endpoints for the private notification inbox. */
 @RestController
 @RequestMapping("/inbox")
 @Tag(name = "In-App Notifications", description = "Private notification inbox")

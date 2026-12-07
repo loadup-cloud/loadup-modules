@@ -23,6 +23,7 @@ import io.github.loadup.modules.upms.client.command.UserUpdateCommand;
 import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
 import io.github.loadup.modules.upms.client.query.UserPageQuery;
 
+/** Facade for user lifecycle management. */
 public interface UserFacade extends UserQueryFacade {
     UserDetailDTO createUser(UserCreateCommand command);
 

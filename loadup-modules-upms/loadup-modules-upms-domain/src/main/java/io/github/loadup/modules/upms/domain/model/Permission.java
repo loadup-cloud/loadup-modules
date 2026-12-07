@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.domain.model;
 import io.github.loadup.commons.domain.BaseEntity;
 import java.time.LocalDateTime;
 
+/** Permission aggregate. */
 public class Permission extends BaseEntity {
 
     private String parentId;

@@ -36,6 +36,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @Import(FileDTOConverterImpl.class)
+/** Auto-configures file resource services. */
 @AutoConfiguration(after = {FilePersistenceAutoConfiguration.class, DfsAutoConfiguration.class})
 @ConditionalOnSingleCandidate(DataSource.class)
 @ConditionalOnBean({FileResourceGateway.class, DfsTemplate.class})

@@ -20,6 +20,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.modules.transfer.client.error.TransferResultCodeEnum;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/** Configuration properties for transfer tasks. */
 @ConfigurationProperties(prefix = "loadup.modules.transfer")
 public class TransferTaskProperties {
     private int dispatchBatchSize = 20;

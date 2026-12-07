@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.modules.upms.client.validation.ValidPassword;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/** Command to register a new user account. */
 public class UserRegisterCommand {
 
     @Schema(description = "Username")

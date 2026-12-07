@@ -24,6 +24,7 @@ import io.github.loadup.modules.upms.domain.valueobject.AccessDecision;
 import io.github.loadup.modules.upms.domain.valueobject.ResourceAttributes;
 import org.springframework.stereotype.Service;
 
+/** Evaluates permission access decisions. */
 @Service
 public class AccessCheckService implements AccessCheckFacade {
     private final UpmsDTOConverter dtoConverter;

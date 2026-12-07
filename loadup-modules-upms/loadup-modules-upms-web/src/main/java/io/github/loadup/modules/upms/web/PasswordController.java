@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Self-service password policy and email recovery endpoints. */
 @RestController
 @RequestMapping("/auth")
 @Tag(name = "UPMS Passwords", description = "Current password requirements and email recovery")
@@ -77,6 +78,11 @@ public class PasswordController {
         return SuccessResponse.success();
     }
 
+    /**
+     * Request to send a password reset code by email.
+     *
+     * @param email verified account email
+     */
     public record ResetCodeRequest(
             @NotBlank @Email @Size(max = 100) @Schema(description = "Verified account email", example = "user@example.test")
             String email) {

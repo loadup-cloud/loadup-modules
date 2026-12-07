@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "RoleTreeQuery")
+/** Empty query marker for the role tree. */
 public record RoleTreeQuery() {
     @Override
     public String toString() {

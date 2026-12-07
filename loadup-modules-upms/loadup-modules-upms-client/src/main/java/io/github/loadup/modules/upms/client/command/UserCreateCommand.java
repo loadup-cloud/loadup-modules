@@ -26,6 +26,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 
+/** Command to create a user. */
 public class UserCreateCommand {
 
     @NotBlank() @Size(min = 3, max = 30) @Pattern(regexp = "^[a-zA-Z0-9_]+$") @Schema(description = "Username")

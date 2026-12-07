@@ -38,6 +38,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
+/** Auto-configures dictionary persistence. */
 @AutoConfiguration(
         after = {
             DataSourceAutoConfiguration.class,

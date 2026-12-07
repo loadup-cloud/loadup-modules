@@ -28,6 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** JDBC store for direct upload sessions and their maintenance state. */
 public final class FileUploadStore {
     private final DataSource source;
     private final JdbcClient jdbc;
@@ -195,6 +196,7 @@ public final class FileUploadStore {
                 """).params(retryAt, now, id, token).update();
     }
 
+    /** Lifecycle state of an upload session. */
     public enum Status {
         OPEN,
         READY,
@@ -203,6 +205,21 @@ public final class FileUploadStore {
         ARCHIVE_FAILED
     }
 
+    /**
+     * Upload session row.
+     *
+     * @param id session id
+     * @param owner owner user identifier
+     * @param filename original filename
+     * @param contentType MIME content type
+     * @param size declared file length in bytes
+     * @param multipartId storage multipart upload identifier
+     * @param expiresAt session expiry time
+     * @param status lifecycle state
+     * @param referenceType business reference type
+     * @param referenceId business reference identifier
+     * @param tempCleaned whether the temporary upload was cleaned up
+     */
     public record Upload(
             String id,
             String owner,

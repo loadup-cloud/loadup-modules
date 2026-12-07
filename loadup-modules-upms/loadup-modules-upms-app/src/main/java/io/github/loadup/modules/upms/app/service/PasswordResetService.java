@@ -32,6 +32,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Password reset facade that sends verification codes and resets credentials. */
 @Service
 public class PasswordResetService implements PasswordResetFacade {
     private static final String EMAIL = "EMAIL";

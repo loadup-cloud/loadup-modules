@@ -22,6 +22,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/** Command to create a role. */
 public class RoleCreateCommand {
 
     @NotBlank() @Size(max = 50) @Schema(description = "Role name")

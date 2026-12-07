@@ -37,6 +37,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/** User gateway backed by JDBC. */
 @Repository
 public class UserGatewayImpl implements UserGateway {
     private static final String FROM = " FROM upms_user WHERE deleted = FALSE AND ";

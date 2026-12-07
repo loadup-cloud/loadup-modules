@@ -25,6 +25,7 @@ import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
+/** Captures auditable outcome information from handler responses. */
 @RestControllerAdvice
 public class AuditResponseAdvice implements ResponseBodyAdvice<Object> {
     static final String FAILURE_ATTRIBUTE = AuditResponseAdvice.class.getName() + ".failure";

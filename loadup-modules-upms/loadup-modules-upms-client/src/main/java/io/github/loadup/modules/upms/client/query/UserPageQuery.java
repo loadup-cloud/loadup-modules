@@ -23,6 +23,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
+/** Paged query for users. */
 public class UserPageQuery {
 
     @Schema(description = "Username")
@@ -205,6 +206,7 @@ public class UserPageQuery {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link UserPageQuery}. */
     public static class Builder {
         private String username;
         private String nickname;

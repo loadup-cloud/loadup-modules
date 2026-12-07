@@ -19,6 +19,19 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Data transfer object describing an inbox message.
+ *
+ * @param id resource identifier
+ * @param recipientId recipient user identifier
+ * @param senderId sender identifier
+ * @param category message category
+ * @param title title
+ * @param body message body
+ * @param actionUrl application-relative action URL
+ * @param readAt read time, or {@code null} when unread
+ * @param createdAt creation time in the application local time zone
+ */
 public record InboxMessageDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Recipient user identifier") String recipientId,

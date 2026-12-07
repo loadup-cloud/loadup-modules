@@ -23,6 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+/** Auto-configures inbox web endpoints. */
 @AutoConfiguration(after = InboxAutoConfiguration.class)
 @ConditionalOnBean(InboxFacade.class)
 @ConditionalOnProperty(prefix = "loadup.modules.inbox.web", name = "enabled", matchIfMissing = true)

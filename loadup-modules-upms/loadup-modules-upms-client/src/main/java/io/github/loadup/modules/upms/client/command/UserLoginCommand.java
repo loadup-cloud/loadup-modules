@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/** Command carrying login credentials. */
 public class UserLoginCommand {
 
     @Schema(description = "Login type")

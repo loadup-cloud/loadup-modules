@@ -32,6 +32,7 @@ import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** HTTP client used by Gotone delivery providers. */
 public final class GotoneHttp implements AutoCloseable {
     private static final int MAX_POOLED_CLIENTS = 32;
     private static final long MAX_RESPONSE_BYTES = 1024L * 1024L;

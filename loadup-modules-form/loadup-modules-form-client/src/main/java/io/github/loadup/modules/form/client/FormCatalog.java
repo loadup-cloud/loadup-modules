@@ -26,6 +26,7 @@ import static io.github.loadup.modules.form.client.FormDefinitions.Version;
 import java.util.List;
 import java.util.Optional;
 
+/** Catalog operations for form definitions and releases. */
 public interface FormCatalog {
     FieldVersion declareField(String namespace, int version, Field field);
 

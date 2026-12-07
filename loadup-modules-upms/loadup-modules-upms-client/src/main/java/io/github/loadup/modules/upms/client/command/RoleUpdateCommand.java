@@ -21,6 +21,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/** Command to update a role. */
 public class RoleUpdateCommand {
 
     @NotNull() @Schema(description = "Resource identifier")

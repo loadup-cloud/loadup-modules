@@ -32,6 +32,7 @@ import io.github.loadup.modules.upms.domain.model.User;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
+/** Account security facade exposing overview and login history. */
 @Service
 public class AccountSecurityService implements AccountSecurityFacade {
     private final UpmsDTOConverter dtoConverter;

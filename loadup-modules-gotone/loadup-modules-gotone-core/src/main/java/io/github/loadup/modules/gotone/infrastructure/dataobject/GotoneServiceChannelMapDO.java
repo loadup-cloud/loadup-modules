@@ -18,6 +18,7 @@ package io.github.loadup.modules.gotone.infrastructure.dataobject;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent service-to-channel mapping. */
 @Table("gotone_service_channel_map")
 public class GotoneServiceChannelMapDO extends BaseDO {
     private String serviceCode;

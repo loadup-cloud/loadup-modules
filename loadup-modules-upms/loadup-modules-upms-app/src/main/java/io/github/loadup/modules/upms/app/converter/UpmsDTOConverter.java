@@ -36,6 +36,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps upms domain models to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface UpmsDTOConverter {
     @Mapping(target = "extra", ignore = true)

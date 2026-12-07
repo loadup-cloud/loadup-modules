@@ -19,6 +19,18 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Read-only view of a notification.
+ *
+ * @param id resource identifier
+ * @param senderId sender identifier
+ * @param category notification category
+ * @param title title
+ * @param body notification body
+ * @param actionUrl application-relative action URL
+ * @param readAt read time, or {@code null} when unread
+ * @param createdAt creation time in the application local time zone
+ */
 public record NotificationViewDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Sender id") String senderId,

@@ -18,6 +18,11 @@ package io.github.loadup.modules.inbox.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to archive one notification.
+ *
+ * @param id notification identifier
+ */
 public record NotificationArchiveCommand(
         @Schema(description = "Resource identifier") String id) {
     @Override

@@ -24,6 +24,17 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.LocalDateTime;
 
+/**
+ * Paged query for audit events.
+ *
+ * @param actorId actor identifier filter
+ * @param action audited action filter
+ * @param outcome outcome filter
+ * @param from inclusive start time in the application local time zone
+ * @param to inclusive end time in the application local time zone
+ * @param page page number, starting at 1
+ * @param size page size, at most 100
+ */
 public record AuditPageQuery(
         @Schema(description = "Actor identifier") String actorId,
         @Schema(description = "Action") String action,

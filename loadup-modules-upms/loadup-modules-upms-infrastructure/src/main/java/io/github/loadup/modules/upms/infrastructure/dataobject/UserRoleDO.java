@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.infrastructure.dataobject;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent user-role assignment. */
 @Table("upms_user_role")
 public class UserRoleDO extends BaseDO {
     private String userId;

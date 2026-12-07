@@ -22,6 +22,7 @@ import io.github.loadup.modules.dictionary.infrastructure.dataobject.DictionaryI
 import io.github.loadup.modules.dictionary.infrastructure.dataobject.DictionaryTypeDO;
 import org.mapstruct.Mapper;
 
+/** Maps dictionary data objects to and from the domain model. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface DictionaryStorageConverter {
     DictionaryTypeDO toDO(DictionaryType source);

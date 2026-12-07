@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.upms.app.strategy.oauth;
 
+/** External OAuth identity provider. */
 public interface OAuthProvider {
 
     /**

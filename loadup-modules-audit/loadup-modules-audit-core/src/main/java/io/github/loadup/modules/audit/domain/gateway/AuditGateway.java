@@ -19,6 +19,7 @@ import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.modules.audit.domain.model.AuditEvent;
 import io.github.loadup.modules.audit.domain.model.AuditQuery;
 
+/** Persistence gateway for audit events. */
 public interface AuditGateway {
     void insert(AuditEvent event);
 

@@ -17,6 +17,13 @@ package io.github.loadup.modules.upms.domain.valueobject;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Outcome of an access decision.
+ *
+ * @param allowed whether access is granted
+ * @param reason human-readable explanation
+ * @param grantingRoleCode code of the role that granted access
+ */
 public record AccessDecision(boolean allowed, String reason, String grantingRoleCode) {
     public static AccessDecision deny(String reason) {
         return new AccessDecision(false, reason, null);

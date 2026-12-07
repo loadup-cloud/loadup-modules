@@ -21,6 +21,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** Command to create a permission. */
 public class PermissionCreateCommand {
 
     @Schema(description = "Parent id")

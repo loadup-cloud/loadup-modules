@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+/** OAuth binding gateway backed by JDBC. */
 @Component
 public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
     private final NamedParameterJdbcTemplate jdbc;

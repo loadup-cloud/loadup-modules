@@ -21,6 +21,7 @@ import io.github.loadup.modules.transfer.client.enums.TransferKind;
 import io.github.loadup.modules.transfer.client.query.TransferTaskPageQuery;
 import java.util.Map;
 
+/** Facade for submitting and tracking transfer tasks. */
 public interface TransferTaskFacade {
     TransferTaskDTO submit(
             String ownerId, TransferKind kind, String handlerKey, String sourceFileId, Map<String, String> options);
@@ -35,6 +36,12 @@ public interface TransferTaskFacade {
 
     ImportSettings importSettings();
 
+    /**
+     * Import capability settings.
+     *
+     * @param directUpload whether direct upload is available
+     * @param maxInputBytes maximum accepted input size in bytes
+     */
     record ImportSettings(boolean directUpload, long maxInputBytes) {}
 
     TransferTaskDTO get(String id, String actorId, boolean admin);

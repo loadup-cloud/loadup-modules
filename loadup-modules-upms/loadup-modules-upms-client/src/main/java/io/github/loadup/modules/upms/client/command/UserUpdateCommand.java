@@ -24,6 +24,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 
+/** Command to update a user. */
 public class UserUpdateCommand {
 
     @Schema(description = "Updated by")

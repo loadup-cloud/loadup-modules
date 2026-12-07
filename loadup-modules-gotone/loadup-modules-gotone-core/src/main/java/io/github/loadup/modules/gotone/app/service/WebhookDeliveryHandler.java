@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Delivers notifications over webhooks. */
 public final class WebhookDeliveryHandler extends ExternalDeliveryHandler {
     public WebhookDeliveryHandler(
             GotoneDeliveryStore store,

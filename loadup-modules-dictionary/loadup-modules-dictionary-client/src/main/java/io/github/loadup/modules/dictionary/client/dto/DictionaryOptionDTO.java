@@ -18,6 +18,12 @@ package io.github.loadup.modules.dictionary.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * One selectable dictionary option.
+ *
+ * @param value option value
+ * @param label option label
+ */
 public record DictionaryOptionDTO(
         @Schema(description = "Value") String value,
         @Schema(description = "Label") String label) {

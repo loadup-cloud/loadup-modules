@@ -18,6 +18,13 @@ package io.github.loadup.modules.transfer.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to retry a failed transfer task.
+ *
+ * @param id resource identifier
+ * @param sourceFileId replacement archived file id for a failed source
+ * @param sourceUploadToken replacement staged upload token for a failed source
+ */
 public record TransferTaskRetryCommand(
         @Schema(description = "Resource identifier") String id,
 

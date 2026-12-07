@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** User account aggregate. */
 public class User extends BaseEntity {
 
     private String username;

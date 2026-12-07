@@ -21,6 +21,7 @@ import io.github.loadup.modules.inbox.client.dto.NotificationViewDTO;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 
+/** Maps inbox messages to web view models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface InboxWebConverter {
     @BeanMapping(ignoreUnmappedSourceProperties = "recipientId")

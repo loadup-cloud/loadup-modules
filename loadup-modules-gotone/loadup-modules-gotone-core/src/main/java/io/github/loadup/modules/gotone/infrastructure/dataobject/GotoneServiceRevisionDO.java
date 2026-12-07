@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent published notification service revision. */
 @Table("gotone_service_revision")
 public class GotoneServiceRevisionDO extends BaseDO {
     private String serviceCode;

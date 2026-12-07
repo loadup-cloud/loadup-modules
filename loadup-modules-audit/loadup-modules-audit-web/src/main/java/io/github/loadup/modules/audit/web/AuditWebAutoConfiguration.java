@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+/** Auto-configures audit web capture and endpoints. */
 @AutoConfiguration(after = AuditAutoConfiguration.class)
 @ConditionalOnBean(AuditFacade.class)
 @EnableConfigurationProperties(AuditWebProperties.class)

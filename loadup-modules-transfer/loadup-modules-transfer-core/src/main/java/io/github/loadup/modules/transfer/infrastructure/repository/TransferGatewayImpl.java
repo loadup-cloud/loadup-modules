@@ -36,6 +36,7 @@ import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Transfer gateway backed by JDBC. */
 public class TransferGatewayImpl implements TransferGateway {
     private final JdbcTemplate jdbc;
     private final IdGenerator ids;

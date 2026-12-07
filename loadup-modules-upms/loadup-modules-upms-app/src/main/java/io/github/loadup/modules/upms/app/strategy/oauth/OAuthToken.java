@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.io.Serial;
 import java.io.Serializable;
 
+/** Access token returned by an OAuth provider. */
 public class OAuthToken implements Serializable {
 
     @Serial
@@ -82,6 +83,7 @@ public class OAuthToken implements Serializable {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link OAuthToken}. */
     public static class Builder {
         private String accessToken;
         private String refreshToken;

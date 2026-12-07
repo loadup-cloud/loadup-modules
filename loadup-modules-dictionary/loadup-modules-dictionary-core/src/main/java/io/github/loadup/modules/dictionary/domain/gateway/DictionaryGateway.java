@@ -21,6 +21,7 @@ import io.github.loadup.modules.dictionary.domain.model.DictionaryType;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence gateway for dictionary types and items. */
 public interface DictionaryGateway {
     Optional<DictionaryType> findTypeById(String id);
 

@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence gateway for login history. */
 public interface LoginLogGateway {
 
     /** Save login log */

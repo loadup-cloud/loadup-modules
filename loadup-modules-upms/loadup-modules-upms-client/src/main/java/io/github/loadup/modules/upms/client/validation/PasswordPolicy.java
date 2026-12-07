@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+/** Password strength policy. */
 public enum PasswordPolicy {
     NORMAL(8, List.of()),
     STRONG(
@@ -72,6 +73,7 @@ public enum PasswordPolicy {
         return null;
     }
 
+    /** Required Unicode character class. */
     public enum CharacterClass {
         UPPERCASE("\\p{Lu}"),
         LOWERCASE("\\p{Ll}"),

@@ -18,6 +18,19 @@ package io.github.loadup.modules.dictionary.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Dictionary item.
+ *
+ * @param id item id
+ * @param typeId dictionary type id
+ * @param value item value
+ * @param label item label
+ * @param description description
+ * @param sortOrder display order
+ * @param enabled whether the item is enabled
+ * @param createdAt creation time
+ * @param updatedAt last update time
+ */
 public record DictionaryItem(
         String id,
         String typeId,

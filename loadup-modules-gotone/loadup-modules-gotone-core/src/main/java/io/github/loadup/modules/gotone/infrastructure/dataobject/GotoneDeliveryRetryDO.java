@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent delivery retry record. */
 @Table("gotone_delivery_retry")
 public class GotoneDeliveryRetryDO extends BaseDO {
     private String deliveryId;

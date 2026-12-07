@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * Command binding a user to a role.
+ *
+ * @param roleId role id
+ * @param userId user id
+ */
 public record RoleUserCommand(
         @NotBlank @Schema(description = "Role ID") String roleId,
         @NotBlank @Schema(description = "User ID") String userId) {

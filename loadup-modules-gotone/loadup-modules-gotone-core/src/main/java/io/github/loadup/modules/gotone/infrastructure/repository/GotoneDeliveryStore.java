@@ -45,6 +45,7 @@ import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Persists Gotone notification requests, deliveries, and attempts. */
 public final class GotoneDeliveryStore {
     private final JdbcClient jdbc;
     private final JdbcAggregateTemplate aggregates;
@@ -335,10 +336,35 @@ public final class GotoneDeliveryStore {
         return utc(rows.clock().instant());
     }
 
+    /**
+     * Stored notification request with its digest.
+     *
+     * @param receipt request receipt
+     * @param digest request digest used for idempotency
+     */
     public record StoredRequest(Receipt receipt, String digest) {}
 
+    /**
+     * Delivery snapshot captured when planning.
+     *
+     * @param target delivery target
+     * @param fields rendered template fields
+     * @param parameters route parameters
+     */
     public record Snapshot(Target target, Map<String, String> fields, Map<String, String> parameters) {}
 
+    /**
+     * Delivery work item awaiting execution.
+     *
+     * @param id delivery id
+     * @param mapId service channel mapping id
+     * @param channel delivery channel
+     * @param status delivery status
+     * @param attemptNo attempt number
+     * @param senderId sender identity
+     * @param expiresAt delivery deadline
+     * @param snapshot delivery snapshot
+     */
     public record Work(
             String id,
             String mapId,

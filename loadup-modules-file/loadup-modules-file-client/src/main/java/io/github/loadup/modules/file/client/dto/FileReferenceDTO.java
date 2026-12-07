@@ -19,6 +19,15 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Data transfer object describing a file reference.
+ *
+ * @param id reference identifier
+ * @param fileId file identifier
+ * @param referenceType business reference type
+ * @param referenceId business reference identifier
+ * @param createdAt creation time in the application local time zone
+ */
 public record FileReferenceDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "File id") String fileId,

@@ -33,6 +33,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandi
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
 
+/** Auto-configures direct file uploads. */
 @AutoConfiguration(after = FileResourceAutoConfiguration.class)
 @ConditionalOnSingleCandidate(DataSource.class)
 @ConditionalOnBean({FileResourceGateway.class, DfsDirectUpload.class})

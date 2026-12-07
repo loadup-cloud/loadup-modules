@@ -40,6 +40,7 @@ import java.util.UUID;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Direct upload facade coordinating sessions, grants, and finalization. */
 public class FileUploadService implements FileUploadFacade {
     private static final long PART_SIZE = 16L * 1024 * 1024;
     private static final Duration SESSION_TTL = Duration.ofHours(24);

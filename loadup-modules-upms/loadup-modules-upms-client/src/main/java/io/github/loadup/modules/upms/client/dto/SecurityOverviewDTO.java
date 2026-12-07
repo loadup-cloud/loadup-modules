@@ -20,6 +20,18 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Security overview of a user account.
+ *
+ * @param userId user id
+ * @param username username
+ * @param active whether the account is active
+ * @param accountNonLocked whether the account is not locked
+ * @param loginFailCount consecutive login failure count
+ * @param passwordUpdatedAt last password update time
+ * @param lastLoginAt last successful login time
+ * @param lastLoginIp last login IP address
+ */
 public record SecurityOverviewDTO(
         @Schema(description = "User id") String userId,
         @Schema(description = "Username") String username,

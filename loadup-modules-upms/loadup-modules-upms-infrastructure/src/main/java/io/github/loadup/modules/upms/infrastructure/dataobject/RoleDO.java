@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent role record. */
 @Table("upms_role")
 public class RoleDO extends BaseDO {
     private Boolean deleted;

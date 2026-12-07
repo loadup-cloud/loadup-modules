@@ -56,6 +56,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+/** REST endpoints for approval flows, requests, and tasks. */
 @RestController
 @Tag(name = "Approvals", description = "Versioned approval flows, approval requests and assigned tasks")
 @ProtocolResponse
@@ -334,6 +335,13 @@ public class ApprovalController {
     }
 
     @Schema(name = "ApprovalDraft", description = "New or copied approval definition draft")
+    /**
+     * Request to create a definition draft.
+     *
+     * @param flowKey flow key
+     * @param spec workflow specification
+     * @param sourceId optional definition version identifier to copy from the same flow
+     */
     public record Draft(
             String flowKey,
             Spec spec,
@@ -341,11 +349,21 @@ public class ApprovalController {
             @Schema(description = "Optional definition version ID to copy from the same flow")
             String sourceId) {}
 
+    /**
+     * Reason supplied for a withdrawal or outcome delivery retry.
+     *
+     * @param reason reason text
+     */
     @Schema(name = "ApprovalActionReason")
     public record Reason(
             @Schema(description = "Reason for withdrawal or retrying outcome delivery")
             String reason) {}
 
+    /**
+     * Details of an approval failure.
+     *
+     * @param reason failure reason
+     */
     @Schema(name = "ApprovalErrorDetail", description = "Details of an approval failure")
     public record ErrorDetail(String reason) {}
 }

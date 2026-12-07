@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Self-service account security endpoints. */
 @RestController
 @RequestMapping("/account/security")
 @Tag(name = "Account Security", description = "Self-service password and login history")

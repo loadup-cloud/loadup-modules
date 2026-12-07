@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+/** Login strategy authenticating by username and password. */
 @Component
 public class PasswordLoginStrategy implements LoginStrategy {
     private final Clock clock;

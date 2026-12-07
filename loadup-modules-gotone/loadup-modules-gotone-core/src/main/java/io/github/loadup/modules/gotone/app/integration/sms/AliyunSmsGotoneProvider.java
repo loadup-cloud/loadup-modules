@@ -37,6 +37,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import tools.jackson.databind.json.JsonMapper;
 
+/** SMS provider backed by Alibaba Cloud SMS. */
 public final class AliyunSmsGotoneProvider implements GotoneProvider {
     private static final URI ENDPOINT = URI.create("https://dysmsapi.aliyuncs.com/");
     private final JsonMapper json;

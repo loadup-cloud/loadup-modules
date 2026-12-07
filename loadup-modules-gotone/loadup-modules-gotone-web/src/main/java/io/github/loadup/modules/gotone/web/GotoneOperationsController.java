@@ -44,6 +44,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Administrative endpoints for Gotone routes and deliveries. */
 @RestController
 @Tag(name = "Gotone Operations", description = "Notification administration for callers with ROLE_SUPER_ADMIN")
 @RequestMapping("/gotone")
@@ -180,6 +181,12 @@ public class GotoneOperationsController {
         return SuccessResponse.success();
     }
 
+    /**
+     * Route preview request.
+     *
+     * @param route route configuration to preview
+     * @param parameters sample values keyed by template parameter name
+     */
     @Schema(name = "GotoneRoutePreview")
     public record Preview(
             Route route,
@@ -187,6 +194,13 @@ public class GotoneOperationsController {
             @Schema(description = "Sample values keyed by template parameter name")
             Map<String, String> parameters) {}
 
+    /**
+     * Request to restore a historical route revision.
+     *
+     * @param serviceCode notification service code
+     * @param revision historical published revision
+     * @param expectedVersion current route configuration version
+     */
     @Schema(name = "GotoneRouteRestore")
     public record Restore(
             String serviceCode,

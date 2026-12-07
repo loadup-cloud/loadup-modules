@@ -21,6 +21,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
+/**
+ * Command assigning permissions to a role.
+ *
+ * @param roleId role id
+ * @param permissionIds permission ids to assign
+ */
 public record RolePermissionsCommand(
         @NotBlank @Schema(description = "Role ID") String roleId,
 

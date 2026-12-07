@@ -27,6 +27,7 @@ import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Push provider backed by Xiaomi Push. */
 public final class XiaomiPushGotoneProvider implements GotoneProvider {
     private static final URI ENDPOINT = URI.create("https://api.xmpush.xiaomi.com/v3/message/regid");
     private final JsonMapper json;

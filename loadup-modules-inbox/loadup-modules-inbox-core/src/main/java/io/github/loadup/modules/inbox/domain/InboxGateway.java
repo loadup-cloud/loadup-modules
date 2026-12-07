@@ -17,6 +17,7 @@ package io.github.loadup.modules.inbox.domain;
 
 import io.github.loadup.commons.domain.PageResult;
 
+/** Persistence gateway for inbox messages. */
 public interface InboxGateway {
     int insert(InboxMessage message, String requestKey);
 

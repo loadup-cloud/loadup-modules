@@ -20,6 +20,7 @@ import io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Import;
 
+/** Auto-configures upms web endpoints. */
 @AutoConfiguration(after = {UpmsAutoConfiguration.class, AuditAutoConfiguration.class})
 @Import({
     AuthenticationController.class,

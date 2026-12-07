@@ -19,6 +19,7 @@ import io.github.loadup.modules.upms.domain.model.Permission;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence gateway for permissions. */
 public interface PermissionGateway {
 
     /** Save permission */

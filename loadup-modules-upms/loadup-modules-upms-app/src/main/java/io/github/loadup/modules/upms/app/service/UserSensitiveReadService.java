@@ -29,6 +29,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+/** Audited facade for reading sensitive user profile fields. */
 @Service
 public class UserSensitiveReadService implements UserSensitiveReadFacade {
     public static final String PERMISSION = "upms:user:sensitive:read";

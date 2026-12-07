@@ -18,6 +18,7 @@ package io.github.loadup.modules.audit.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Result codes raised by the audit module. */
 public enum AuditResultCodeEnum implements ResultCode {
     INVALID_TIME_RANGE("AUDIT_INVALID_TIME_RANGE", "from must not be after to"),
     INVALID_PAGE("AUDIT_INVALID_PAGE", "Page must be positive and size must be between 1 and 100"),

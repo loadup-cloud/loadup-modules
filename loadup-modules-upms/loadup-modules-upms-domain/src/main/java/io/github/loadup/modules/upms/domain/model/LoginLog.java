@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.domain.model;
 import io.github.loadup.commons.domain.BaseEntity;
 import java.time.LocalDateTime;
 
+/** Login attempt recorded for a user account. */
 public class LoginLog extends BaseEntity {
 
     private String userId;

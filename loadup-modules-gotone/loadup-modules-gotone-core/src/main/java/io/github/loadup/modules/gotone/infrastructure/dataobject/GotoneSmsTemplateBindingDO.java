@@ -18,6 +18,7 @@ package io.github.loadup.modules.gotone.infrastructure.dataobject;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent SMS template binding. */
 @Table("gotone_sms_template_binding")
 public class GotoneSmsTemplateBindingDO extends BaseDO {
     private String mapId;

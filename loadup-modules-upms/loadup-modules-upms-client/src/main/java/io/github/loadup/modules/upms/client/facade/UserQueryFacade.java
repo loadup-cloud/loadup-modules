@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.client.facade;
 
 import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
 
+/** Facade for read-only user queries. */
 public interface UserQueryFacade {
 
     /** Public business facade. */

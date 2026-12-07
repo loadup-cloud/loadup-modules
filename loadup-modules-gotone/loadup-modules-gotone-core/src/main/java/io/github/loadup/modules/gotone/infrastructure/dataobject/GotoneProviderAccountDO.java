@@ -18,6 +18,7 @@ package io.github.loadup.modules.gotone.infrastructure.dataobject;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent delivery provider account. */
 @Table("gotone_provider_account")
 public class GotoneProviderAccountDO extends BaseDO {
     private String accountCode;

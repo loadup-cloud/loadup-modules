@@ -18,6 +18,14 @@ package io.github.loadup.modules.transfer.client.command;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
 
+/**
+ * Command to submit a transfer task.
+ *
+ * @param handlerKey handler key
+ * @param sourceFileId uploaded source file identifier
+ * @param sourceUploadToken completed direct upload token for an import source
+ * @param options handler-specific options
+ */
 public record TransferTaskSubmitCommand(
         @Schema(description = "Handler key") String handlerKey,
 

@@ -23,6 +23,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** Command to reset a user's password using a verification code. */
 public class UserPasswordResetCommand {
 
     @NotBlank @Size(max = 50) @Schema(description = "Username")

@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "PermissionTreeQuery")
+/** Empty query marker for the permission tree. */
 public record PermissionTreeQuery() {
     @Override
     public String toString() {

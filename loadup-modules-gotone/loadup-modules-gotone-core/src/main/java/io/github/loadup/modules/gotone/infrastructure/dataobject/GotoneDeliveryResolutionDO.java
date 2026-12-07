@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent provider resolution for an uncertain delivery. */
 @Table("gotone_delivery_resolution")
 public class GotoneDeliveryResolutionDO extends BaseDO {
     private String deliveryId;

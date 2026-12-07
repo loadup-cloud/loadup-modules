@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent channel delivery. */
 @Table("gotone_delivery")
 public class GotoneDeliveryDO extends BaseDO {
     private String requestId;

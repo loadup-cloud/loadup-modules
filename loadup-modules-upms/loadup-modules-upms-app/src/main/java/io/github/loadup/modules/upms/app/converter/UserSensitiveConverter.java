@@ -20,6 +20,7 @@ import io.github.loadup.modules.upms.client.dto.UserSensitiveDTO;
 import io.github.loadup.modules.upms.domain.model.User;
 import org.mapstruct.Mapper;
 
+/** Maps sensitive user aggregates to {@link UserSensitiveDTO}. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface UserSensitiveConverter {
     UserSensitiveDTO toDTO(User user);

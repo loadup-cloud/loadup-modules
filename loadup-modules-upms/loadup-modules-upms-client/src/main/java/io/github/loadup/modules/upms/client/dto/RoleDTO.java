@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Data transfer object describing a role. */
 public class RoleDTO {
 
     @Schema(description = "Resource identifier")

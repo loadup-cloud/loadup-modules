@@ -22,6 +22,7 @@ import io.github.loadup.modules.inbox.client.dto.InboxMessageDTO;
 import io.github.loadup.modules.inbox.domain.InboxMessage;
 import org.mapstruct.Mapper;
 
+/** Maps inbox domain models to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface InboxDTOConverter {
     InboxMessageDTO toDTO(InboxMessage value);

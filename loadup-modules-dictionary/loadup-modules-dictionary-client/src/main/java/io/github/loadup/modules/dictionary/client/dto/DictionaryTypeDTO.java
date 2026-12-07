@@ -19,6 +19,17 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Data transfer object describing a dictionary type.
+ *
+ * @param id resource identifier
+ * @param code business code
+ * @param name name
+ * @param description description
+ * @param enabled whether the type is enabled
+ * @param createdAt creation time
+ * @param updatedAt last update time
+ */
 public record DictionaryTypeDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Business code") String code,

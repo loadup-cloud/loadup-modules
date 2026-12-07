@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent user account record. */
 @Table("upms_user")
 public class UserDO extends BaseDO {
     private Boolean deleted;

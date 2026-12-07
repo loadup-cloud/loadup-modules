@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Permission management facade backed by upms domain services. */
 @Service
 public class PermissionService implements PermissionFacade {
     private final UpmsDTOConverter dtoConverter;

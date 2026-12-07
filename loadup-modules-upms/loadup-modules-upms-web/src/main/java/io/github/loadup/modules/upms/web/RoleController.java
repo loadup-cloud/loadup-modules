@@ -37,6 +37,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Role administration endpoints. */
 @RestController
 @RequestMapping("/upms/role")
 @Tag(name = "UPMS Roles", description = "Role administration; requires ROLE_SUPER_ADMIN")

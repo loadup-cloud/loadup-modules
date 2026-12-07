@@ -26,6 +26,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+/** Auto-configures file web endpoints. */
 @Import(FileWebConverterImpl.class)
 @AutoConfiguration(after = {FileResourceAutoConfiguration.class, FileUploadAutoConfiguration.class})
 @ConditionalOnBean(FileResourceFacade.class)

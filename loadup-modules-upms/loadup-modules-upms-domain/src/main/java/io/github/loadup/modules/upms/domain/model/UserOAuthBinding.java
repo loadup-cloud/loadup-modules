@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.domain.model;
 import io.github.loadup.commons.domain.BaseEntity;
 import java.time.LocalDateTime;
 
+/** External OAuth identity bound to a user account. */
 public class UserOAuthBinding extends BaseEntity {
 
     private String userId;

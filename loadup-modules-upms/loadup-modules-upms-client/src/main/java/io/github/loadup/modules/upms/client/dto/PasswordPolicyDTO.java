@@ -21,6 +21,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 @Schema(description = "Requirements for new UPMS passwords")
+/**
+ * Password policy exposed to clients.
+ *
+ * @param name policy name
+ * @param minCharacters minimum number of Unicode code points
+ * @param maxUtf8Bytes maximum size in UTF-8 bytes
+ * @param requiredCharacterClasses required Unicode character classes
+ */
 public record PasswordPolicyDTO(
         @Schema(description = "Password policy name", example = "normal")
         String name,

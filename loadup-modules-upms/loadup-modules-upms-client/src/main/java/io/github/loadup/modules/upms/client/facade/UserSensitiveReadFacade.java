@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.client.facade;
 import io.github.loadup.modules.upms.client.dto.UserSensitiveDTO;
 import io.github.loadup.modules.upms.client.query.UserSensitiveQuery;
 
+/** Facade for audited reads of sensitive user profile fields. */
 public interface UserSensitiveReadFacade {
     UserSensitiveDTO read(String actorId, UserSensitiveQuery query);
 }

@@ -20,6 +20,7 @@ import io.github.loadup.modules.upms.client.command.DepartmentUpdateCommand;
 import io.github.loadup.modules.upms.client.dto.DepartmentDTO;
 import java.util.List;
 
+/** Facade for department management and tree queries. */
 public interface DepartmentFacade {
     DepartmentDTO createDepartment(DepartmentCreateCommand command);
 

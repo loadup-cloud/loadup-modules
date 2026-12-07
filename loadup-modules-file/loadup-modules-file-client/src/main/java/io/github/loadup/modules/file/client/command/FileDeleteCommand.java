@@ -18,6 +18,11 @@ package io.github.loadup.modules.file.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to delete a file resource.
+ *
+ * @param id resource identifier
+ */
 public record FileDeleteCommand(
         @Schema(description = "Resource identifier") String id) {
     @Override

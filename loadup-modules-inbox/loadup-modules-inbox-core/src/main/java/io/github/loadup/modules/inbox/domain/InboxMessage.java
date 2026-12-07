@@ -18,6 +18,19 @@ package io.github.loadup.modules.inbox.domain;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Inbox message.
+ *
+ * @param id message id
+ * @param recipientId recipient user identifier
+ * @param senderId sender identifier
+ * @param category message category
+ * @param title title
+ * @param body message body
+ * @param actionUrl application-relative action URL
+ * @param readAt read time, or {@code null} when unread
+ * @param createdAt creation time
+ */
 public record InboxMessage(
         String id,
         String recipientId,

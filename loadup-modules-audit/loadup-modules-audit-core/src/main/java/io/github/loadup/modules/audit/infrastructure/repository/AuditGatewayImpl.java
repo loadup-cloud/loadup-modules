@@ -28,6 +28,7 @@ import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
+/** Audit gateway backed by JDBC. */
 public class AuditGatewayImpl implements AuditGateway {
     private final NamedParameterJdbcTemplate jdbc;
     private final IdGenerator ids;

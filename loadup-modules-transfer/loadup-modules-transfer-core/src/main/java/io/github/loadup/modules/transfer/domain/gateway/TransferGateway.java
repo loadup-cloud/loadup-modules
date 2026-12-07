@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/** Persistence gateway for transfer tasks. */
 public interface TransferGateway {
     void insert(TransferTask task, Map<String, String> options);
 

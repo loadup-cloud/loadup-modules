@@ -27,6 +27,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 
+/** Intercepts mutating requests to capture audit events. */
 public class AuditCaptureInterceptor implements HandlerInterceptor {
 
     private final AuditFacade service;

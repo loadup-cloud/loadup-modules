@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
 import org.springframework.web.util.HtmlUtils;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Renders Gotone channel templates. */
 public final class GotoneTemplates {
     private static final Pattern EXPRESSION = Pattern.compile("\\$\\{([A-Za-z][A-Za-z0-9_.-]{0,63})}");
     private final JsonMapper json;

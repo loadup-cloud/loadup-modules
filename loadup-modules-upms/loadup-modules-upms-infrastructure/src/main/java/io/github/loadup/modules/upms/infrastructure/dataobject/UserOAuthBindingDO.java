@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent OAuth binding of a user account. */
 @Table("upms_user_oauth_binding")
 public class UserOAuthBindingDO extends BaseDO {
 

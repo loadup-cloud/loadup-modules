@@ -32,6 +32,7 @@ import java.util.Set;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+/** Generic webhook delivery provider. */
 public final class WebhookGotoneProvider implements GotoneProvider {
     private final Set<String> allowedHosts;
     private final GotoneHttp http;

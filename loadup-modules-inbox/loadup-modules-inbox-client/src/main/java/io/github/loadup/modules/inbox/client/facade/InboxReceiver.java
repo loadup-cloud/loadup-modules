@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.inbox.client.facade;
 
+/** Receives messages addressed to a user's inbox. */
 public interface InboxReceiver {
     /**
      * Stores a rendered message once per recipient and request key. The write joins the caller's JDBC

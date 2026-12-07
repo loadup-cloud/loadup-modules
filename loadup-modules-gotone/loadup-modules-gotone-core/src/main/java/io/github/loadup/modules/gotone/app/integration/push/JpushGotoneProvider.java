@@ -31,6 +31,7 @@ import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Push provider backed by JPush. */
 public final class JpushGotoneProvider implements GotoneProvider {
     private static final URI ENDPOINT = URI.create("https://api.jpush.cn/v3/push");
     private final JsonMapper json;

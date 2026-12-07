@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.util.concurrent.ExecutorService;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Delivers notifications over push channels. */
 public final class PushDeliveryHandler extends ExternalDeliveryHandler {
     public PushDeliveryHandler(
             GotoneDeliveryStore store,

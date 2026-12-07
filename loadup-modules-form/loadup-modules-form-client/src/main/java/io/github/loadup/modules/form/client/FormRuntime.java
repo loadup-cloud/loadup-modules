@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/** Runtime operations on form instances. */
 public interface FormRuntime {
     Detail start(String namespace, String actor, Start command);
 

@@ -57,6 +57,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Auto-configures the Gotone notification module. */
 @AutoConfiguration(after = TaskAutoConfiguration.class)
 @ConditionalOnBean(TaskTemplate.class)
 @ConditionalOnProperty(prefix = "loadup.modules.gotone", name = "enabled", matchIfMissing = true)

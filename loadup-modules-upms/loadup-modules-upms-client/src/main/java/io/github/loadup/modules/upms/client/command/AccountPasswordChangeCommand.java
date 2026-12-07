@@ -20,6 +20,13 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.modules.upms.client.validation.ValidPassword;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command for a user to change their own password.
+ *
+ * @param oldPassword current password
+ * @param newPassword new password
+ * @param confirmPassword confirmation of the new password
+ */
 public record AccountPasswordChangeCommand(
         @Schema(description = "Current password", accessMode = Schema.AccessMode.WRITE_ONLY)
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)

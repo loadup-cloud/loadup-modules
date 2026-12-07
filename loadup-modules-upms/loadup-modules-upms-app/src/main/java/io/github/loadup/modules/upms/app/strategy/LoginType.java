@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.app.strategy;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 
+/** Supported login types. */
 public final class LoginType {
 
     public static final String PASSWORD = "PASSWORD";

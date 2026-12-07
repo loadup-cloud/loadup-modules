@@ -23,6 +23,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 
+/** Login credentials supplied to a {@link LoginStrategy}. */
 public class LoginCredentials implements Serializable {
 
     @Serial
@@ -238,6 +239,7 @@ public class LoginCredentials implements Serializable {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link LoginCredentials}. */
     public static class Builder {
         private String loginType;
         private String username;

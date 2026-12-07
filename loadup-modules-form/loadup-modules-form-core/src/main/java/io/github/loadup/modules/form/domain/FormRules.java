@@ -36,6 +36,7 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
+/** Validation rules for form selections and field values. */
 public final class FormRules {
     private static final String CODE = "[A-Z][A-Z0-9_]{0,63}";
     private static final String DECIMAL = "-?[0-9]{1,64}(\\.[0-9]{1,64})?";

@@ -18,6 +18,17 @@ package io.github.loadup.modules.dictionary.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Dictionary type.
+ *
+ * @param id type id
+ * @param code business code
+ * @param name name
+ * @param description description
+ * @param enabled whether the type is enabled
+ * @param createdAt creation time
+ * @param updatedAt last update time
+ */
 public record DictionaryType(
         String id,
         String code,

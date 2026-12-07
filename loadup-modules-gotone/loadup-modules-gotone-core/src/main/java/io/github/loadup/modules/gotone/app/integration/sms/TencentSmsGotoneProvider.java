@@ -38,6 +38,7 @@ import javax.crypto.spec.SecretKeySpec;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** SMS provider backed by Tencent Cloud SMS. */
 public final class TencentSmsGotoneProvider implements GotoneProvider {
     private static final URI ENDPOINT = URI.create("https://sms.tencentcloudapi.com/");
     private static final String CONTENT_TYPE = "application/json; charset=utf-8";

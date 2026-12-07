@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.json.JsonMapper;
 
+/** SMS provider backed by Twilio. */
 public final class TwilioSmsProvider implements GotoneProvider {
     private final JsonMapper json;
     private final GotoneHttp http;

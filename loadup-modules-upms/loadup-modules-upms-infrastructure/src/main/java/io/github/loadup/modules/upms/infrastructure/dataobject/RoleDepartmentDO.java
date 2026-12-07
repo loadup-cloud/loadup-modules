@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.infrastructure.dataobject;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent role-department assignment. */
 @Table("upms_role_department")
 public class RoleDepartmentDO extends BaseDO {
     private String roleId;

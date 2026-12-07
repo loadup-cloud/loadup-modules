@@ -18,6 +18,7 @@ package io.github.loadup.modules.gotone.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Result codes raised by the Gotone module. */
 public enum GotoneResultCode implements ResultCode {
     SERVICE_IDENTITY_REQUIRED("GOTONE_SERVICE_IDENTITY_REQUIRED", "Verified service identity is required"),
     INVALID_SERVICE_CODE("GOTONE_INVALID_SERVICE_CODE", "Invalid notification service code"),

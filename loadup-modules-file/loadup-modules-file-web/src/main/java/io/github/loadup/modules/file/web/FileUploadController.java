@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/** REST endpoints for the direct upload workflow. */
 @RestController
 @ConditionalOnBean(FileUploadFacade.class)
 @RequestMapping("/files/uploads")

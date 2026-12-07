@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "DepartmentTreeQuery")
+/** Empty query marker for the department tree. */
 public record DepartmentTreeQuery() {
     @Override
     public String toString() {

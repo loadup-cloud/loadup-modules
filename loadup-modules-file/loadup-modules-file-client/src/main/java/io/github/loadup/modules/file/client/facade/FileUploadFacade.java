@@ -21,6 +21,7 @@ import io.github.loadup.modules.file.client.dto.DirectFileUpload.Start;
 import io.github.loadup.modules.file.client.dto.DirectFileUpload.Status;
 import java.util.List;
 
+/** Facade for the direct upload workflow. */
 public interface FileUploadFacade {
     Session start(String owner, Start command);
 

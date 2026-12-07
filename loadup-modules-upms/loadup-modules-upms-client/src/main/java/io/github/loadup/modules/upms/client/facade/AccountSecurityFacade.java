@@ -19,6 +19,7 @@ import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.modules.upms.client.dto.LoginEntryDTO;
 import io.github.loadup.modules.upms.client.dto.SecurityOverviewDTO;
 
+/** Facade for account security overview and login history. */
 public interface AccountSecurityFacade {
     SecurityOverviewDTO overview(String userId);
 

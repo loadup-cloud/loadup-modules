@@ -22,6 +22,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 
+/** Authenticated principal returned to authenticated callers. */
 public class AuthenticatedUserDTO implements Serializable {
 
     @Serial
@@ -143,6 +144,7 @@ public class AuthenticatedUserDTO implements Serializable {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link AuthenticatedUserDTO}. */
     public static class Builder {
         private String userId;
         private String username;

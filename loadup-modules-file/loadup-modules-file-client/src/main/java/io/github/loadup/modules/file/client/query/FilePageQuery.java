@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+/**
+ * Paged query for file resources.
+ *
+ * @param ownerId owner user identifier
+ * @param page page number, starting at 1
+ * @param size page size, at most 100
+ */
 public record FilePageQuery(
         @Schema(description = "Owner user identifier") String ownerId,
 

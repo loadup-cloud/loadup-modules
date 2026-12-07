@@ -18,6 +18,11 @@ package io.github.loadup.modules.dictionary.client.query;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Query for a dictionary type by code.
+ *
+ * @param typeCode type code
+ */
 public record DictionaryTypeCodeQuery(
         @Schema(description = "Type code") String typeCode) {
     @Override

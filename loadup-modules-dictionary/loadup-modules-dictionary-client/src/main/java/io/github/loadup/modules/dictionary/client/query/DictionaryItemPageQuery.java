@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+/**
+ * Paged query for dictionary items.
+ *
+ * @param typeCode dictionary type code
+ * @param page page number, starting at 1
+ * @param size page size, at most 100
+ */
 public record DictionaryItemPageQuery(
         @Schema(description = "Type code") String typeCode,
 

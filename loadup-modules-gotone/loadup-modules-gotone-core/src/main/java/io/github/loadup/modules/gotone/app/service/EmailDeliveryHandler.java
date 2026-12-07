@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.util.concurrent.ExecutorService;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Delivers notifications over email. */
 public final class EmailDeliveryHandler extends ExternalDeliveryHandler {
     public EmailDeliveryHandler(
             GotoneDeliveryStore store,

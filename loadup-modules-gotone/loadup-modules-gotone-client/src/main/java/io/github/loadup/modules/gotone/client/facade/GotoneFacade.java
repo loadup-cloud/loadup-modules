@@ -19,6 +19,7 @@ import io.github.loadup.modules.gotone.client.Gotone.Receipt;
 import io.github.loadup.modules.gotone.client.Gotone.Request;
 import io.github.loadup.modules.gotone.client.Gotone.Submit;
 
+/** Facade for submitting notifications through Gotone. */
 public interface GotoneFacade {
     /** Call from a producer task after the business transaction commits. */
     Receipt submit(String source, String senderId, Submit command);

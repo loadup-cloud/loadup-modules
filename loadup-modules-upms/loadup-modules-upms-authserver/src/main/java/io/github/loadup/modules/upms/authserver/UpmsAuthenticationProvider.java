@@ -29,6 +29,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
+/** Authenticates upms credentials and exposes them as an {@link UpmsPrincipal}. */
 public final class UpmsAuthenticationProvider implements AuthenticationProvider {
     private final AuthenticationFacade authenticationService;
     private final RoleGateway roleGateway;

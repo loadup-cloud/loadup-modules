@@ -18,6 +18,13 @@ package io.github.loadup.modules.upms.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Result of a permission access check.
+ *
+ * @param allowed whether access is granted
+ * @param reason human-readable explanation
+ * @param grantingRoleCode code of the role that granted access
+ */
 public record AccessDecisionDTO(
         @Schema(description = "Allowed") boolean allowed,
         @Schema(description = "Reason") String reason,

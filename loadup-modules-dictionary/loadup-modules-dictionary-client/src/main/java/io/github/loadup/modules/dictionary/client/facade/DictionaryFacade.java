@@ -24,6 +24,7 @@ import io.github.loadup.modules.dictionary.client.dto.DictionaryItemDTO;
 import io.github.loadup.modules.dictionary.client.dto.DictionaryTypeDTO;
 import java.util.List;
 
+/** Facade for dictionary type and item management. */
 public interface DictionaryFacade {
     DictionaryTypeDTO createType(DictionaryTypeCreateCommand command);
 

@@ -24,6 +24,7 @@ import io.github.loadup.modules.inbox.client.error.InboxResultCode;
 import io.github.loadup.modules.inbox.client.facade.InboxFacade;
 import io.github.loadup.modules.inbox.domain.InboxGateway;
 
+/** Inbox facade backed by the inbox gateway. */
 public class InboxService implements InboxFacade {
     private final InboxDTOConverter converter;
     private final InboxGateway repository;

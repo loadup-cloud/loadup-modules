@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.upms.client.query;
 
+/** Purpose recorded when reading sensitive user fields. */
 public enum SensitiveReadPurpose {
     PROFILE_CORRECTION,
     CUSTOMER_SUPPORT,

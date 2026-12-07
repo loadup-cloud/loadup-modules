@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent delivery attempt. */
 @Table("gotone_delivery_attempt")
 public class GotoneDeliveryAttemptDO extends BaseDO {
     private String deliveryId;

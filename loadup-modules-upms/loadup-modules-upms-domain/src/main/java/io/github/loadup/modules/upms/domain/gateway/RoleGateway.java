@@ -21,6 +21,7 @@ import io.github.loadup.modules.upms.domain.model.Role;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence gateway for roles. */
 public interface RoleGateway {
 
     /** Save role */

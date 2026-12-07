@@ -18,6 +18,14 @@ package io.github.loadup.modules.transfer.client.spi;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Map;
 
+/**
+ * Execution context passed to a {@link TransferHandler}.
+ *
+ * @param taskId task id
+ * @param ownerId owner user id
+ * @param options handler-specific options
+ * @param progress progress reporter
+ */
 public record TransferContext(String taskId, String ownerId, Map<String, String> options, ProgressReporter progress) {
     public void report(long processed, long total) {
         progress.report(processed, total);
@@ -28,6 +36,7 @@ public record TransferContext(String taskId, String ownerId, Map<String, String>
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Receives progress updates from a transfer handler. */
     @FunctionalInterface
     public interface ProgressReporter {
         void report(long processed, long total);

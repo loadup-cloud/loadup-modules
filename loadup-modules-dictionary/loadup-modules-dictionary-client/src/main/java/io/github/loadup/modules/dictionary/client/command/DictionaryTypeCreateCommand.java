@@ -18,6 +18,14 @@ package io.github.loadup.modules.dictionary.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to create a dictionary type.
+ *
+ * @param code business code
+ * @param name name
+ * @param description description
+ * @param enabled whether the type is enabled
+ */
 public record DictionaryTypeCreateCommand(
         @Schema(description = "Business code") String code,
         @Schema(description = "Name") String name,

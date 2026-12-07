@@ -29,6 +29,7 @@ import static io.github.loadup.modules.approval.client.Approval.Task;
 
 import java.util.List;
 
+/** Facade for versioned approval flows, requests, and tasks. */
 public interface ApprovalFacade {
     List<Definition> definitions(Caller caller, String app, int offset, int limit);
 

@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Push provider backed by Firebase Cloud Messaging. */
 public final class FcmGotoneProvider implements GotoneProvider {
     private static final URI OAUTH = URI.create("https://oauth2.googleapis.com/token");
     private final JsonMapper json;

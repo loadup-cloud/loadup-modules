@@ -43,6 +43,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Role management facade backed by upms domain services. */
 @Service
 public class RoleService implements RoleFacade {
     private final UpmsDTOConverter dtoConverter;

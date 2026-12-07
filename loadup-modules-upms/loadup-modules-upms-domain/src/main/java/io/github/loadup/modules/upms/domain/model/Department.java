@@ -19,6 +19,7 @@ import io.github.loadup.commons.domain.BaseEntity;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Department aggregate. */
 public class Department extends BaseEntity {
 
     private String parentId;

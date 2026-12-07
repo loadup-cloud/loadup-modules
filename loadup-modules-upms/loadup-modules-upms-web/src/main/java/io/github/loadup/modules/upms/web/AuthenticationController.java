@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Public account registration endpoints. */
 @RestController
 @Tag(name = "UPMS Authentication", description = "Public account registration")
 public class AuthenticationController {

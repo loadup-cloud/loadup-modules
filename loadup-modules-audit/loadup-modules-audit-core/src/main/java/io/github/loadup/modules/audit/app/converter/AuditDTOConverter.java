@@ -24,6 +24,7 @@ import io.github.loadup.modules.audit.domain.model.AuditEvent;
 import io.github.loadup.modules.audit.domain.model.AuditQuery;
 import org.mapstruct.Mapper;
 
+/** Maps audit queries between client and domain models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface AuditDTOConverter {
     AuditEventDTO toDTO(AuditEvent value);

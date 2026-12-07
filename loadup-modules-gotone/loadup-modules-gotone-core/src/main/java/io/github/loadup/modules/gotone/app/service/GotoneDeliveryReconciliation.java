@@ -23,6 +23,7 @@ import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryS
 import java.time.Clock;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Reconciles deliveries whose provider outcome is unknown. */
 public final class GotoneDeliveryReconciliation {
     private final GotoneDeliveryStore store;
     private final TaskTemplate tasks;

@@ -38,6 +38,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Scheduled maintenance of direct upload sessions, including expiry and cleanup. */
 public final class FileUploadMaintenance implements ScheduledTask {
     private static final Duration CLEANUP_GRACE = Duration.ofHours(1);
     private static final Duration CLAIM_LEASE = Duration.ofMinutes(10);

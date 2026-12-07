@@ -26,6 +26,7 @@ import java.time.LocalDateTime;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
+/** Login strategy authenticating by mobile number and password. */
 @Component
 public class MobileLoginStrategy implements LoginStrategy {
     private final Clock clock;

@@ -18,6 +18,7 @@ package io.github.loadup.modules.inbox.client.facade;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.modules.inbox.client.dto.InboxMessageDTO;
 
+/** Facade for querying and managing a user's inbox. */
 public interface InboxFacade {
     PageDTO<InboxMessageDTO> list(String recipientId, boolean unreadOnly, int page, int size);
 

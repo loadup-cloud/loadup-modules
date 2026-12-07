@@ -22,6 +22,7 @@ import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+/** Spring Data JDBC repository for dictionary items. */
 public interface DictionaryItemRepository extends Repository<DictionaryItemDO, String> {
     String ALL_ITEMS = """
         SELECT id, type_id, item_value, item_label, description, sort_order, enabled, created_at, updated_at

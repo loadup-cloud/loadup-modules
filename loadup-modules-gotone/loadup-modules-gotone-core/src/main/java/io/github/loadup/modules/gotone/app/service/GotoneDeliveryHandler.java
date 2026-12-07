@@ -23,6 +23,7 @@ import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryS
 import java.time.Clock;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Base task handler that executes one Gotone delivery. */
 public abstract class GotoneDeliveryHandler implements TaskHandler {
     protected final GotoneDeliveryStore store;
     protected final Clock clock;

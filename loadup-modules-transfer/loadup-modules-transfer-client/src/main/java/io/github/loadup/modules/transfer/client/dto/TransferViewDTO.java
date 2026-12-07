@@ -21,6 +21,23 @@ import io.github.loadup.modules.transfer.client.enums.TransferStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Detailed view of an import or export task.
+ *
+ * @param id resource identifier
+ * @param ownerId owner user identifier
+ * @param kind task or catalog category
+ * @param handlerKey handler key
+ * @param sourceFileId uploaded source file identifier
+ * @param resultFileId generated output file identifier
+ * @param status current lifecycle status
+ * @param processedCount number of entries processed
+ * @param totalCount total entries to process
+ * @param errorMessage error message, if any
+ * @param createdAt creation time
+ * @param startedAt start time
+ * @param finishedAt finish time
+ */
 public record TransferViewDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Owner user identifier") String ownerId,

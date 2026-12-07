@@ -18,6 +18,7 @@ package io.github.loadup.modules.form.client;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Runtime exception raised for form failures. */
 public final class FormException extends RuntimeException {
     private final Code code;
     private final String itemKey;
@@ -46,6 +47,7 @@ public final class FormException extends RuntimeException {
         return fieldKey;
     }
 
+    /** Result codes raised by form failures. */
     public enum Code implements ResultCode {
         INVALID_DEFINITION("Invalid form definition"),
         INVALID_VALUE("Invalid field value"),

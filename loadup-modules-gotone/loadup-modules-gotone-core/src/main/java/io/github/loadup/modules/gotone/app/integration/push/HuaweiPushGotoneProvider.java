@@ -29,6 +29,7 @@ import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Push provider backed by Huawei Push Kit. */
 public final class HuaweiPushGotoneProvider implements GotoneProvider {
     private static final URI TOKEN_ENDPOINT = URI.create("https://oauth-login.cloud.huawei.com/oauth2/v3/token");
     private final JsonMapper json;

@@ -23,6 +23,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
+/** Paged query for roles. */
 public class RolePageQuery {
 
     @Schema(description = "Role name")
@@ -166,6 +167,7 @@ public class RolePageQuery {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    /** Fluent builder for {@link RolePageQuery}. */
     public static class Builder {
         private String roleName;
         private String roleCode;

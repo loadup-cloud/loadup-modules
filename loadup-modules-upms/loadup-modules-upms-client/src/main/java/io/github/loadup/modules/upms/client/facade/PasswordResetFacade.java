@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.client.facade;
 
 import io.github.loadup.modules.upms.client.command.UserPasswordResetCommand;
 
+/** Facade for password reset verification flows. */
 public interface PasswordResetFacade {
     void sendEmailVerificationCode(String email);
 

@@ -30,6 +30,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 
+/** Auto-configures inbox persistence. */
 @AutoConfiguration(
         after = {
             DataSourceAutoConfiguration.class,

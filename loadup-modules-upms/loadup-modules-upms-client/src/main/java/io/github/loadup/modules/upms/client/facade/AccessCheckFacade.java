@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.client.facade;
 import io.github.loadup.modules.upms.client.command.AccessCheckCommand;
 import io.github.loadup.modules.upms.client.dto.AccessDecisionDTO;
 
+/** Facade for permission access decisions. */
 public interface AccessCheckFacade {
     AccessDecisionDTO check(AccessCheckCommand command);
 }

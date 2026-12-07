@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent audit event. */
 @Table("audit_event")
 public class AuditEventDO extends BaseDO {
     private String actorId;

@@ -17,6 +17,12 @@ package io.github.loadup.modules.upms.domain.valueobject;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Ownership attributes of a protected resource.
+ *
+ * @param ownerUserId owner user id
+ * @param departmentId owning department id
+ */
 public record ResourceAttributes(String ownerUserId, String departmentId) {
     @Override
     public String toString() {

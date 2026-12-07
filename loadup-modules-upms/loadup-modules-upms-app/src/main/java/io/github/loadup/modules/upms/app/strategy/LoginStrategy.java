@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.app.strategy;
 
 import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
 
+/** Authenticates login credentials for one login type. */
 public interface LoginStrategy {
 
     /**

@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Endpoints for submitting notifications. */
 @RestController
 @Tag(name = "Gotone Service API", description = "Service-to-service notification submission and status")
 @RequestMapping("/internal/v1/gotone")

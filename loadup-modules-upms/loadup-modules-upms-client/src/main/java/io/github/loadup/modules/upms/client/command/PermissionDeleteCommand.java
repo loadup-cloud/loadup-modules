@@ -22,6 +22,11 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.Objects;
 
 @Schema(description = "PermissionDeleteCommand")
+/**
+ * Command to delete a permission.
+ *
+ * @param id resource identifier
+ */
 public record PermissionDeleteCommand(
         @Schema(description = "Resource identifier") @NotBlank String id) implements DTO {
 

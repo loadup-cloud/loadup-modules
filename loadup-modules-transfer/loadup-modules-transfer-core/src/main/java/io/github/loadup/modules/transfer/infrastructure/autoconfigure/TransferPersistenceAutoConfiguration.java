@@ -30,6 +30,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+/** Auto-configures transfer persistence. */
 @AutoConfiguration(after = {JdbcTemplateAutoConfiguration.class, IdGeneratorAutoConfiguration.class})
 @ConditionalOnSingleCandidate(DataSource.class)
 @ConditionalOnProperty(

@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent login history record. */
 @Table("upms_login_log")
 public class LoginLogDO extends BaseDO {
 

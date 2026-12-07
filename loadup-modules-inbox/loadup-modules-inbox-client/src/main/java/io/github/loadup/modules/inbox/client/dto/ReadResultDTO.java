@@ -18,6 +18,11 @@ package io.github.loadup.modules.inbox.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Outcome of a bulk read operation.
+ *
+ * @param updated number of messages marked as read
+ */
 public record ReadResultDTO(@Schema(description = "Updated") int updated) {
     @Override
     public String toString() {

@@ -23,6 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
+/** Auto-configures Gotone web endpoints. */
 @AutoConfiguration(after = GotoneAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "loadup.modules.gotone.web", name = "enabled", matchIfMissing = true)
 public class GotoneWebAutoConfiguration {

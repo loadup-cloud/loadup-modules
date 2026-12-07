@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.transfer.domain.model;
 
+/** Lifecycle status of a transfer task. */
 public enum TransferStatus {
     WAITING_SOURCE,
     SOURCE_FAILED,

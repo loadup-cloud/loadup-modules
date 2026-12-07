@@ -31,6 +31,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Department management facade backed by upms domain services. */
 @Service
 public class DepartmentService implements DepartmentFacade {
     private final UpmsDTOConverter dtoConverter;

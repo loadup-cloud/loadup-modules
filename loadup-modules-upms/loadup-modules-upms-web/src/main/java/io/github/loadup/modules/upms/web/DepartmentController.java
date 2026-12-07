@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Department administration endpoints. */
 @RestController
 @RequestMapping("/upms/department")
 @Tag(name = "UPMS Departments", description = "Department administration; requires ROLE_SUPER_ADMIN")

@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.domain.model;
 import java.time.LocalDateTime;
 import java.time.chrono.ChronoLocalDateTime;
 
+/** Verification code issued for an email or mobile number. */
 public class VerificationCode {
 
     private LocalDateTime expiryTime;

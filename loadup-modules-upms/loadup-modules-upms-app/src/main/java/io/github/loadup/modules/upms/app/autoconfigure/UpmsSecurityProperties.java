@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.app.autoconfigure;
 import io.github.loadup.modules.upms.client.validation.PasswordPolicy;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/** Configuration properties for upms security. */
 @ConfigurationProperties(prefix = "loadup.modules.upms.security")
 public class UpmsSecurityProperties {
 
@@ -49,6 +50,7 @@ public class UpmsSecurityProperties {
         this.oauth = oauth;
     }
 
+    /** Login behavior configuration. */
     public static class LoginConfig {
         /** Enable login failure tracking */
         private Boolean enableFailureTracking = true;
@@ -84,6 +86,7 @@ public class UpmsSecurityProperties {
         }
     }
 
+    /** Configuration for the external OAuth providers. */
     public static class OAuthProvidersConfig {
         private OAuthConfig github = new OAuthConfig();
         private OAuthConfig wechat = new OAuthConfig();
@@ -114,6 +117,7 @@ public class UpmsSecurityProperties {
         }
     }
 
+    /** Configuration for one external OAuth provider. */
     public static class OAuthConfig {
         /** Whether this provider is enabled */
         private Boolean enabled = false;

@@ -42,6 +42,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JDBC store for form definitions, releases, and instances. */
 public final class FormStore {
     private final JdbcTemplate template;
     private final JdbcClient jdbc;
@@ -341,8 +342,26 @@ public final class FormStore {
         }
     }
 
+    /**
+     * Field identity recorded for a form instance.
+     *
+     * @param id field version identifier
+     * @param type value type
+     * @param multiple whether multiple values are allowed
+     * @param valueSetCode value set code
+     * @param unit unit of measure
+     * @param systemOwned whether the field is system-owned
+     */
     public record Identity(
             String id, ValueType type, boolean multiple, String valueSetCode, String unit, boolean systemOwned) {}
 
+    /**
+     * Stored form instance row.
+     *
+     * @param id instance identifier
+     * @param releaseId release identifier
+     * @param rowVersion current row version
+     * @param submitKey idempotency key of the submission
+     */
     public record Instance(String id, String releaseId, long rowVersion, String submitKey) {}
 }

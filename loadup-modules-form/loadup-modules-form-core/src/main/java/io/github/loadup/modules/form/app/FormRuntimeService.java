@@ -61,6 +61,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.JsonNode;
 
+/** Form runtime backed by the form store. */
 public class FormRuntimeService implements FormRuntime {
     private static final String FORM_ATTACHMENT = "form-instance";
     private final FormStore store;

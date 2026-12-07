@@ -20,6 +20,7 @@ import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.infrastructure.dataobject.RoleDO;
 import org.mapstruct.Mapper;
 
+/** Maps role data objects to and from the domain model. */
 @Mapper(config = LoadUpMapStructConfig.class, uses = AuditMappingSupport.class)
 public interface RoleConverter {
     RoleDO toDataObject(Role role);

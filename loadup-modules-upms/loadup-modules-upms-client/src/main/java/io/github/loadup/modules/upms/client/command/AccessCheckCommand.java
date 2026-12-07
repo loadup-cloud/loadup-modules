@@ -18,6 +18,14 @@ package io.github.loadup.modules.upms.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command describing an access check against a permission.
+ *
+ * @param userId user id
+ * @param permissionCode permission code
+ * @param resourceOwnerUserId owner of the target resource
+ * @param resourceDepartmentId department owning the target resource
+ */
 public record AccessCheckCommand(
         @Schema(description = "User id") String userId,
         @Schema(description = "Permission code") String permissionCode,

@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.app.service;
 
 import io.github.loadup.modules.upms.client.query.SensitiveReadPurpose;
 
+/** Audits reads of sensitive user fields. */
 @FunctionalInterface
 public interface SensitiveReadAudit {
     void record(String actorId, String subjectId, SensitiveReadPurpose purpose);

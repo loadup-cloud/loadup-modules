@@ -47,6 +47,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** User lifecycle facade backed by upms domain services. */
 @Service
 public class UserService implements UserFacade {
     private final Clock clock;

@@ -18,6 +18,14 @@ package io.github.loadup.modules.dictionary.client.command;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Command to update a dictionary type.
+ *
+ * @param id resource identifier
+ * @param name name
+ * @param description description
+ * @param enabled whether the type is enabled
+ */
 public record DictionaryTypeUpdateCommand(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Name") String name,

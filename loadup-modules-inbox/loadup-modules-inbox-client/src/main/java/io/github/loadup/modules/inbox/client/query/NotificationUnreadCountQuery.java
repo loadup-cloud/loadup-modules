@@ -18,6 +18,7 @@ package io.github.loadup.modules.inbox.client.query;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/** Query for the unread notification count. */
 @Schema(description = "NotificationUnreadCountQuery")
 public record NotificationUnreadCountQuery() {
     @Override

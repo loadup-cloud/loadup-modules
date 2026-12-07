@@ -18,6 +18,7 @@ package io.github.loadup.modules.gotone.infrastructure.dataobject;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persistent unpublished notification service draft. */
 @Table("gotone_service_draft")
 public class GotoneServiceDraftDO extends BaseDO {
     private String serviceCode;
