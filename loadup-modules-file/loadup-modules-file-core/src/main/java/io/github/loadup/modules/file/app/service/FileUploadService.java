@@ -135,6 +135,9 @@ public class FileUploadService implements FileUploadFacade {
     @Transactional
     public void complete(String owner, String token) {
         Upload upload = owned(owner, token);
+        if (upload.status() == Status.ARCHIVE_FAILED) {
+            throw new CommonException(UPLOAD_CONFLICT);
+        }
         if (upload.status() != Status.OPEN) {
             return;
         }
@@ -178,6 +181,9 @@ public class FileUploadService implements FileUploadFacade {
                     && Objects.equals(referenceId, upload.referenceId())) {
                 return;
             }
+            throw new CommonException(UPLOAD_CONFLICT);
+        }
+        if (upload.status() == Status.ARCHIVE_FAILED) {
             throw new CommonException(UPLOAD_CONFLICT);
         }
         requireLive(upload);

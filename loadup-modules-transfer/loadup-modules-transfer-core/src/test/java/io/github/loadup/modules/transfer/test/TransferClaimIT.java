@@ -98,6 +98,39 @@ class TransferClaimIT {
         assertThat(gateway.start(id)).isFalse();
     }
 
+    @Test
+    void oldArchiveCheckCannotChangeTheReplacementSource() {
+        String id = UUID.randomUUID().toString();
+        gateway.insert(
+                new TransferTask(
+                        id,
+                        "owner",
+                        TransferKind.IMPORT,
+                        "test",
+                        "old",
+                        null,
+                        TransferStatus.WAITING_SOURCE,
+                        0,
+                        0,
+                        null,
+                        LocalDateTime.now(),
+                        null,
+                        null),
+                Map.of("option", "retained"));
+
+        gateway.recordSourceCheck(id, "old", TransferStatus.SOURCE_FAILED);
+        assertThat(gateway.find(id).orElseThrow().finishedAt()).isNotNull();
+        assertThat(gateway.start(id)).isFalse();
+        assertThat(gateway.replaceFailedSource(id, "old", "new", TransferStatus.WAITING_SOURCE))
+                .isTrue();
+        gateway.recordSourceCheck(id, "old", TransferStatus.SOURCE_FAILED);
+        assertThat(gateway.find(id).orElseThrow().status()).isEqualTo(TransferStatus.WAITING_SOURCE);
+        assertThat(gateway.find(id).orElseThrow().errorMessage()).isNull();
+        gateway.recordSourceCheck(id, "new", TransferStatus.QUEUED);
+        assertThat(gateway.start(id)).isTrue();
+        assertThat(gateway.options(id)).containsEntry("option", "retained");
+    }
+
     @SpringBootConfiguration
     @EnableAutoConfiguration
     static class Application {

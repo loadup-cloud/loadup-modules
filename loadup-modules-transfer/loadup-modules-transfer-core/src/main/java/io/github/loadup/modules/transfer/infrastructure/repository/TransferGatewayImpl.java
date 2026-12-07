@@ -127,13 +127,29 @@ public class TransferGatewayImpl implements TransferGateway {
     }
 
     @Override
-    public void recordSourceCheck(String id, boolean archived) {
+    public void recordSourceCheck(String id, String source, TransferStatus next) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean failed = next == TransferStatus.SOURCE_FAILED;
         jdbc.update(
-                "UPDATE transfer_task SET status = ?, updated_at = ? "
-                        + "WHERE id = ? AND status = 'WAITING_SOURCE' AND deleted = FALSE",
-                archived ? TransferStatus.QUEUED.name() : TransferStatus.WAITING_SOURCE.name(),
-                LocalDateTime.now(clock),
-                id);
+                """
+                UPDATE transfer_task SET status = ?, error_message = ?, finished_at = ?, updated_at = ?
+                WHERE id = ? AND source_file_id = ? AND status = 'WAITING_SOURCE' AND deleted = FALSE
+                """,
+                next.name(),
+                failed ? "Source file could not be archived" : null,
+                failed ? now : null,
+                now,
+                id,
+                source);
+    }
+
+    @Override
+    public boolean replaceFailedSource(String id, String expectedSource, String source, TransferStatus next) {
+        return jdbc.update("""
+                UPDATE transfer_task SET source_file_id = ?, status = ?, error_message = NULL,
+                    finished_at = NULL, updated_at = ?
+                WHERE id = ? AND source_file_id = ? AND status = 'SOURCE_FAILED' AND deleted = FALSE
+                """, source, next.name(), LocalDateTime.now(clock), id, expectedSource) == 1;
     }
 
     /** Internal bootstrap lookup; user-facing callers verify ownership. */

@@ -21,6 +21,7 @@ import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.file.client.dto.FileDownload;
+import io.github.loadup.modules.file.client.error.FileResultCodeEnum;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
@@ -155,20 +156,7 @@ public class TransferTaskService implements TransferTaskFacade {
         boolean stagedSource = sourceUploadToken != null;
         String id = ids.generate();
         if (kind == io.github.loadup.modules.transfer.client.enums.TransferKind.IMPORT) {
-            if ((sourceFileId == null) == (sourceUploadToken == null)) {
-                throw new CommonException(TransferResultCodeEnum.IMPORT_SOURCE_REQUIRED);
-            }
-            if (stagedSource) {
-                if (uploads == null) {
-                    throw new CommonException(TransferResultCodeEnum.DIRECT_UPLOAD_UNAVAILABLE);
-                }
-                source = required(sourceUploadToken, 64);
-                checkInputSize(uploads.status(owner, source).size());
-                uploads.archive(owner, source, REF_TYPE, id);
-            } else {
-                source = required(sourceFileId, 64);
-                checkInputSize(files.get(source, owner, false).size());
-            }
+            source = prepareSource(owner, id, sourceFileId, sourceUploadToken);
         } else if (sourceFileId != null || stagedSource) {
             throw new CommonException(TransferResultCodeEnum.EXPORT_SOURCE_FORBIDDEN);
         }
@@ -197,6 +185,24 @@ public class TransferTaskService implements TransferTaskFacade {
     @Override
     public ImportSettings importSettings() {
         return new ImportSettings(uploads != null, properties.getMaxInputBytes());
+    }
+
+    private String prepareSource(String owner, String id, String sourceFileId, String sourceUploadToken) {
+        if ((sourceFileId == null) == (sourceUploadToken == null)) {
+            throw new CommonException(TransferResultCodeEnum.IMPORT_SOURCE_REQUIRED);
+        }
+        if (sourceUploadToken == null) {
+            String source = required(sourceFileId, 64);
+            checkInputSize(files.get(source, owner, false).size());
+            return source;
+        }
+        if (uploads == null) {
+            throw new CommonException(TransferResultCodeEnum.DIRECT_UPLOAD_UNAVAILABLE);
+        }
+        String source = required(sourceUploadToken, 64);
+        checkInputSize(uploads.status(owner, source).size());
+        uploads.archive(owner, source, REF_TYPE, id);
+        return source;
     }
 
     private void checkInputSize(long size) {
@@ -231,10 +237,32 @@ public class TransferTaskService implements TransferTaskFacade {
         return converter.toPageDTO(repository.list(owner, kind, status, query.page(), query.size()));
     }
 
-    /** Redispatch a queued task or explicitly replay a failed task. */
+    @Override
     @Transactional
     public TransferTaskDTO retry(String id, String actorId, boolean admin) {
+        return retry(id, actorId, admin, null, null);
+    }
+
+    @Override
+    @Transactional
+    public TransferTaskDTO retry(
+            String id, String actorId, boolean admin, String sourceFileId, String sourceUploadToken) {
         TransferTask task = requireTask(id, actorId, admin);
+        if (task.status() == TransferStatus.SOURCE_FAILED) {
+            String source = prepareSource(task.ownerId(), task.id(), sourceFileId, sourceUploadToken);
+            var next = sourceUploadToken == null ? TransferStatus.QUEUED : TransferStatus.WAITING_SOURCE;
+            if (!repository.replaceFailedSource(task.id(), task.sourceFileId(), source, next)) {
+                throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
+            }
+            var replaced = resetTask(task, source, next);
+            if (next == TransferStatus.QUEUED) {
+                protectSource(replaced);
+            }
+            return converter.toDTO(replaced);
+        }
+        if (sourceFileId != null || sourceUploadToken != null) {
+            throw new CommonException(TransferResultCodeEnum.TASK_NOT_DISPATCHABLE);
+        }
         if (task.status() != TransferStatus.FAILED && task.status() != TransferStatus.QUEUED) {
             throw new CommonException(TransferResultCodeEnum.TASK_NOT_DISPATCHABLE);
         }
@@ -249,20 +277,24 @@ public class TransferTaskService implements TransferTaskFacade {
         }
         protectSource(task);
         // Requeue resets the durable row through JDBC; build the DTO from that known state.
-        return converter.toDTO(new TransferTask(
+        return converter.toDTO(resetTask(task, task.sourceFileId(), TransferStatus.QUEUED));
+    }
+
+    private static TransferTask resetTask(TransferTask task, String source, TransferStatus status) {
+        return new TransferTask(
                 task.id(),
                 task.ownerId(),
                 task.kind(),
                 task.handlerKey(),
-                task.sourceFileId(),
+                source,
                 null,
-                TransferStatus.QUEUED,
+                status,
                 0,
                 0,
                 null,
                 task.createdAt(),
                 null,
-                null));
+                null);
     }
 
     /** Drains a bounded snapshot; atomic claims prevent duplicate work across worker instances. */
@@ -292,7 +324,7 @@ public class TransferTaskService implements TransferTaskFacade {
             try {
                 var task = repository.find(id).orElse(null);
                 if (task != null && task.status() == TransferStatus.WAITING_SOURCE) {
-                    repository.recordSourceCheck(id, isSourceArchived(task));
+                    repository.recordSourceCheck(id, task.sourceFileId(), sourceStatus(task));
                 }
             } catch (RuntimeException failure) {
                 LogUtil.warn(
@@ -304,17 +336,24 @@ public class TransferTaskService implements TransferTaskFacade {
         }
     }
 
-    private boolean isSourceArchived(TransferTask task) {
+    private TransferStatus sourceStatus(TransferTask task) {
         try {
-            return "ARCHIVED"
-                    .equals(uploads.status(task.ownerId(), task.sourceFileId()).state());
+            return switch (uploads.status(task.ownerId(), task.sourceFileId()).state()) {
+                case "ARCHIVED" -> TransferStatus.QUEUED;
+                case "ARCHIVE_FAILED", "EXPIRED" -> TransferStatus.SOURCE_FAILED;
+                default -> TransferStatus.WAITING_SOURCE;
+            };
         } catch (RuntimeException failure) {
+            if (failure instanceof CommonException common
+                    && common.getResultCode() == FileResultCodeEnum.FILE_NOT_FOUND) {
+                return TransferStatus.SOURCE_FAILED;
+            }
             LogUtil.warn(
                     TransferTaskService.class,
                     "Unable to read transfer source status taskId={} type={}",
                     task.id(),
                     failure.getClass().getSimpleName());
-            return false;
+            return TransferStatus.WAITING_SOURCE;
         }
     }
 

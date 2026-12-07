@@ -17,6 +17,7 @@ package io.github.loadup.modules.transfer.client.enums;
 
 public enum TransferStatus {
     WAITING_SOURCE,
+    SOURCE_FAILED,
     QUEUED,
     RUNNING,
     SUCCEEDED,

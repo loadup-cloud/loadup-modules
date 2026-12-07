@@ -51,6 +51,8 @@ CREATE TABLE file_upload
     reference_type VARCHAR(64),
     reference_id   VARCHAR(128),
     retry_at       TIMESTAMP(6),
+    maintenance_token VARCHAR(36),
+    maintenance_until TIMESTAMP(6),
     temp_cleaned   BOOLEAN NOT NULL DEFAULT FALSE,
     created_at     TIMESTAMP(6) NOT NULL,
     updated_at     TIMESTAMP(6) NOT NULL,

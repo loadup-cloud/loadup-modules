@@ -19,7 +19,13 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record TransferTaskRetryCommand(
-        @Schema(description = "Resource identifier") String id) {
+        @Schema(description = "Resource identifier") String id,
+
+        @Schema(description = "Replacement archived file id for a failed source")
+        String sourceFileId,
+
+        @Schema(description = "Replacement staged upload token for a failed source")
+        String sourceUploadToken) {
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

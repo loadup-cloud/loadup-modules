@@ -76,12 +76,21 @@ public final class FileUploadStore {
     }
 
     public Optional<Upload> lock(String id) {
+        return lock(id, null);
+    }
+
+    public Optional<Upload> lockClaim(String id, String token) {
+        return lock(id, token);
+    }
+
+    private Optional<Upload> lock(String id, String token) {
+        String predicate = token == null ? "" : " AND maintenance_token = ?";
         return jdbc.sql("""
                 SELECT id, owner_id, filename, content_type, file_size, multipart_id, expires_at_ms,
                        status, reference_type, reference_id, temp_cleaned
-                FROM file_upload WHERE id = ? AND deleted = FALSE FOR UPDATE
-                """)
-                .param(id)
+                FROM file_upload WHERE id = ? AND deleted = FALSE
+                """ + predicate + " FOR UPDATE")
+                .params(token == null ? List.of(id) : List.of(id, token))
                 .query((rs, _) -> new Upload(
                         rs.getString("id"),
                         rs.getString("owner_id"),
@@ -125,46 +134,73 @@ public final class FileUploadStore {
         return jdbc.sql("""
                 SELECT id FROM file_upload WHERE status = 'QUEUED' AND deleted = FALSE
                   AND (retry_at IS NULL OR retry_at <= ?)
+                  AND (maintenance_until IS NULL OR maintenance_until <= ?)
                 ORDER BY updated_at, id LIMIT ?
-                """).params(now, limit).query(String.class).list();
+                """).params(now, now, limit).query(String.class).list();
     }
 
     public List<String> expired(Instant cutoff, LocalDateTime now, int limit) {
         return jdbc.sql("""
                 SELECT id FROM file_upload WHERE status <> 'QUEUED' AND expires_at_ms <= ?
                   AND temp_cleaned = FALSE AND deleted = FALSE AND (retry_at IS NULL OR retry_at <= ?)
+                  AND (maintenance_until IS NULL OR maintenance_until <= ?)
                 ORDER BY expires_at_ms, id LIMIT ?
                 """)
-                .params(cutoff.toEpochMilli(), now, limit)
+                .params(cutoff.toEpochMilli(), now, now, limit)
                 .query(String.class)
                 .list();
     }
 
-    public void archived(String id, LocalDateTime now) {
-        jdbc.sql("UPDATE file_upload SET status = 'ARCHIVED', retry_at = NULL, updated_at = ? WHERE id = ?")
-                .params(now, id)
+    public Optional<Upload> claimMaintenance(
+            String id, boolean publishing, Instant cutoff, String token, LocalDateTime now, LocalDateTime until) {
+        requireBusinessTransaction();
+        int changed = jdbc.sql("""
+                UPDATE file_upload SET maintenance_token = ?, maintenance_until = ?
+                WHERE id = ? AND deleted = FALSE AND temp_cleaned = FALSE
+                    AND (retry_at IS NULL OR retry_at <= ?)
+                    AND (maintenance_until IS NULL OR maintenance_until <= ?)
+                    AND ((? = TRUE AND status = 'QUEUED')
+                        OR (? = FALSE AND status <> 'QUEUED' AND expires_at_ms <= ?))
+                """)
+                .params(token, until, id, now, now, publishing, publishing, cutoff.toEpochMilli())
                 .update();
+        return changed == 1 ? lockClaim(id, token) : Optional.empty();
     }
 
-    public void cleaned(Upload upload, LocalDateTime now) {
-        jdbc.sql(
-                        "UPDATE file_upload SET deleted = ?, temp_cleaned = TRUE, retry_at = NULL, updated_at = ? WHERE id = ?")
-                .params(upload.status() != Status.ARCHIVED, now, upload.id())
-                .update();
-    }
-
-    public void retryLater(String id, boolean publishing, LocalDateTime retryAt, LocalDateTime now) {
+    /** The caller holds the current maintenance claim in its transaction. */
+    public void finishArchive(String id, Status status, LocalDateTime now) {
         jdbc.sql("""
-                UPDATE file_upload SET retry_at = ?, updated_at = ?
-                WHERE id = ? AND (status = 'QUEUED') = ? AND temp_cleaned = FALSE AND deleted = FALSE
-                """).params(retryAt, now, id, publishing).update();
+                UPDATE file_upload SET status = ?, retry_at = NULL, updated_at = ?,
+                    maintenance_token = NULL, maintenance_until = NULL
+                WHERE id = ?
+                """).params(status.name(), now, id).update();
+    }
+
+    /** The caller holds the current maintenance claim in its transaction. */
+    public void cleaned(Upload upload, LocalDateTime now) {
+        jdbc.sql("""
+                UPDATE file_upload SET deleted = ?, temp_cleaned = TRUE, retry_at = NULL, updated_at = ?,
+                    maintenance_token = NULL, maintenance_until = NULL
+                WHERE id = ?
+                """)
+                .params(upload.status() == Status.OPEN || upload.status() == Status.READY, now, upload.id())
+                .update();
+    }
+
+    public void retryLater(String id, String token, LocalDateTime retryAt, LocalDateTime now) {
+        jdbc.sql("""
+                UPDATE file_upload SET retry_at = ?, updated_at = ?,
+                    maintenance_token = NULL, maintenance_until = NULL
+                WHERE id = ? AND maintenance_token = ? AND deleted = FALSE
+                """).params(retryAt, now, id, token).update();
     }
 
     public enum Status {
         OPEN,
         READY,
         QUEUED,
-        ARCHIVED
+        ARCHIVED,
+        ARCHIVE_FAILED
     }
 
     public record Upload(

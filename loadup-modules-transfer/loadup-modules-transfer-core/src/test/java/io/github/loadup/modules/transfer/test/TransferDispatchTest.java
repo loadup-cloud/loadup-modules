@@ -205,6 +205,7 @@ class TransferDispatchTest {
         when(gateway.queued(20)).thenReturn(List.of());
         when(uploads.status("owner", "token"))
                 .thenReturn(new Status("QUEUED", Instant.MAX, 1024))
+                .thenReturn(new Status("ARCHIVE_FAILED", Instant.MAX, 1024))
                 .thenReturn(new Status("ARCHIVED", Instant.MAX, 1024));
         var service = new TransferTaskService(
                 gateway,
@@ -218,14 +219,66 @@ class TransferDispatchTest {
                 uploads);
 
         assertThat(service.executeQueuedTasks()).isTrue();
-        verify(gateway).recordSourceCheck("task", false);
+        verify(gateway).recordSourceCheck("task", "token", TransferStatus.WAITING_SOURCE);
+        assertThat(service.executeQueuedTasks()).isTrue();
+        verify(gateway).recordSourceCheck("task", "token", TransferStatus.SOURCE_FAILED);
         verify(gateway, never()).start(anyString());
 
         when(gateway.queued(20)).thenReturn(List.of("task"));
         assertThat(service.executeQueuedTasks()).isTrue();
         var order = inOrder(gateway);
-        order.verify(gateway).recordSourceCheck("task", true);
+        order.verify(gateway).recordSourceCheck("task", "token", TransferStatus.QUEUED);
         order.verify(gateway).start("task");
+    }
+
+    @Test
+    void replacingFailedSourceBindsNewUploadToTheSameTask() {
+        var gateway = mock(TransferGateway.class);
+        var uploads = mock(FileUploadFacade.class);
+        var converter = mock(TransferDTOConverter.class);
+        var failed = new TransferTask(
+                "task",
+                "owner",
+                TransferKind.IMPORT,
+                "test",
+                "old-token",
+                null,
+                TransferStatus.SOURCE_FAILED,
+                0,
+                0,
+                "Source file could not be archived",
+                LocalDateTime.now(),
+                null,
+                LocalDateTime.now());
+        when(gateway.find("task")).thenReturn(Optional.of(failed));
+        when(uploads.status("owner", "new-token")).thenReturn(new Status("READY", Instant.MAX, 1024));
+        when(gateway.replaceFailedSource("task", "old-token", "new-token", TransferStatus.WAITING_SOURCE))
+                .thenReturn(true);
+        var service = new TransferTaskService(
+                gateway,
+                mock(FileResourceFacade.class),
+                List.of(),
+                new TransferTaskProperties(),
+                converter,
+                Clock.systemUTC(),
+                () -> "unused",
+                mock(PlatformTransactionManager.class),
+                uploads);
+
+        assertThatThrownBy(() -> service.retry("task", "other", false, null, "new-token"))
+                .isInstanceOf(CommonException.class);
+        assertThatThrownBy(() -> service.retry("task", "owner", false)).isInstanceOf(CommonException.class);
+        service.retry("task", "owner", false, null, "new-token");
+
+        var order = inOrder(uploads, gateway);
+        order.verify(uploads).archive("owner", "new-token", "transfer-task", "task");
+        order.verify(gateway).replaceFailedSource("task", "old-token", "new-token", TransferStatus.WAITING_SOURCE);
+        var replacement = ArgumentCaptor.forClass(TransferTask.class);
+        verify(converter).toDTO(replacement.capture());
+        assertThat(replacement.getValue().handlerKey()).isEqualTo("test");
+        assertThat(replacement.getValue().id()).isEqualTo("task");
+        assertThat(replacement.getValue().sourceFileId()).isEqualTo("new-token");
+        assertThat(replacement.getValue().errorMessage()).isNull();
     }
 
     @Test

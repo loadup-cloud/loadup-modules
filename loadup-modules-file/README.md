@@ -103,6 +103,8 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 表单提交请求可携带 `uploadTokens`。其他业务在鉴权和校验完成后，在保存业务数据的同一事务调用
 `FileUploadFacade.archive(owner, token, referenceType, referenceId)`。目录类型和业务 ID 来自该用例。
 提交后由 `file.upload.maintenance` 每分钟执行归档与过期清理，也可由宿主通过 Scheduler 覆盖 cron。
+S3 确认临时对象缺失或大小不匹配时，会话进入 `ARCHIVE_FAILED`。临时对象清理后仍可查询失败状态，可重新上传取得新 token。
+网络、权限等未确认源文件失效的错误按原退避继续重试。
 宿主启用 S3 时应同时装配 Scheduler binder。
 
 Bucket 保持私有，CORS 允许实际前端来源进行 PUT，并允许签名所需的请求头，包括 `Content-Type` 和 `If-None-Match`。

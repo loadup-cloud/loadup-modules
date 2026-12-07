@@ -143,7 +143,11 @@ public class TransferTaskController {
     @PreAuthorize("isAuthenticated()")
     public SuccessResponse<TransferViewDTO> retry(
             @RequestBody TransferTaskRetryCommand request, Authentication authentication) {
-        return SuccessResponse.of(
-                converter.toView(service.retry(request.id(), actor(authentication), admin(authentication))));
+        return SuccessResponse.of(converter.toView(service.retry(
+                request.id(),
+                actor(authentication),
+                admin(authentication),
+                request.sourceFileId(),
+                request.sourceUploadToken())));
     }
 }

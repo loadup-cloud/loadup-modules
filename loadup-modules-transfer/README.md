@@ -34,7 +34,9 @@ binder；本地 @Scheduled 不需要独立 Server。
 
 启用 S3 直传后，导入也可通过六参数 `submit` 提交 `sourceUploadToken`。新文件先上传到 `temp/`，任务提交时仅能指定
 `sourceFileId` 或 `sourceUploadToken` 之一。后者进入 `WAITING_SOURCE`，文件归档到 `resources/transfer-task/{taskId}/{token}`
-后才进入执行队列。File 自动归档时创建源文件引用。导出仍由服务端生成结果。
+后才进入执行队列。File 自动归档时创建源文件引用。源文件确认无法归档时，任务进入 `SOURCE_FAILED`。
+调用 `retry` 时提供一个新的 `sourceFileId` 或 `sourceUploadToken` 即可恢复同一任务，保留任务 ID、处理器与参数。
+Admin 的任务详情提供「更换源文件并重试」。导出仍由服务端生成结果。
 
 默认输入限制 20 MiB、输出限制 100 MiB；分别配置 `loadup.modules.transfer.max-input-bytes`、
 `loadup.modules.transfer.max-output-bytes`。输出先写入工作节点的临时文件，随后上传 DFS；临时目录需有足够空间。结果文件的留存由业务应用管理。

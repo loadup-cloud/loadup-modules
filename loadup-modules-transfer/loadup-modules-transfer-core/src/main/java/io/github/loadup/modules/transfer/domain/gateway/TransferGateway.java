@@ -30,7 +30,9 @@ public interface TransferGateway {
 
     List<String> waitingSources(int limit);
 
-    void recordSourceCheck(String id, boolean archived);
+    void recordSourceCheck(String id, String source, TransferStatus next);
+
+    boolean replaceFailedSource(String id, String expectedSource, String source, TransferStatus next);
 
     Optional<TransferTask> find(String id);
 

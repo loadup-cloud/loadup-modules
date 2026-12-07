@@ -46,4 +46,6 @@ public interface TransferTaskFacade {
     PageDTO<TransferTaskDTO> list(String actorId, boolean admin, TransferTaskPageQuery query);
 
     TransferTaskDTO retry(String id, String actorId, boolean admin);
+
+    TransferTaskDTO retry(String id, String actorId, boolean admin, String sourceFileId, String sourceUploadToken);
 }

@@ -14,6 +14,7 @@
 | POST | `/api/transfer-tasks/retry`   | JSON `{ "id": "..." }` 重发排队任务或重试失败任务               |
 
 已有文件导入使用正式文件 ID。直传导入先完成 File 上传会话，再提交其 token。任务在归档期间显示 `WAITING_SOURCE`，归档后自动排队。
+`SOURCE_FAILED` 的任务通过 `/api/transfer-tasks/retry` 提交原任务 `id` 和一个新的 `sourceFileId` 或 `sourceUploadToken`。
 结果下载继续使用 `/api/files/{resultFileId}/content`，遵循文件资源模块的权限和二进制响应。任务
 JSON 响应使用全局 `{result, data}` 包装；任务失败详情不暴露处理器异常栈。
 
