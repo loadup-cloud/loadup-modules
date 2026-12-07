@@ -56,6 +56,8 @@ Maven Daemon 和 Docker，执行单元测试与 Testcontainers 集成测试并�
 `loadup-cloud/loadup-packages`。在这些分支手动运行时，可勾选 `publish-packages` 发布。
 验证和发布均复用组织级 `OSSRH_USERNAME` 和 `OSSRH_TOKEN`。验证在组织凭证不可用时使用工作流的只读令牌。
 
+[Maven 依赖提交](.github/workflows/dependency-submission.yml) 在 `main` 的 POM 或依赖提交配置变更时运行，也可手动触发。它复用 Java 25 和组织级 Maven Packages 凭据，将解析到的依赖版本提交到 GitHub 依赖图。
+
 ## 发布
 
 本仓库的 JAR、parent 与独立 BOM 默认激活 `github`，日常发布到 GitHub Packages；准备好正式版后再手动发布 Central：

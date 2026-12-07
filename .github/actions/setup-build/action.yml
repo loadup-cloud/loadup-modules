@@ -1,5 +1,9 @@
 name: Set up Modules build
-description: Install Temurin 25 and Maven Daemon, and configure Maven Packages access.
+description: Install Temurin 25, configure Maven Packages access, and optionally install Maven Daemon.
+inputs:
+  install-mvnd:
+    description: Install Maven Daemon for build and publish jobs.
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -16,6 +20,7 @@ runs:
         mvn-repositories: github:https://maven.pkg.github.com/loadup-cloud/loadup-packages:true
 
     - name: Install Maven Daemon
+      if: ${{ inputs.install-mvnd == 'true' }}
       shell: bash
       run: |
         archive=maven-mvnd-1.0.6-linux-amd64
