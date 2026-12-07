@@ -27,7 +27,7 @@ import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
 import io.github.loadup.modules.upms.service.DepartmentUserFixture.Names;
 import io.github.loadup.testify.fixture.FixtureSession;
-import io.github.loadup.testify.starter.fixture.TestifyTest;
+import io.github.loadup.testify.starter.TestifyTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
