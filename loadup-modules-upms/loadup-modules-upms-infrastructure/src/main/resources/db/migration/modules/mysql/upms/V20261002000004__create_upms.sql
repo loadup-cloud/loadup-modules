@@ -231,33 +231,7 @@ CREATE INDEX idx_login_time ON upms_login_log (login_time);
 CREATE INDEX idx_login_status ON upms_login_log (login_status);
 
 -- ============================================================================
--- 10. User Social Account (用户第三方社交账号表)
--- ============================================================================
-CREATE TABLE IF NOT EXISTS upms_user_social
-(
-    id            VARCHAR(64)  NOT NULL,
-
-    user_id       VARCHAR(64)  NOT NULL,
-    provider      VARCHAR(50)  NOT NULL,
-    open_id       VARCHAR(200) NOT NULL,
-    union_id      VARCHAR(200),
-    nickname      VARCHAR(100),
-    avatar_url    VARCHAR(500),
-    access_token  VARCHAR(500),
-    refresh_token VARCHAR(500),
-    expires_in    BIGINT,
-    created_at    TIMESTAMP(6) NOT NULL,
-    updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
-    PRIMARY KEY (id),
-    UNIQUE (provider, open_id)
-) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE INDEX idx_social_user_id ON upms_user_social (user_id);
-
-CREATE INDEX idx_social_provider ON upms_user_social (provider);
-
--- ============================================================================
--- 11. OAuth Binding (用户OAuth绑定表)
+-- 10. OAuth Binding (用户OAuth绑定表)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS upms_user_oauth_binding
 (
@@ -283,44 +257,3 @@ CREATE UNIQUE INDEX uk_oauth_active_provider_openid ON upms_user_oauth_binding (
 CREATE INDEX idx_oauth_user_id ON upms_user_oauth_binding (user_id);
 
 CREATE INDEX idx_oauth_provider ON upms_user_oauth_binding (provider);
-
--- ============================================================================
--- 12. Password Reset Token (密码重置令牌表)
--- ============================================================================
-CREATE TABLE IF NOT EXISTS upms_password_reset_token
-(
-    id          VARCHAR(64)  NOT NULL,
-
-    user_id     VARCHAR(64)  NOT NULL,
-    token       VARCHAR(200) NOT NULL,
-    expire_time TIMESTAMP(6) NOT NULL,
-    used        BOOLEAN      NOT NULL DEFAULT FALSE,
-    created_at  TIMESTAMP(6) NOT NULL,
-    updated_at  TIMESTAMP(6) NOT NULL,
-    deleted     BOOLEAN      NOT NULL DEFAULT FALSE,
-    PRIMARY KEY (id),
-    UNIQUE (token)
-) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE INDEX idx_reset_user_id ON upms_password_reset_token (user_id);
-
-CREATE INDEX idx_reset_expire ON upms_password_reset_token (expire_time);
-
--- ============================================================================
--- 13. User Config (用户配置表)
--- ============================================================================
-CREATE TABLE IF NOT EXISTS upms_user_config
-(
-    id                   VARCHAR(64)  NOT NULL,
-
-    user_id              VARCHAR(64)  NOT NULL,
-    theme                VARCHAR(50)           DEFAULT 'light',
-    language             VARCHAR(20)           DEFAULT 'zh_CN',
-    timezone             VARCHAR(50)           DEFAULT 'Asia/Shanghai',
-    notification_enabled BOOLEAN               DEFAULT TRUE,
-    config_json          LONGTEXT,
-    created_at           TIMESTAMP(6) NOT NULL,
-    updated_at           TIMESTAMP(6) NOT NULL,
-    deleted              BOOLEAN      NOT NULL DEFAULT FALSE,
-    PRIMARY KEY (id),
-    UNIQUE (user_id)
-) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;

@@ -21,10 +21,7 @@ CREATE SCHEMA IF NOT EXISTS upms_test;
 
 -- Clear UPMS test tables before applying the production initial migration.
 DROP TABLE IF EXISTS loadup_sequence_allocation;
-DROP TABLE IF EXISTS upms_user_config;
-DROP TABLE IF EXISTS upms_password_reset_token;
 DROP TABLE IF EXISTS upms_user_oauth_binding;
-DROP TABLE IF EXISTS upms_user_social;
 DROP TABLE IF EXISTS upms_login_log;
 DROP TABLE IF EXISTS upms_operation_log;
 DROP TABLE IF EXISTS upms_role_department;
