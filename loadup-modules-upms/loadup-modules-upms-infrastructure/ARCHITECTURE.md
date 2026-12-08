@@ -6,7 +6,7 @@ UPMS 持久化对象、Mapper 和网关实现。
 
 ## Maven 依赖边界
 
-以下为核心依赖，完整直接声明见 [POM](pom.xml) 与[阶段 0 清单](../../../loadup-pay/design/PHASE0_DEPENDENCIES.md)。当前
+以下为核心依赖，完整直接声明见 [POM](pom.xml)。当前
 infrastructure 没有反向依赖 UPMS app；UpmsPersistenceAutoConfiguration 通过自身 AutoConfiguration.imports 独立登记，以
 beforeName 明确先于 app。每个默认 Gateway 逐接口 ConditionalOnMissingBean，保留原 bean 名与实现类；只扫描 converter 包，不扫描
 repository，避免默认 Bean 重复注册。Mapper 继续由 database 的既有扫描提供。

@@ -8,7 +8,7 @@ UPMS 应用服务与业务编排。
 
 ## Maven 依赖边界
 
-以下列核心依赖，完整直接声明见 [POM](pom.xml) 与[阶段 0 清单](../../../loadup-pay/design/PHASE0_DEPENDENCIES.md)。app
+以下列核心依赖，完整直接声明见 [POM](pom.xml)。app
 不再依赖或扫描 infrastructure。UpmsAutoConfiguration 只注册应用层及既有领域服务，Gateway 由消费者提供；spring-tx 与
 spring-security-crypto 改为显式声明。
 

@@ -1,7 +1,6 @@
 # 业务模块架构
 
-2026-11-15 的[阶段 0 基线](../loadup-pay/design/PHASE0_BASELINE.md)
-与[完整声明依赖清单](../loadup-pay/design/PHASE0_DEPENDENCIES.md)区分当前实现和目标规范。阶段 1C 已移除 UPMS app 对
+当前实现与目标规范按各模块 POM 的实际声明区分。阶段 1C 已移除 UPMS app 对
 infrastructure 的生产依赖及扫描，由独立 UpmsPersistenceAutoConfiguration 注册默认 Gateway；五个小型 core 的 app 自动配置通过
 PersistenceAutoConfiguration 显式约束装配顺序。后者是同 JAR 装配例外，不能写成所有 app 已完全不引用基础设施；UPMS
 切片源码和回归源码已同步，构建和测试未运行。其他 core 的装配规则不随之变更。

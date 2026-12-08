@@ -108,7 +108,7 @@ Key 取值的依据，商业快照是支付执行的依据。二者通过不可�
 
 1. **配置产品。** Pay 声明单值枚举字段 `PAY_METHOD`。产品 `ONLINE_ACQ V2` 绑定收单配置组 V2，允许 `JSAPI`、`H5`，默认 `JSAPI`
    ，签约时可改。字段组另含整数字段 `SETTLEMENT_DAYS`。支付渠道和模式的适用性仍由 Pay
-   校验。[现有 PaymentMethod 枚举](../../loadup-pay/loadup-pay-payment-channel/loadup-pay-payment-channel-contracts/src/main/java/io/github/loadup/components/payment/channel/contract/PaymentMethod.java)
+   校验。[现有 PaymentMethod 枚举](../../loadup-pay/loadup-pay-contracts/loadup-pay-contracts-payment/src/main/java/io/github/loadup/contracts/payment/PaymentMethod.java)
 2. **配置组合。** 运营在 Pay 创建 `MERCHANT_STARTER V1`，选入必选的线上收单 `ONLINE` 和可选的交易通知 `NOTICE`，通知默认未选。form
    不要求创建同名组合。
 3. **发布方案。** `STANDARD_ONLINE V3` 以别名 `BASE` 选择此组合，把结算周期锁定为 1 天。预览中 `BASE.ONLINE / PAY_METHOD`
