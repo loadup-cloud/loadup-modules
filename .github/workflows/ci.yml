@@ -35,6 +35,8 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-build
+        with:
+          cache-read-only: 'false'
 
       - name: Check Docker for integration tests
         run: docker info
