@@ -154,4 +154,14 @@ public class TransferTaskRow extends BaseDO {
     public void setFinishedAt(LocalDateTime value) {
         this.finishedAt = value;
     }
+
+    private long executionGeneration;
+
+    public long getExecutionGeneration() {
+        return executionGeneration;
+    }
+
+    public void setExecutionGeneration(long value) {
+        executionGeneration = value;
+    }
 }

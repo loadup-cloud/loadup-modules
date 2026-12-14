@@ -22,12 +22,12 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsDirectUpload;
 import io.github.loadup.components.dfs.DfsStorageException;
 import io.github.loadup.components.scheduler.ScheduledTask;
+import io.github.loadup.modules.file.app.port.FileUploadPort;
+import io.github.loadup.modules.file.app.port.FileUploadPort.Status;
+import io.github.loadup.modules.file.app.port.FileUploadPort.Upload;
 import io.github.loadup.modules.file.domain.gateway.FileResourceGateway;
 import io.github.loadup.modules.file.domain.model.FileReference;
 import io.github.loadup.modules.file.domain.model.FileResource;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore.Status;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore.Upload;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,7 +43,7 @@ public final class FileUploadMaintenance implements ScheduledTask {
     private static final Duration CLEANUP_GRACE = Duration.ofHours(1);
     private static final Duration CLAIM_LEASE = Duration.ofMinutes(10);
     private static final int BATCH_SIZE = 32;
-    private final FileUploadStore uploads;
+    private final FileUploadPort uploads;
     private final FileResourceGateway files;
     private final DfsDirectUpload storage;
     private final Clock clock;
@@ -51,7 +51,7 @@ public final class FileUploadMaintenance implements ScheduledTask {
     private final TransactionTemplate transactions;
 
     public FileUploadMaintenance(
-            FileUploadStore uploads,
+            FileUploadPort uploads,
             FileResourceGateway files,
             DfsDirectUpload storage,
             Clock clock,

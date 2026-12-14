@@ -26,6 +26,8 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.gotone.app.integration.GotoneProviders;
 import io.github.loadup.modules.gotone.app.integration.GotoneSecrets;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Receipt;
@@ -36,8 +38,6 @@ import io.github.loadup.modules.gotone.client.Gotone.Route;
 import io.github.loadup.modules.gotone.client.Gotone.SmsBinding;
 import io.github.loadup.modules.gotone.client.Gotone.Template;
 import io.github.loadup.modules.gotone.client.facade.GotoneOperations;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
 import java.time.Clock;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -48,8 +48,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Administrative Gotone operations backed by configuration and delivery stores. */
 public final class GotoneAdministration implements GotoneOperations {
-    private final GotoneConfigurationStore configuration;
-    private final GotoneDeliveryStore store;
+    private final GotoneConfigurationPort configuration;
+    private final GotoneDeliveryPort store;
     private final GotoneSubmissionService submissions;
     private final GotoneTemplates templates;
     private final GotoneProviders providers;
@@ -59,8 +59,8 @@ public final class GotoneAdministration implements GotoneOperations {
     private final Clock clock;
 
     public GotoneAdministration(
-            GotoneConfigurationStore configuration,
-            GotoneDeliveryStore store,
+            GotoneConfigurationPort configuration,
+            GotoneDeliveryPort store,
             GotoneSubmissionService submissions,
             GotoneTemplates templates,
             GotoneProviders providers,

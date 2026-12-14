@@ -21,6 +21,7 @@ public enum TransferStatus {
     SOURCE_FAILED,
     QUEUED,
     RUNNING,
+    REVIEW_REQUIRED,
     SUCCEEDED,
     FAILED
 }

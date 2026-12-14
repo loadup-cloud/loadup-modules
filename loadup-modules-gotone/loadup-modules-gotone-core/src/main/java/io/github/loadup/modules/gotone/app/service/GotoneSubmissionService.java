@@ -26,6 +26,9 @@ import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.REQU
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Snapshot;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Delivery;
@@ -34,9 +37,6 @@ import io.github.loadup.modules.gotone.client.Gotone.Request;
 import io.github.loadup.modules.gotone.client.Gotone.Submit;
 import io.github.loadup.modules.gotone.client.Gotone.Target;
 import io.github.loadup.modules.gotone.client.facade.GotoneFacade;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore.Snapshot;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -60,8 +60,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Default Gotone facade that plans and accepts notification submissions. */
 public final class GotoneSubmissionService implements GotoneFacade {
-    private final GotoneConfigurationStore configuration;
-    private final GotoneDeliveryStore store;
+    private final GotoneConfigurationPort configuration;
+    private final GotoneDeliveryPort store;
     private final TaskTemplate tasks;
     private final Clock clock;
     private final JsonMapper json;
@@ -70,8 +70,8 @@ public final class GotoneSubmissionService implements GotoneFacade {
     private final GotoneDeliveryReconciliation reconciliation;
 
     public GotoneSubmissionService(
-            GotoneConfigurationStore configuration,
-            GotoneDeliveryStore store,
+            GotoneConfigurationPort configuration,
+            GotoneDeliveryPort store,
             TaskTemplate tasks,
             Clock clock,
             JsonMapper json,
@@ -107,7 +107,7 @@ public final class GotoneSubmissionService implements GotoneFacade {
         return value;
     }
 
-    private static Receipt replay(GotoneDeliveryStore.StoredRequest stored, String digest) {
+    private static Receipt replay(GotoneDeliveryPort.StoredRequest stored, String digest) {
         if (!stored.digest().equals(digest)) {
             throw new CommonException(REQUEST_CONFLICT);
         }
@@ -271,7 +271,7 @@ public final class GotoneSubmissionService implements GotoneFacade {
         return receipt;
     }
 
-    private List<Planned> plan(GotoneConfigurationStore.Revision revision, Input input) {
+    private List<Planned> plan(GotoneConfigurationPort.Revision revision, Input input) {
         if (!input.parameters().keySet().containsAll(revision.parameters())) {
             throw new CommonException(INVALID_TEMPLATE);
         }

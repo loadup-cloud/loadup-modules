@@ -20,6 +20,11 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskLeaseGuard;
+import io.github.loadup.components.task.TaskStatus;
+import io.github.loadup.components.task.TaskSubmission;
+import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.file.client.dto.FileDownload;
 import io.github.loadup.modules.file.client.error.FileResultCodeEnum;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
@@ -30,6 +35,7 @@ import io.github.loadup.modules.transfer.client.dto.TransferTaskDTO;
 import io.github.loadup.modules.transfer.client.error.TransferResultCodeEnum;
 import io.github.loadup.modules.transfer.client.facade.TransferTaskFacade;
 import io.github.loadup.modules.transfer.client.query.TransferTaskPageQuery;
+import io.github.loadup.modules.transfer.client.spi.ChunkedImportHandler;
 import io.github.loadup.modules.transfer.client.spi.TransferContext;
 import io.github.loadup.modules.transfer.client.spi.TransferHandler;
 import io.github.loadup.modules.transfer.domain.gateway.TransferGateway;
@@ -66,17 +72,7 @@ public class TransferTaskService implements TransferTaskFacade {
     private final TransferTaskProperties properties;
     private final TransactionTemplate transactions;
 
-    public TransferTaskService(
-            TransferGateway repository,
-            FileResourceFacade files,
-            List<TransferHandler> handlers,
-            TransferTaskProperties properties,
-            TransferDTOConverter converter,
-            Clock clock,
-            IdGenerator ids,
-            PlatformTransactionManager transactionManager) {
-        this(repository, files, handlers, properties, converter, clock, ids, transactionManager, null);
-    }
+    private final TaskTemplate tasks;
 
     public TransferTaskService(
             TransferGateway repository,
@@ -87,7 +83,9 @@ public class TransferTaskService implements TransferTaskFacade {
             Clock clock,
             IdGenerator ids,
             PlatformTransactionManager transactionManager,
-            FileUploadFacade uploads) {
+            FileUploadFacade uploads,
+            TaskTemplate tasks) {
+        this.tasks = tasks;
         this.clock = clock;
         this.ids = ids;
         this.converter = converter;
@@ -174,12 +172,17 @@ public class TransferTaskService implements TransferTaskFacade {
                 null,
                 LocalDateTime.ofInstant(clock.instant(), clock.getZone()),
                 null,
+                null,
+                0L,
                 null);
         if (!stagedSource) {
             protectSource(task);
         }
         repository.insert(task, args);
-        // The inserted row is already known; re-reading through a different connection could hide it.
+        if (!stagedSource) {
+            enqueue(id, 1);
+            return converter.toDTO(repository.find(id).orElseThrow());
+        }
         return converter.toDTO(task);
     }
 
@@ -258,6 +261,7 @@ public class TransferTaskService implements TransferTaskFacade {
             var replaced = resetTask(task, source, next);
             if (next == TransferStatus.QUEUED) {
                 protectSource(replaced);
+                enqueue(id, task.executionGeneration() + 1);
             }
             return converter.toDTO(replaced);
         }
@@ -277,7 +281,7 @@ public class TransferTaskService implements TransferTaskFacade {
             throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
         }
         protectSource(task);
-        // Requeue resets the durable row through JDBC; build the DTO from that known state.
+        enqueue(id, task.executionGeneration() + 1);
         return converter.toDTO(resetTask(task, task.sourceFileId(), TransferStatus.QUEUED));
     }
 
@@ -295,29 +299,52 @@ public class TransferTaskService implements TransferTaskFacade {
                 null,
                 task.createdAt(),
                 null,
+                null,
+                task.executionGeneration() + (status == TransferStatus.QUEUED ? 1 : 0),
                 null);
     }
 
-    /** Drains a bounded snapshot; atomic claims prevent duplicate work across worker instances. */
+    private void enqueue(String id, long generation) {
+        String queueId = tasks.submit(TaskSubmission.immediate("transfer.execute", id + ":" + generation, id));
+        repository.bind(id, generation, queueId);
+    }
+
+    @Override
+    @Transactional
+    public TransferTaskDTO resolve(
+            String id, long generation, String actor, boolean admin, String evidence, boolean completed) {
+        if (!admin) {
+            throw new CommonException(TransferResultCodeEnum.TASK_NOT_FOUND);
+        }
+        var task = requireTask(id, actor, true);
+        if (completed && task.kind() == TransferKind.EXPORT && task.resultFileId() == null) {
+            throw new CommonException(TransferResultCodeEnum.TASK_HAS_NO_RESULT_FILE);
+        }
+        repository.resolve(task.id(), generation, required(actor, 64), required(evidence, 500), completed);
+        releaseSource(task);
+        return converter.toDTO(repository.find(task.id()).orElseThrow());
+    }
+
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public boolean executeQueuedTasks() {
+    public void reconcile() {
         if (uploads != null) {
             prepareArchivedSources();
         }
-        boolean succeeded = true;
-        for (String id : repository.queued(properties.getDispatchBatchSize())) {
-            try {
-                execute(id);
-            } catch (Exception failure) {
-                LogUtil.warn(
-                        TransferTaskService.class,
-                        "Transfer dispatch failed taskId={} type={}",
-                        id,
-                        failure.getClass().getSimpleName());
-                succeeded = false;
-            }
+        for (var candidate :
+                repository.stalled(LocalDateTime.now(clock).minusMinutes(5), properties.getDispatchBatchSize())) {
+            transactions.executeWithoutResult(status -> {
+                var queue = tasks.find(candidate.queueId());
+                if (queue.isPresent()
+                        && (queue.get().status() == TaskStatus.PENDING
+                                || queue.get().status() == TaskStatus.RUNNING)) {
+                    repository.checked(candidate);
+                    return;
+                }
+                if (candidate.equals(repository.lockExecution(candidate.id()))) {
+                    repository.review(candidate.id(), "Queue unavailable or exhausted");
+                }
+            });
         }
-        return succeeded;
     }
 
     private void prepareArchivedSources() {
@@ -325,7 +352,13 @@ public class TransferTaskService implements TransferTaskFacade {
             try {
                 var task = repository.find(id).orElse(null);
                 if (task != null && task.status() == TransferStatus.WAITING_SOURCE) {
-                    repository.recordSourceCheck(id, task.sourceFileId(), sourceStatus(task));
+                    var next = sourceStatus(task);
+                    transactions.executeWithoutResult(status -> {
+                        if (repository.recordSourceCheck(id, task.sourceFileId(), next)
+                                && next == TransferStatus.QUEUED) {
+                            enqueue(id, task.executionGeneration() + 1);
+                        }
+                    });
                 }
             } catch (RuntimeException failure) {
                 LogUtil.warn(
@@ -358,27 +391,64 @@ public class TransferTaskService implements TransferTaskFacade {
         }
     }
 
-    private void execute(String id) throws Exception {
-        TransferTask task =
-                repository.find(id).orElseThrow(() -> new CommonException(TransferResultCodeEnum.TASK_NOT_FOUND));
-        executeTask(task);
-    }
-
-    private void executeTask(TransferTask task) throws Exception {
-        String id = task.id();
-        if (!repository.start(id)) {
+    public void execute(TaskExecution event, TaskLeaseGuard guard) throws Exception {
+        String id = event.payload();
+        TransferTask task = transactions.execute(status -> {
+            guard.lock();
+            var execution = repository.lockExecution(id);
+            if (!event.id().equals(execution.queueId())) {
+                return null;
+            }
+            var current = repository.find(id).orElseThrow();
+            if (current.status() == TransferStatus.RUNNING) {
+                if (current.kind() == TransferKind.IMPORT
+                        && handler(current.kind(), current.handlerKey()) instanceof ChunkedImportHandler) {
+                    repository.resumeChunk(id);
+                    return current;
+                }
+                repository.review(id, "Previous worker interrupted during file processing");
+                return null;
+            }
+            return repository.start(id) ? current : null;
+        });
+        if (task == null) {
             return;
         }
         Path output = null;
         String uploadedId = null;
+        TransferHandler handler = handler(task.kind(), task.handlerKey());
         try {
-            TransferHandler handler = handler(task.kind(), task.handlerKey());
-            output = Files.createTempFile("loadup-transfer-", ".tmp");
             TransferContext ctx = new TransferContext(
                     task.id(),
                     task.ownerId(),
                     repository.options(id),
-                    (processed, total) -> report(id, processed, total));
+                    (processed, total) -> report(event, guard, processed, total));
+            if (task.kind() == TransferKind.IMPORT && handler instanceof ChunkedImportHandler chunked) {
+                String cursor =
+                        transactions.execute(status -> fence(event, guard).checkpoint());
+                ChunkedImportHandler.Chunk chunk;
+                try (var input = files.download(task.sourceFileId(), task.ownerId(), false)) {
+                    chunk = chunked.prepare(ctx, input.content(), cursor);
+                }
+                transactions.executeWithoutResult(status -> {
+                    var locked = fence(event, guard);
+                    if (!java.util.Objects.equals(cursor, locked.checkpoint())
+                            || (cursor != null && cursor.equals(chunk.nextCheckpoint()))) {
+                        throw new IllegalStateException("Invalid checkpoint transition");
+                    }
+                    chunk.write().run();
+                    guard.lock();
+                    if (chunk.nextCheckpoint() == null) {
+                        repository.succeed(id, null);
+                        releaseSource(task);
+                    } else {
+                        repository.checkpoint(id, chunk.nextCheckpoint());
+                        enqueue(id, locked.generation() + 1);
+                    }
+                });
+                return;
+            }
+            output = Files.createTempFile("loadup-transfer-", ".tmp");
             try (FileDownload source = task.kind() == TransferKind.IMPORT
                             ? files.download(task.sourceFileId(), task.ownerId(), false)
                             : null;
@@ -400,12 +470,21 @@ public class TransferTaskService implements TransferTaskFacade {
             }
             String resultFileId = uploadedId;
             transactions.executeWithoutResult(status -> {
+                fence(event, guard);
                 repository.succeed(id, resultFileId);
                 releaseSource(task);
             });
         } catch (Exception failure) {
+            if (handler instanceof ChunkedImportHandler) {
+                // Transactional chunks have no external side effects and can resume the last committed cursor.
+                throw failure;
+            }
             try {
                 boolean failed = Boolean.TRUE.equals(transactions.execute(status -> {
+                    fence(event, guard);
+                    if (task.kind() == TransferKind.IMPORT) {
+                        return repository.review(id, "Import interrupted; verify committed records");
+                    }
                     if (!repository.fail(id, "Task processing failed")) {
                         return false;
                     }
@@ -418,9 +497,9 @@ public class TransferTaskService implements TransferTaskFacade {
                 }
             } catch (RuntimeException stateFailure) {
                 failure.addSuppressed(stateFailure);
+                throw failure;
             }
             LogUtil.warn(TransferTaskService.class, "Transfer task {} failed", id, failure);
-            throw failure;
         } finally {
             if (output != null) {
                 try {
@@ -436,11 +515,23 @@ public class TransferTaskService implements TransferTaskFacade {
         }
     }
 
-    private void report(String id, long processed, long total) {
+    private TransferGateway.Execution fence(TaskExecution event, TaskLeaseGuard guard) {
+        guard.lock();
+        var locked = repository.lockExecution(event.payload());
+        if (!event.id().equals(locked.queueId())) {
+            throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
+        }
+        return locked;
+    }
+
+    private void report(TaskExecution event, TaskLeaseGuard guard, long processed, long total) {
         if (processed < 0 || total < processed) {
             throw new CommonException(TransferResultCodeEnum.INVALID_TASK_PROGRESS);
         }
-        repository.progress(id, processed, total);
+        transactions.executeWithoutResult(status -> {
+            fence(event, guard);
+            repository.progress(event.payload(), processed, total);
+        });
     }
 
     private void protectSource(TransferTask task) {

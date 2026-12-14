@@ -21,11 +21,12 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.runtime.time.ClockAutoConfiguration;
+import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.transfer.app.autoconfigure.TransferAutoConfiguration;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
-import io.github.loadup.modules.transfer.app.service.TransferTaskProcessor;
+import io.github.loadup.modules.transfer.app.service.TransferReconciliationService;
 import io.github.loadup.modules.transfer.app.service.TransferTaskService;
 import io.github.loadup.modules.transfer.client.enums.TransferKind;
 import io.github.loadup.modules.transfer.client.spi.TransferHandler;
@@ -40,6 +41,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 class TransferAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withBean(TaskTemplate.class, () -> mock(TaskTemplate.class))
             .withBean(DataSource.class, () -> mock(DataSource.class))
             .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
             .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
@@ -64,7 +66,7 @@ class TransferAutoConfigurationTest {
                     .hasSingleBean(TransferGateway.class)
                     .hasSingleBean(TransferDTOConverter.class)
                     .hasSingleBean(TransferTaskService.class);
-            assertThat(context).hasSingleBean(TransferTaskProcessor.class);
+            assertThat(context).hasSingleBean(TransferReconciliationService.class);
         });
     }
 

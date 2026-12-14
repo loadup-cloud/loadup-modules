@@ -52,3 +52,5 @@ Mapper 与 Framework Task 共享 Spring 管理的连接与事务。
 `approval.pending` IN_APP 配置，示例见[详细设计](DESIGN.md)。
 
 [接入方式](README.md) · [详细设计](DESIGN.md)
+
+应用通过 GotoneConfigurationPort、GotoneDeliveryPort 使用配置和投递数据。端口持有用例模型，JDBC Store 实现端口，自动配置负责装配。

@@ -16,12 +16,14 @@
 package io.github.loadup.modules.transfer.app.autoconfigure;
 
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverterImpl;
-import io.github.loadup.modules.transfer.app.service.TransferTaskProcessor;
+import io.github.loadup.modules.transfer.app.service.TransferExecutionHandler;
+import io.github.loadup.modules.transfer.app.service.TransferReconciliationService;
 import io.github.loadup.modules.transfer.app.service.TransferTaskService;
 import io.github.loadup.modules.transfer.client.facade.TransferTaskFacade;
 import io.github.loadup.modules.transfer.client.spi.TransferHandler;
@@ -70,7 +72,8 @@ public class TransferAutoConfiguration {
             TransferDTOConverter converter,
             Clock clock,
             IdGenerator ids,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            TaskTemplate tasks) {
         return new TransferTaskService(
                 repository,
                 files,
@@ -80,13 +83,20 @@ public class TransferAutoConfiguration {
                 clock,
                 ids,
                 transactionManager,
-                uploads.getIfAvailable());
+                uploads.getIfAvailable(),
+                tasks);
     }
 
     @Bean
     @ConditionalOnBean(TransferTaskService.class)
-    @ConditionalOnMissingBean(name = "transferTaskProcessor")
-    public TransferTaskProcessor transferTaskProcessor(TransferTaskService service) {
-        return new TransferTaskProcessor(service);
+    public TransferExecutionHandler transferExecutionHandler(TransferTaskService service) {
+        return new TransferExecutionHandler(service);
+    }
+
+    @Bean
+    @ConditionalOnBean(TransferTaskService.class)
+    @ConditionalOnMissingBean(name = "transferReconciliationService")
+    public TransferReconciliationService transferReconciliationService(TransferTaskService service) {
+        return new TransferReconciliationService(service);
     }
 }

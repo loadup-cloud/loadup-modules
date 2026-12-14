@@ -139,6 +139,24 @@ public class TransferTaskController {
                 new ResultFileDTO(task.resultFileId(), "/api/files/" + task.resultFileId() + "/content"));
     }
 
+    public record ReviewCommand(String id, long generation, String evidence, Boolean completed) {}
+
+    @PostMapping("/review")
+    @Operation(summary = "Record verified transfer outcome")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public SuccessResponse<TransferViewDTO> review(@RequestBody ReviewCommand request, Authentication authentication) {
+        if (request == null || request.completed() == null) {
+            throw new CommonException(TransferResultCodeEnum.REQUEST_IS_REQUIRED);
+        }
+        return SuccessResponse.of(converter.toView(service.resolve(
+                request.id(),
+                request.generation(),
+                actor(authentication),
+                admin(authentication),
+                request.evidence(),
+                request.completed())));
+    }
+
     @PostMapping("/retry")
     @Operation(summary = "Redispatch a queued task or retry a failed task")
     @PreAuthorize("isAuthenticated()")

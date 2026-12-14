@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
-class TransferGatewayQueuedTest {
+class TransferGatewaySourceTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final TransferGatewayImpl gateway = new TransferGatewayImpl(jdbc, () -> "id", Clock.systemDefaultZone());
 
@@ -38,10 +38,10 @@ class TransferGatewayQueuedTest {
     void preservesCandidateOrderAndRejectsInvalidBatchSizes() {
         when(jdbc.query(any(String.class), any(RowMapper.class), any(Integer.class)))
                 .thenReturn(List.of("first", "second"));
-        assertThat(gateway.queued(2)).containsExactly("first", "second");
+        assertThat(gateway.waitingSources(2)).containsExactly("first", "second");
         clearInvocations(jdbc);
         for (int limit : new int[] {0, -1, 101}) {
-            assertThatThrownBy(() -> gateway.queued(limit)).isInstanceOf(CommonException.class);
+            assertThatThrownBy(() -> gateway.waitingSources(limit)).isInstanceOf(CommonException.class);
         }
     }
 }

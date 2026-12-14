@@ -1,7 +1,6 @@
 # Import / Export Tasks
 
-面向后台业务的一次性导入导出任务：保存任务状态与进度，由 Scheduler
-定时唤醒扫描器领取业务数据库队列并执行处理器，并通过文件资源模块保存导入源文件和导出结果。框架不定义业务表的导入规则；消费工程实现
+面向后台业务的一次性导入导出任务：保存任务状态与进度，由 Framework Task 持久化队列领取并执行处理器，并通过文件资源模块保存导入源文件和导出结果。框架不定义业务表的导入规则；消费工程实现
 `TransferHandler`。
 
 ## 引入
@@ -11,7 +10,7 @@
 <dependency><groupId>io.github.loadup-cloud</groupId><artifactId>loadup-components-dfs-binder-local</artifactId></dependency>
 ```
 
-模块编译依赖 `loadup-modules-file-client` 和 Scheduler API。宿主装配 `FileResourceFacade`，默认实现由 `loadup-modules-file-core` 提供。使用和 File 相同的 `DataSource`，Flyway 执行
+模块编译依赖 `loadup-modules-file-client` 、Task 和 Scheduler API。宿主装配 `FileResourceFacade`，默认实现由 `loadup-modules-file-core` 提供。使用和 File 相同的 `DataSource`，Flyway 执行
 `V20261003000002__create_transfer_task.sql`。导入源文件应先由文件资源模块上传。`loadup.modules.transfer.enabled: false`
 可关闭自动装配；HTTP 端点由 `loadup-modules-transfer-web` 单独提供。多节点部署须配置共享 DFS binder，并选择一个 Scheduler
 binder；本地 @Scheduled 不需要独立 Server。
@@ -84,23 +83,25 @@ loadup:
 
 ## 调度配置
 
-Transfer 注册名为 `transfer.scan` 的任务。应用安装所需的 Scheduler binder，并在统一配置中指定扫描频率。
+Transfer 注册名为 `transfer.reconcile` 的任务。应用安装所需的 Scheduler binder，并在统一配置中指定扫描频率。
 
 ```yaml
 loadup:
   scheduler:
     binder-type: local
     tasks:
-      - name: transfer.scan
+      - name: transfer.reconcile
         cron: "0 * * * * *"
 ```
 
 PowerJob 部署使用 `binder-type: powerjob` 和相同的任务配置。任务由 PowerJob binder 同步。直传导入同时依赖 File 的
 `file.upload.maintenance`。未启用 File 归档或 Transfer 扫描时，直传任务可能停留在 `WAITING_SOURCE`。
 
-每批最多 `loadup.modules.transfer.dispatch-batch-size`（默认 20，上限 100）项。每次扫描先检查等待归档的一批，再执行已排队的一批。执行失败存为
-FAILED，扫描正常返回不代表所有业务任务成功。失败任务通过现有 retry API 重排；RUNNING 不自动重排。业务处理器以 taskId
-幂等；Worker 崩溃后的租约、对账和恢复仍是待办。
+每轮按 dispatch-batch-size 分批检查归档和失联记录。宿主启用 loadup.task.enabled，加载 framework/{vendor}/task 并绑定 taskTablePrefix。transfer.execute 执行业务任务，transfer.reconcile 不负责正常投递。
+
+整文件处理器在租约内完成。导入中断或执行结果未知时进入 REVIEW_REQUIRED。超级管理员在核对原始证据后调用 POST /api/transfer-tasks/review，提交 id、generation、evidence 和 completed。失败确认前须确保旧处理器已停止且可以安全重试。未产出结果文件的导出不可人工确认成功。
+
+长导入实现 ChunkedImportHandler。prepare 按检查点读取有界数据，返回下一游标和短事务写操作。末批游标为 null。写操作只允许同数据源本地写入，不能发起外部请求、异步写或独立提交。业务去重键使用任务、输入版本和稳定行号。
 
 ## Flyway 迁移目录
 

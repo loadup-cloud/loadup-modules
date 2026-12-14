@@ -13,25 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.loadup.modules.transfer.app.service;
+package io.github.loadup.modules.transfer.architecture;
 
-import io.github.loadup.components.scheduler.ScheduledTask;
+import io.github.loadup.testify.architecture.ModuleBoundaries;
+import org.junit.jupiter.api.Test;
 
-/** Scheduled task that dispatches queued transfer tasks. */
-public class TransferTaskProcessor implements ScheduledTask {
-    private final TransferTaskService service;
-
-    public TransferTaskProcessor(TransferTaskService service) {
-        this.service = service;
-    }
-
-    @Override
-    public String name() {
-        return "transfer.scan";
-    }
-
-    @Override
-    public void execute() {
-        service.executeQueuedTasks();
+class ModuleBoundariesTest {
+    @Test
+    void respectsProductionBoundaries() {
+        ModuleBoundaries.check("io.github.loadup.modules.transfer");
     }
 }

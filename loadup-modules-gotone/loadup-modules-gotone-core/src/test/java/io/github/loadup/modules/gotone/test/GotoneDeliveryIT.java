@@ -27,6 +27,9 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort.Binding;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.app.service.GotoneDeliveryHandler;
 import io.github.loadup.modules.gotone.app.service.InboxDeliveryHandler;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
@@ -39,9 +42,6 @@ import io.github.loadup.modules.gotone.client.Gotone.Target;
 import io.github.loadup.modules.gotone.client.Gotone.Template;
 import io.github.loadup.modules.gotone.client.facade.GotoneFacade;
 import io.github.loadup.modules.gotone.client.facade.GotoneOperations;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore.Binding;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore.Work;
 import io.github.loadup.modules.inbox.client.facade.InboxFacade;
 import io.github.loadup.modules.inbox.client.facade.InboxReceiver;
 import java.time.Instant;
@@ -108,7 +108,7 @@ class GotoneDeliveryIT {
     List<GotoneDeliveryHandler> handlers;
 
     @MockitoSpyBean
-    GotoneDeliveryStore deliveryStore;
+    GotoneDeliveryPort deliveryStore;
 
     @Autowired
     PlatformTransactionManager transactions;

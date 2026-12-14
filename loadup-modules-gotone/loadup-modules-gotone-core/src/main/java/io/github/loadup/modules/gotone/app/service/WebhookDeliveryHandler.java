@@ -17,11 +17,11 @@ package io.github.loadup.modules.gotone.app.service;
 
 import io.github.loadup.modules.gotone.app.integration.GotoneProviders;
 import io.github.loadup.modules.gotone.app.integration.GotoneSecrets;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore.Work;
 import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -30,8 +30,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Delivers notifications over webhooks. */
 public final class WebhookDeliveryHandler extends ExternalDeliveryHandler {
     public WebhookDeliveryHandler(
-            GotoneDeliveryStore store,
-            GotoneConfigurationStore configuration,
+            GotoneDeliveryPort store,
+            GotoneConfigurationPort configuration,
             GotoneProviders providers,
             GotoneSecrets secrets,
             Clock clock,

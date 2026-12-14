@@ -16,10 +16,10 @@
 package io.github.loadup.modules.gotone.app.integration.email;
 
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort.Binding;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore.Binding;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore.Work;
 import jakarta.mail.MessagingException;
 import jakarta.mail.SendFailedException;
 import java.net.ConnectException;

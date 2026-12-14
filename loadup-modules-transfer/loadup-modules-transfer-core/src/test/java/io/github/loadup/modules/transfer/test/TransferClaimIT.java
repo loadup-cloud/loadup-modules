@@ -66,10 +66,12 @@ class TransferClaimIT {
                         null,
                         LocalDateTime.now(),
                         null,
+                        null,
+                        0L,
                         null),
                 Map.of("importId", "reconciliation-1"));
         assertThat(gateway.options(id)).containsExactlyEntriesOf(Map.of("importId", "reconciliation-1"));
-        assertThat(gateway.queued(100)).contains(id);
+        assertThat(gateway.find(id).orElseThrow().status()).isEqualTo(TransferStatus.QUEUED);
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -89,7 +91,7 @@ class TransferClaimIT {
         } finally {
             start.countDown();
         }
-        assertThat(gateway.queued(100)).doesNotContain(id);
+        assertThat(gateway.find(id).orElseThrow().status()).isEqualTo(TransferStatus.RUNNING);
         assertThat(gateway.start(id)).isFalse();
         gateway.fail(id, "Synthetic failure");
         assertThat(gateway.requeue(id)).isTrue();
@@ -115,6 +117,8 @@ class TransferClaimIT {
                         null,
                         LocalDateTime.now(),
                         null,
+                        null,
+                        0L,
                         null),
                 Map.of("option", "retained"));
 

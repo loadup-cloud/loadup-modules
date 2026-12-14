@@ -18,6 +18,7 @@ package io.github.loadup.modules.file.app.autoconfigure;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsDirectUpload;
 import io.github.loadup.components.scheduler.ScheduledTask;
+import io.github.loadup.modules.file.app.port.FileUploadPort;
 import io.github.loadup.modules.file.app.service.FileUploadMaintenance;
 import io.github.loadup.modules.file.app.service.FileUploadService;
 import io.github.loadup.modules.file.client.facade.FileUploadFacade;
@@ -46,13 +47,13 @@ public class FileUploadAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(FileUploadFacade.class)
-    FileUploadService fileUploadService(FileUploadStore uploads, DfsDirectUpload storage, Clock clock) {
+    FileUploadService fileUploadService(FileUploadPort uploads, DfsDirectUpload storage, Clock clock) {
         return new FileUploadService(uploads, storage, clock);
     }
 
     @Bean
     ScheduledTask fileUploadMaintenance(
-            FileUploadStore uploads,
+            FileUploadPort uploads,
             FileResourceGateway files,
             DfsDirectUpload storage,
             Clock clock,

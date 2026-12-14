@@ -23,14 +23,14 @@ import static io.github.loadup.modules.file.client.error.FileResultCodeEnum.UPLO
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.dfs.DfsDirectUpload;
+import io.github.loadup.modules.file.app.port.FileUploadPort;
+import io.github.loadup.modules.file.app.port.FileUploadPort.Status;
+import io.github.loadup.modules.file.app.port.FileUploadPort.Upload;
 import io.github.loadup.modules.file.client.dto.DirectFileUpload;
 import io.github.loadup.modules.file.client.dto.DirectFileUpload.Grant;
 import io.github.loadup.modules.file.client.dto.DirectFileUpload.Session;
 import io.github.loadup.modules.file.client.dto.DirectFileUpload.Start;
 import io.github.loadup.modules.file.client.facade.FileUploadFacade;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore.Status;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore.Upload;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -45,11 +45,11 @@ public class FileUploadService implements FileUploadFacade {
     private static final long PART_SIZE = 16L * 1024 * 1024;
     private static final Duration SESSION_TTL = Duration.ofHours(24);
     private static final Duration URL_TTL = Duration.ofMinutes(10);
-    private final FileUploadStore uploads;
+    private final FileUploadPort uploads;
     private final DfsDirectUpload storage;
     private final Clock clock;
 
-    public FileUploadService(FileUploadStore uploads, DfsDirectUpload storage, Clock clock) {
+    public FileUploadService(FileUploadPort uploads, DfsDirectUpload storage, Clock clock) {
         this.uploads = uploads;
         this.storage = storage;
         this.clock = clock;

@@ -48,7 +48,9 @@ public record TransferTask(
         String errorMessage,
         LocalDateTime createdAt,
         LocalDateTime startedAt,
-        LocalDateTime finishedAt) {
+        LocalDateTime finishedAt,
+        long executionGeneration,
+        LocalDateTime lastProgressAt) {
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

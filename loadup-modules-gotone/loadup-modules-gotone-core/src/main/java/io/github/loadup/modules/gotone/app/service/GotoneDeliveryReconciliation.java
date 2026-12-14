@@ -17,21 +17,21 @@ package io.github.loadup.modules.gotone.app.service;
 
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Delivery;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
 import java.time.Clock;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Reconciles deliveries whose provider outcome is unknown. */
 public final class GotoneDeliveryReconciliation {
-    private final GotoneDeliveryStore store;
+    private final GotoneDeliveryPort store;
     private final TaskTemplate tasks;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public GotoneDeliveryReconciliation(
-            GotoneDeliveryStore store, TaskTemplate tasks, TransactionTemplate tx, Clock clock) {
+            GotoneDeliveryPort store, TaskTemplate tasks, TransactionTemplate tx, Clock clock) {
         this.store = store;
         this.tasks = tasks;
         this.tx = tx;

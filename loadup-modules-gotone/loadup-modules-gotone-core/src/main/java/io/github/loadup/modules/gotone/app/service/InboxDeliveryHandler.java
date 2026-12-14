@@ -16,9 +16,9 @@
 package io.github.loadup.modules.gotone.app.service;
 
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore.Work;
 import io.github.loadup.modules.inbox.client.facade.InboxReceiver;
 import java.time.Clock;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,7 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public final class InboxDeliveryHandler extends GotoneDeliveryHandler {
     private final InboxReceiver inbox;
 
-    public InboxDeliveryHandler(GotoneDeliveryStore store, InboxReceiver inbox, Clock clock, TransactionTemplate tx) {
+    public InboxDeliveryHandler(GotoneDeliveryPort store, InboxReceiver inbox, Clock clock, TransactionTemplate tx) {
         super(Channel.IN_APP, store, clock, tx);
         this.inbox = inbox;
     }

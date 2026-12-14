@@ -59,7 +59,9 @@ public record TransferTaskDTO(
         LocalDateTime createdAt,
 
         @Schema(description = "Started at") LocalDateTime startedAt,
-        @Schema(description = "Finished at") LocalDateTime finishedAt) {
+        @Schema(description = "Finished at") LocalDateTime finishedAt,
+        long executionGeneration,
+        LocalDateTime lastProgressAt) {
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

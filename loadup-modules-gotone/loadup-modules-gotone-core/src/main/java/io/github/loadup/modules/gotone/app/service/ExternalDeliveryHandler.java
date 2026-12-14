@@ -21,12 +21,12 @@ import io.github.loadup.modules.gotone.app.integration.GotoneProvider.Outcome;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider.Result;
 import io.github.loadup.modules.gotone.app.integration.GotoneProviders;
 import io.github.loadup.modules.gotone.app.integration.GotoneSecrets;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort.Binding;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore.Binding;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore.Work;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -43,15 +43,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
     protected final GotoneSecrets secrets;
-    private final GotoneConfigurationStore configuration;
+    private final GotoneConfigurationPort configuration;
     private final GotoneProviders providers;
     private final ExecutorService transport;
     private final Semaphore capacity = new Semaphore(4);
 
     ExternalDeliveryHandler(
             Channel channel,
-            GotoneDeliveryStore store,
-            GotoneConfigurationStore configuration,
+            GotoneDeliveryPort store,
+            GotoneConfigurationPort configuration,
             GotoneProviders providers,
             GotoneSecrets secrets,
             Clock clock,

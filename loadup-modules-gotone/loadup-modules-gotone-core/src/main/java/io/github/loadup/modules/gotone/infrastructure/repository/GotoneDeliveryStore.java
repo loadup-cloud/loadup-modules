@@ -19,13 +19,13 @@ import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.GOTO
 import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.REQUEST_CONFLICT;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.client.Gotone.Attempt;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Delivery;
 import io.github.loadup.modules.gotone.client.Gotone.Receipt;
 import io.github.loadup.modules.gotone.client.Gotone.Resolution;
 import io.github.loadup.modules.gotone.client.Gotone.Retry;
-import io.github.loadup.modules.gotone.client.Gotone.Target;
 import io.github.loadup.modules.gotone.infrastructure.dataobject.GotoneDeliveryAttemptDO;
 import io.github.loadup.modules.gotone.infrastructure.dataobject.GotoneDeliveryDO;
 import io.github.loadup.modules.gotone.infrastructure.dataobject.GotoneDeliveryResolutionDO;
@@ -46,7 +46,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Persists Gotone notification requests, deliveries, and attempts. */
-public final class GotoneDeliveryStore {
+public final class GotoneDeliveryStore implements GotoneDeliveryPort {
     private final JdbcClient jdbc;
     private final JdbcAggregateTemplate aggregates;
     private final GotoneRows rows;
@@ -172,7 +172,8 @@ public final class GotoneDeliveryStore {
 
     public List<Delivery> deliveries(String request) {
         var targets = jdbc.sql(
-                        "SELECT id, channel, masked_target, status FROM gotone_delivery WHERE request_id = :id ORDER BY channel, id")
+                        "SELECT id, channel, masked_target, status FROM gotone_delivery WHERE request_id = :id ORDER"
+                                + " BY channel, id")
                 .param("id", request)
                 .query(GotoneDeliveryDO.class)
                 .list();
@@ -199,8 +200,8 @@ public final class GotoneDeliveryStore {
     }
 
     public Map<String, Integer> triedAccounts(String delivery) {
-        var entries = jdbc.sql(
-                        "SELECT account_code, number FROM gotone_delivery_attempt WHERE delivery_id = :id AND account_code IS NOT NULL")
+        var entries = jdbc.sql("SELECT account_code, number FROM gotone_delivery_attempt WHERE delivery_id = :id AND"
+                        + " account_code IS NOT NULL")
                 .param("id", delivery)
                 .query(GotoneDeliveryAttemptDO.class)
                 .list();
@@ -230,9 +231,9 @@ public final class GotoneDeliveryStore {
     public int start(Work work, String account, Integer version) {
         int number = work.attemptNo() + 1;
         jdbc.sql("""
-                    UPDATE gotone_delivery SET attempt_no = :number, status = 'SENDING', updated_at = :now
-                    WHERE id = :id
-                    """)
+            UPDATE gotone_delivery SET attempt_no = :number, status = 'SENDING', updated_at = :now
+            WHERE id = :id
+            """)
                 .param("number", number)
                 .param("now", now())
                 .param("id", work.id())
@@ -259,10 +260,10 @@ public final class GotoneDeliveryStore {
         }
         var now = now();
         int changed = jdbc.sql("""
-                    UPDATE gotone_delivery_attempt SET status = :status, reason = COALESCE(:reason, reason),
-                        remote_id = COALESCE(:remoteId, remote_id), finished_at = :now, updated_at = :now
-                    WHERE delivery_id = :id AND number = :number
-                    """)
+            UPDATE gotone_delivery_attempt SET status = :status, reason = COALESCE(:reason, reason),
+                remote_id = COALESCE(:remoteId, remote_id), finished_at = :now, updated_at = :now
+            WHERE delivery_id = :id AND number = :number
+            """)
                 .param("status", attemptStatus)
                 .param("reason", reason)
                 .param("remoteId", remoteId)
@@ -281,9 +282,9 @@ public final class GotoneDeliveryStore {
 
     public void expire(String id) {
         jdbc.sql("""
-                    UPDATE gotone_delivery SET status = 'EXPIRED', updated_at = :now
-                    WHERE id = :id AND status IN ('PENDING', 'RETRY_WAIT')
-                    """).param("now", now()).param("id", id).update();
+            UPDATE gotone_delivery SET status = 'EXPIRED', updated_at = :now
+            WHERE id = :id AND status IN ('PENDING', 'RETRY_WAIT')
+            """).param("now", now()).param("id", id).update();
     }
 
     public void retry(Work work, Retry retry, String actor) {
@@ -321,9 +322,9 @@ public final class GotoneDeliveryStore {
 
     private int updateAttemptStatus(String id, int attempt, String expected, String status) {
         return jdbc.sql("""
-                    UPDATE gotone_delivery SET status = :status, updated_at = :now
-                    WHERE id = :id AND attempt_no = :attempt AND status = :expected
-                    """)
+            UPDATE gotone_delivery SET status = :status, updated_at = :now
+            WHERE id = :id AND attempt_no = :attempt AND status = :expected
+            """)
                 .param("status", status)
                 .param("now", now())
                 .param("id", id)
@@ -335,43 +336,4 @@ public final class GotoneDeliveryStore {
     private LocalDateTime now() {
         return utc(rows.clock().instant());
     }
-
-    /**
-     * Stored notification request with its digest.
-     *
-     * @param receipt request receipt
-     * @param digest request digest used for idempotency
-     */
-    public record StoredRequest(Receipt receipt, String digest) {}
-
-    /**
-     * Delivery snapshot captured when planning.
-     *
-     * @param target delivery target
-     * @param fields rendered template fields
-     * @param parameters route parameters
-     */
-    public record Snapshot(Target target, Map<String, String> fields, Map<String, String> parameters) {}
-
-    /**
-     * Delivery work item awaiting execution.
-     *
-     * @param id delivery id
-     * @param mapId service channel mapping id
-     * @param channel delivery channel
-     * @param status delivery status
-     * @param attemptNo attempt number
-     * @param senderId sender identity
-     * @param expiresAt delivery deadline
-     * @param snapshot delivery snapshot
-     */
-    public record Work(
-            String id,
-            String mapId,
-            Channel channel,
-            String status,
-            int attemptNo,
-            String senderId,
-            Instant expiresAt,
-            Snapshot snapshot) {}
 }

@@ -23,6 +23,8 @@ import io.github.loadup.modules.gotone.app.integration.GotoneHttp;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider;
 import io.github.loadup.modules.gotone.app.integration.GotoneProviders;
 import io.github.loadup.modules.gotone.app.integration.GotoneSecrets;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.app.service.EmailDeliveryHandler;
 import io.github.loadup.modules.gotone.app.service.GotoneAdministration;
 import io.github.loadup.modules.gotone.app.service.GotoneDeliveryReconciliation;
@@ -120,7 +122,7 @@ public class GotoneAutoConfiguration {
 
     @Bean
     GotoneDeliveryReconciliation gotoneDeliveryReconciliation(
-            GotoneDeliveryStore store,
+            GotoneDeliveryPort store,
             TaskTemplate tasks,
             Clock clock,
             @Qualifier("gotoneTransactions") TransactionTemplate tx) {
@@ -129,8 +131,8 @@ public class GotoneAutoConfiguration {
 
     @Bean
     GotoneSubmissionService gotoneSubmissionService(
-            GotoneConfigurationStore configuration,
-            GotoneDeliveryStore store,
+            GotoneConfigurationPort configuration,
+            GotoneDeliveryPort store,
             TaskTemplate tasks,
             Clock clock,
             JsonMapper json,
@@ -142,8 +144,8 @@ public class GotoneAutoConfiguration {
 
     @Bean
     GotoneAdministration gotoneAdministration(
-            GotoneConfigurationStore configuration,
-            GotoneDeliveryStore store,
+            GotoneConfigurationPort configuration,
+            GotoneDeliveryPort store,
             GotoneSubmissionService submissions,
             GotoneTemplates templates,
             GotoneProviders providers,
@@ -157,8 +159,8 @@ public class GotoneAutoConfiguration {
 
     @Bean
     SmsDeliveryHandler gotoneSmsHandler(
-            GotoneDeliveryStore store,
-            GotoneConfigurationStore configuration,
+            GotoneDeliveryPort store,
+            GotoneConfigurationPort configuration,
             GotoneProviders providers,
             GotoneSecrets secrets,
             Clock clock,
@@ -169,8 +171,8 @@ public class GotoneAutoConfiguration {
 
     @Bean
     EmailDeliveryHandler gotoneEmailHandler(
-            GotoneDeliveryStore store,
-            GotoneConfigurationStore configuration,
+            GotoneDeliveryPort store,
+            GotoneConfigurationPort configuration,
             GotoneProviders providers,
             GotoneSecrets secrets,
             Clock clock,
@@ -181,8 +183,8 @@ public class GotoneAutoConfiguration {
 
     @Bean
     PushDeliveryHandler gotonePushHandler(
-            GotoneDeliveryStore store,
-            GotoneConfigurationStore configuration,
+            GotoneDeliveryPort store,
+            GotoneConfigurationPort configuration,
             GotoneProviders providers,
             GotoneSecrets secrets,
             Clock clock,
@@ -193,7 +195,7 @@ public class GotoneAutoConfiguration {
 
     @Bean
     InboxDeliveryHandler gotoneInboxHandler(
-            GotoneDeliveryStore store,
+            GotoneDeliveryPort store,
             InboxReceiver inbox,
             Clock clock,
             @Qualifier("gotoneTransactions") TransactionTemplate tx) {
@@ -202,8 +204,8 @@ public class GotoneAutoConfiguration {
 
     @Bean
     WebhookDeliveryHandler gotoneWebhookHandler(
-            GotoneDeliveryStore store,
-            GotoneConfigurationStore configuration,
+            GotoneDeliveryPort store,
+            GotoneConfigurationPort configuration,
             GotoneProviders providers,
             GotoneSecrets secrets,
             Clock clock,

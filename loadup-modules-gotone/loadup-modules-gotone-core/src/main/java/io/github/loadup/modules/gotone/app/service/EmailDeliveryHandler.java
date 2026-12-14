@@ -17,9 +17,9 @@ package io.github.loadup.modules.gotone.app.service;
 
 import io.github.loadup.modules.gotone.app.integration.GotoneProviders;
 import io.github.loadup.modules.gotone.app.integration.GotoneSecrets;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort;
+import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneConfigurationStore;
-import io.github.loadup.modules.gotone.infrastructure.repository.GotoneDeliveryStore;
 import java.time.Clock;
 import java.util.concurrent.ExecutorService;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,8 +27,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Delivers notifications over email. */
 public final class EmailDeliveryHandler extends ExternalDeliveryHandler {
     public EmailDeliveryHandler(
-            GotoneDeliveryStore store,
-            GotoneConfigurationStore configuration,
+            GotoneDeliveryPort store,
+            GotoneConfigurationPort configuration,
             GotoneProviders providers,
             GotoneSecrets secrets,
             Clock clock,

@@ -21,6 +21,7 @@ import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.REQU
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
+import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Route;
@@ -45,7 +46,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Persists Gotone service routes, provider accounts, and template bindings. */
-public final class GotoneConfigurationStore {
+public final class GotoneConfigurationStore implements GotoneConfigurationPort {
     private static final TypeReference<Map<String, String>> FIELDS = new TypeReference<>() {};
     private static final TypeReference<List<String>> PARAMETERS = new TypeReference<>() {};
     private final NamedParameterJdbcTemplate writes;
@@ -429,32 +430,6 @@ public final class GotoneConfigurationStore {
     private Map<String, String> fields(String encoded) {
         return json.readValue(encoded, FIELDS);
     }
-
-    /**
-     * Channel template with its configuration id.
-     *
-     * @param id configuration id
-     * @param template channel template
-     */
-    public record MappedTemplate(String id, Template template) {}
-
-    /**
-     * Published route revision.
-     *
-     * @param number revision number
-     * @param parameters required template parameters
-     * @param templates channel templates
-     */
-    public record Revision(int number, List<String> parameters, List<MappedTemplate> templates) {}
-
-    /**
-     * Provider SMS template binding.
-     *
-     * @param remoteTemplateId provider template id
-     * @param remoteSignature provider signature
-     * @param variables template variable mapping
-     */
-    public record Binding(String remoteTemplateId, String remoteSignature, Map<String, String> variables) {}
 
     private record Version(String serviceCode, int revision) {}
 }

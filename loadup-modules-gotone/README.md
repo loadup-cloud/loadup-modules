@@ -85,3 +85,5 @@ Push 提交每个账号实际签发的设备令牌。同一请求可为一个设
 - 客户端契约的[接入](loadup-modules-gotone-client/README.md)与[设计](loadup-modules-gotone-client/ARCHITECTURE.md)。
 - 业务实现的[接入](loadup-modules-gotone-core/README.md)与[设计](loadup-modules-gotone-core/ARCHITECTURE.md)。
 - Web 适配的[接入](loadup-modules-gotone-web/README.md)与[设计](loadup-modules-gotone-web/ARCHITECTURE.md)。
+
+应用通过 GotoneConfigurationPort、GotoneDeliveryPort 使用配置和投递数据。端口持有用例模型，JDBC Store 实现端口，自动配置负责装配。

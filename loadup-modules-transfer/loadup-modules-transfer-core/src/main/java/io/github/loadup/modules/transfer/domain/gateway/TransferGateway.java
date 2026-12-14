@@ -19,6 +19,7 @@ import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.modules.transfer.domain.model.TransferKind;
 import io.github.loadup.modules.transfer.domain.model.TransferStatus;
 import io.github.loadup.modules.transfer.domain.model.TransferTask;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,11 +28,9 @@ import java.util.Optional;
 public interface TransferGateway {
     void insert(TransferTask task, Map<String, String> options);
 
-    List<String> queued(int limit);
-
     List<String> waitingSources(int limit);
 
-    void recordSourceCheck(String id, String source, TransferStatus next);
+    boolean recordSourceCheck(String id, String source, TransferStatus next);
 
     boolean replaceFailedSource(String id, String expectedSource, String source, TransferStatus next);
 
@@ -40,6 +39,24 @@ public interface TransferGateway {
     PageResult<TransferTask> list(String ownerId, TransferKind kind, TransferStatus status, int page, int size);
 
     Map<String, String> options(String id);
+
+    record Execution(String id, String queueId, long generation, String checkpoint) {}
+
+    void bind(String id, long generation, String queueId);
+
+    Execution lockExecution(String id);
+
+    List<Execution> stalled(LocalDateTime before, int limit);
+
+    void checkpoint(String id, String cursor);
+
+    boolean review(String id, String reason);
+
+    void checked(Execution execution);
+
+    void resumeChunk(String id);
+
+    void resolve(String id, long generation, String actor, String evidence, boolean completed);
 
     boolean start(String id);
 

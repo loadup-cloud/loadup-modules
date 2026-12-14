@@ -36,6 +36,9 @@ public interface TransferTaskFacade {
 
     ImportSettings importSettings();
 
+    TransferTaskDTO resolve(
+            String id, long generation, String actor, boolean admin, String evidence, boolean completed);
+
     /**
      * Import capability settings.
      *

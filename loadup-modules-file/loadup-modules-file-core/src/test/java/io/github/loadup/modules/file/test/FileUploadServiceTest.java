@@ -30,14 +30,14 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.dfs.DfsDirectUpload;
 import io.github.loadup.components.dfs.DfsStorageException;
+import io.github.loadup.modules.file.app.port.FileUploadPort;
+import io.github.loadup.modules.file.app.port.FileUploadPort.Status;
+import io.github.loadup.modules.file.app.port.FileUploadPort.Upload;
 import io.github.loadup.modules.file.app.service.FileUploadMaintenance;
 import io.github.loadup.modules.file.app.service.FileUploadService;
 import io.github.loadup.modules.file.domain.gateway.FileResourceGateway;
 import io.github.loadup.modules.file.domain.model.FileReference;
 import io.github.loadup.modules.file.domain.model.FileResource;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore.Status;
-import io.github.loadup.modules.file.infrastructure.repository.FileUploadStore.Upload;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -56,7 +56,7 @@ class FileUploadServiceTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
     private static final LocalDateTime NOW = LocalDateTime.now(CLOCK);
     private static final long PART_SIZE = 16L * 1024 * 1024;
-    private final FileUploadStore uploads = mock(FileUploadStore.class);
+    private final FileUploadPort uploads = mock(FileUploadPort.class);
     private final DfsDirectUpload storage = mock(DfsDirectUpload.class);
     private final FileUploadService service = new FileUploadService(uploads, storage, CLOCK);
 
