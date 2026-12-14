@@ -38,6 +38,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -74,12 +75,13 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
         if (work == null) {
             return;
         }
+        Attempts attempts = new Attempts();
         Future<Boolean> future = transport.submit(() -> {
             if (!capacity.tryAcquire()) {
-                return recordDeferred(work, task, "CHANNEL_BUSY");
+                return recordDeferred(work, task, "CHANNEL_BUSY", attempts);
             }
             try {
-                return sendExternal(work, task);
+                return sendExternal(work, task, attempts);
             } finally {
                 capacity.release();
             }
@@ -95,12 +97,14 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
                 retryTask();
             }
         } catch (TimeoutException exception) {
+            attempts.cancel();
             future.cancel(true);
-            timeout(work, task);
+            timeout(work, task, attempts);
         } catch (InterruptedException exception) {
+            attempts.cancel();
             future.cancel(true);
             try {
-                timeout(work, task);
+                timeout(work, task, attempts);
             } finally {
                 Thread.currentThread().interrupt();
             }
@@ -118,17 +122,17 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
         return account;
     }
 
-    private boolean sendExternal(Work original, TaskExecution task) {
+    private boolean sendExternal(Work original, TaskExecution task, Attempts attempts) {
         List<Candidate> candidates = candidates(original);
         boolean fallback = original.channel() == Channel.SMS || original.channel() == Channel.EMAIL;
         if (original.channel() == Channel.PUSH && candidates.size() > 1) {
-            return recordDeferred(original, task, "PUSH_ACCOUNT_AMBIGUOUS");
+            return recordDeferred(original, task, "PUSH_ACCOUNT_AMBIGUOUS", attempts);
         }
         int attemptNo = original.attemptNo();
         String expectedStatus = original.status();
         boolean retryable = false;
         for (Candidate candidate : candidates) {
-            if (Thread.currentThread().isInterrupted()) {
+            if (attempts.cancelled() || Thread.currentThread().isInterrupted()) {
                 return true;
             }
             Account account = candidate.account();
@@ -145,15 +149,16 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
             } catch (RuntimeException exception) {
                 continue;
             }
-            if (Thread.currentThread().isInterrupted()) {
+            if (attempts.cancelled() || Thread.currentThread().isInterrupted()) {
                 return true;
             }
             Account selected = account;
             int expectedAttempt = attemptNo;
             String expectedState = expectedStatus;
-            Pending pending = tx.execute(status -> {
+            Pending pending = attempts.start(() -> tx.execute(status -> {
                 Work latest = store.lock(original.id()).orElseThrow();
-                if (Thread.currentThread().isInterrupted()
+                if (attempts.cancelled()
+                        || Thread.currentThread().isInterrupted()
                         || latest.attemptNo() != expectedAttempt
                         || !latest.status().equals(expectedState)) {
                     return null;
@@ -162,10 +167,14 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
                     store.expire(original.id());
                     return null;
                 }
-                return new Pending(latest, store.start(latest, selected.accountCode(), selected.version()));
-            });
+                int attempt = store.start(latest, selected.accountCode(), selected.version());
+                return new Pending(latest, attempt);
+            }));
             if (pending == null) {
                 return false;
+            }
+            if (attempts.cancelled() || Thread.currentThread().isInterrupted()) {
+                return true;
             }
             Outcome outcome;
             try {
@@ -184,7 +193,7 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
             retryable |= outcome.result() == Result.RETRY_WAIT;
         }
         if (attemptNo == original.attemptNo()) {
-            return recordDeferred(original, task, "NO_AVAILABLE_ACCOUNT");
+            return recordDeferred(original, task, "NO_AVAILABLE_ACCOUNT", attempts);
         }
         if (retryable && task.attempts() < task.maxAttempts()) {
             return true;
@@ -216,23 +225,30 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
                 .toList();
     }
 
-    private void timeout(Work original, TaskExecution task) {
+    private void timeout(Work original, TaskExecution task, Attempts attempts) {
         String id = original.id();
+        int started = attempts.started();
         boolean retry = Boolean.TRUE.equals(tx.execute(status -> {
             Work work = store.lock(id).orElseThrow();
             if (work.status().equals("SENDING")) {
+                if (started == 0 || work.attemptNo() != started) {
+                    return false;
+                }
                 store.finish(id, work.attemptNo(), "UNKNOWN", "DELIVERY_DEADLINE", null);
                 return false;
             }
-            if (!work.status().equals("PENDING") && !work.status().equals("RETRY_WAIT")) {
+            if (work.status().equals("RETRY_WAIT") && work.attemptNo() != original.attemptNo()) {
+                return true;
+            }
+            if (started != 0
+                    || work.attemptNo() != original.attemptNo()
+                    || !work.status().equals(original.status())
+                    || (!work.status().equals("PENDING") && !work.status().equals("RETRY_WAIT"))) {
                 return false;
             }
             if (!clock.instant().isBefore(work.expiresAt())) {
                 store.expire(id);
                 return false;
-            }
-            if (work.attemptNo() != original.attemptNo()) {
-                return work.status().equals("RETRY_WAIT");
             }
             int attempt = store.start(work, null, null);
             return complete(work.id(), attempt, Outcome.retry("PREPARATION_TIMEOUT"), task);
@@ -242,9 +258,12 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
         }
     }
 
-    private boolean recordDeferred(Work work, TaskExecution task, String reason) {
+    private boolean recordDeferred(Work work, TaskExecution task, String reason, Attempts attempts) {
         return Boolean.TRUE.equals(tx.execute(status -> {
             Work latest = store.lock(work.id()).orElseThrow();
+            if (attempts.cancelled() || Thread.currentThread().isInterrupted()) {
+                return false;
+            }
             if (latest.attemptNo() != work.attemptNo() || !latest.status().equals(work.status())) {
                 return false;
             }
@@ -282,6 +301,31 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
             store.finish(id, attempt, status, outcome.result().name(), reason, remote);
         } else {
             store.finish(id, attempt, status, reason, remote);
+        }
+    }
+
+    private static final class Attempts {
+        private volatile boolean cancelled;
+        private int started;
+
+        synchronized Pending start(Supplier<Pending> action) {
+            Pending pending = action.get();
+            if (pending != null) {
+                started = pending.attempt();
+            }
+            return pending;
+        }
+
+        synchronized int started() {
+            return started;
+        }
+
+        boolean cancelled() {
+            return cancelled;
+        }
+
+        void cancel() {
+            cancelled = true;
         }
     }
 
