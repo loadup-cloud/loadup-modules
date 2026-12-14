@@ -25,6 +25,8 @@ import io.github.loadup.modules.transfer.domain.model.TransferKind;
 import io.github.loadup.modules.transfer.domain.model.TransferStatus;
 import io.github.loadup.modules.transfer.domain.model.TransferTask;
 import io.github.loadup.modules.transfer.infrastructure.dataobject.TransferTaskRow;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -211,34 +213,88 @@ public class TransferGatewayImpl implements TransferGateway {
         }
     }
 
+    private static final String EXECUTION_COLUMNS =
+            "id, queue_task_id, execution_generation, execution_epoch, status, checkpoint FROM transfer_task";
+
+    private static Execution execution(ResultSet resultSet, int rowNumber) throws SQLException {
+        return new Execution(
+                resultSet.getString(1),
+                resultSet.getString(2),
+                resultSet.getLong(3),
+                resultSet.getLong(4),
+                TransferStatus.valueOf(resultSet.getString(5)),
+                resultSet.getString(6));
+    }
+
     @Override
     public Execution lockExecution(String id) {
         return jdbc.queryForObject(
-                """
-                SELECT id, queue_task_id, execution_generation, checkpoint FROM transfer_task
-                WHERE id = ? AND deleted = FALSE FOR UPDATE
-                """, (rs, n) -> new Execution(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4)), id);
+                "SELECT " + EXECUTION_COLUMNS + " WHERE id = ? AND deleted = FALSE FOR UPDATE",
+                TransferGatewayImpl::execution,
+                id);
     }
 
     @Override
     public List<Execution> stalled(LocalDateTime before, int limit) {
         return jdbc.query(
-                """
-                SELECT id, queue_task_id, execution_generation, checkpoint FROM transfer_task
-                WHERE status IN ('QUEUED','RUNNING') AND deleted = FALSE AND updated_at < ?
-                ORDER BY COALESCE(reconciled_at, updated_at), id LIMIT ?
-                """,
-                (rs, n) -> new Execution(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4)),
+                "SELECT " + EXECUTION_COLUMNS
+                        + " WHERE status IN ('QUEUED','RUNNING') AND deleted = FALSE AND updated_at < ?"
+                        + " ORDER BY COALESCE(reconciled_at, updated_at), id LIMIT ?",
+                TransferGatewayImpl::execution,
                 before,
                 limit);
     }
 
     @Override
-    public void checkpoint(String id, String cursor) {
-        if (jdbc.update("""
+    public Execution start(Execution execution) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        int updated = jdbc.update(
+                """
+                UPDATE transfer_task SET status = 'RUNNING', execution_epoch = execution_epoch + 1,
+                    started_at = ?, error_message = NULL, updated_at = ?
+                WHERE id = ? AND queue_task_id = ? AND execution_generation = ? AND execution_epoch = ?
+                    AND status = 'QUEUED' AND deleted = FALSE
+                """, now, now, execution.id(), execution.queueId(), execution.generation(), execution.epoch());
+        if (updated != 1) {
+            throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
+        }
+        return execution.claimed();
+    }
+
+    @Override
+    public Execution resumeChunk(Execution execution) {
+        int updated = jdbc.update(
+                """
+                UPDATE transfer_task SET execution_epoch = execution_epoch + 1, updated_at = ?
+                WHERE id = ? AND queue_task_id = ? AND execution_generation = ? AND execution_epoch = ?
+                    AND status = 'RUNNING' AND deleted = FALSE
+                """,
+                LocalDateTime.now(clock),
+                execution.id(),
+                execution.queueId(),
+                execution.generation(),
+                execution.epoch());
+        if (updated != 1) {
+            throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
+        }
+        return execution.claimed();
+    }
+
+    @Override
+    public void checkpoint(Execution execution, String cursor) {
+        if (jdbc.update(
+                        """
             UPDATE transfer_task SET status = 'QUEUED', checkpoint = ?, updated_at = ?
-            WHERE id = ? AND status = 'RUNNING' AND deleted = FALSE
-            """, cursor, LocalDateTime.now(clock), id) != 1) {
+            WHERE id = ? AND queue_task_id = ? AND execution_generation = ? AND execution_epoch = ?
+                AND status = 'RUNNING' AND deleted = FALSE
+            """,
+                        cursor,
+                        LocalDateTime.now(clock),
+                        execution.id(),
+                        execution.queueId(),
+                        execution.generation(),
+                        execution.epoch())
+                != 1) {
             throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
         }
     }
@@ -247,26 +303,45 @@ public class TransferGatewayImpl implements TransferGateway {
     public void checked(Execution execution) {
         jdbc.update("""
             UPDATE transfer_task SET reconciled_at = ?
-            WHERE id = ? AND execution_generation = ? AND status IN ('QUEUED','RUNNING') AND deleted = FALSE
-            """, LocalDateTime.now(clock), execution.id(), execution.generation());
+            WHERE id = ? AND execution_generation = ? AND execution_epoch = ?
+                AND status IN ('QUEUED','RUNNING') AND deleted = FALSE
+            """, LocalDateTime.now(clock), execution.id(), execution.generation(), execution.epoch());
     }
 
     @Override
-    public void resumeChunk(String id) {
-        if (jdbc.update("""
-            UPDATE transfer_task SET execution_epoch = execution_epoch + 1, updated_at = ?
-            WHERE id = ? AND status = 'RUNNING' AND deleted = FALSE
-            """, LocalDateTime.now(clock), id) != 1) {
+    public void review(Execution execution, String reason) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        int updated = execution.queueId() == null
+                ? jdbc.update(
+                        """
+                        UPDATE transfer_task SET status = 'REVIEW_REQUIRED', error_message = ?, updated_at = ?
+                        WHERE id = ? AND execution_generation = ? AND execution_epoch = ?
+                            AND status = ? AND status IN ('QUEUED','RUNNING') AND deleted = FALSE
+                            AND queue_task_id IS NULL
+                        """,
+                        reason,
+                        now,
+                        execution.id(),
+                        execution.generation(),
+                        execution.epoch(),
+                        execution.status().name())
+                : jdbc.update(
+                        """
+                        UPDATE transfer_task SET status = 'REVIEW_REQUIRED', error_message = ?, updated_at = ?
+                        WHERE id = ? AND execution_generation = ? AND execution_epoch = ?
+                            AND status = ? AND status IN ('QUEUED','RUNNING') AND deleted = FALSE
+                            AND queue_task_id = ?
+                        """,
+                        reason,
+                        now,
+                        execution.id(),
+                        execution.generation(),
+                        execution.epoch(),
+                        execution.status().name(),
+                        execution.queueId());
+        if (updated != 1) {
             throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
         }
-    }
-
-    @Override
-    public boolean review(String id, String reason) {
-        return jdbc.update("""
-            UPDATE transfer_task SET status = 'REVIEW_REQUIRED', error_message = ?, updated_at = ?
-            WHERE id = ? AND status IN ('RUNNING','QUEUED') AND deleted = FALSE
-            """, reason, LocalDateTime.now(clock), id) == 1;
     }
 
     @Override
@@ -286,58 +361,61 @@ public class TransferGatewayImpl implements TransferGateway {
     }
 
     @Override
-    public boolean start(String id) {
-        LocalDateTime now = LocalDateTime.now(clock);
-        return jdbc.update(
-                        "UPDATE transfer_task SET status = 'RUNNING', execution_epoch = execution_epoch + 1,"
-                                + " started_at = ?, error_message = NULL, updated_at = ? WHERE id = ? AND status ="
-                                + " 'QUEUED' AND deleted = FALSE",
-                        now,
-                        now,
-                        id)
-                == 1;
+    public void progress(Execution execution, long processed, long total) {
+        if (jdbc.update(
+                        "UPDATE transfer_task SET processed_count = GREATEST(processed_count, ?), "
+                                + "total_count = GREATEST(total_count, ?), updated_at = ? "
+                                + "WHERE id = ? AND queue_task_id = ? AND execution_generation = ?"
+                                + " AND execution_epoch = ? AND status = 'RUNNING' AND deleted = FALSE",
+                        processed,
+                        total,
+                        LocalDateTime.now(clock),
+                        execution.id(),
+                        execution.queueId(),
+                        execution.generation(),
+                        execution.epoch())
+                != 1) {
+            throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
+        }
     }
 
     @Override
-    public void progress(String id, long processed, long total) {
-        // A task that has left RUNNING ignores stale progress reports.
-        jdbc.update(
-                "UPDATE transfer_task SET processed_count = GREATEST(processed_count, ?), "
-                        + "total_count = GREATEST(total_count, ?), updated_at = ? "
-                        + "WHERE id = ? AND status = 'RUNNING' AND deleted = FALSE",
-                processed,
-                total,
-                LocalDateTime.now(clock),
-                id);
-    }
-
-    @Override
-    public void succeed(String id, String file) {
+    public void succeed(Execution execution, String file) {
         LocalDateTime now = LocalDateTime.now(clock);
         if (jdbc.update(
                         "UPDATE transfer_task SET status = 'SUCCEEDED', result_file_id = ?, finished_at = ?, "
-                                + "error_message = NULL, updated_at = ? WHERE id = ? AND status = 'RUNNING' "
-                                + "AND deleted = FALSE",
+                                + "error_message = NULL, updated_at = ? WHERE id = ? AND queue_task_id = ?"
+                                + " AND execution_generation = ? AND execution_epoch = ? AND status = 'RUNNING'"
+                                + " AND deleted = FALSE",
                         file,
                         now,
                         now,
-                        id)
+                        execution.id(),
+                        execution.queueId(),
+                        execution.generation(),
+                        execution.epoch())
                 != 1) {
             throw new CommonException(TransferResultCodeEnum.TRANSFER_TASK_IS_NO_LONGER_RUNNING);
         }
     }
 
     @Override
-    public boolean fail(String id, String message) {
+    public void fail(Execution execution, String message) {
         LocalDateTime now = LocalDateTime.now(clock);
-        return jdbc.update(
+        if (jdbc.update(
                         "UPDATE transfer_task SET status = 'FAILED', error_message = ?, finished_at = ?, updated_at ="
-                                + " ? WHERE id = ? AND status = 'RUNNING' AND deleted = FALSE",
+                                + " ? WHERE id = ? AND queue_task_id = ? AND execution_generation = ?"
+                                + " AND execution_epoch = ? AND status = 'RUNNING' AND deleted = FALSE",
                         message,
                         now,
                         now,
-                        id)
-                == 1;
+                        execution.id(),
+                        execution.queueId(),
+                        execution.generation(),
+                        execution.epoch())
+                != 1) {
+            throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
+        }
     }
 
     @Override

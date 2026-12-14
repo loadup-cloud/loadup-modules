@@ -40,7 +40,11 @@ public interface TransferGateway {
 
     Map<String, String> options(String id);
 
-    record Execution(String id, String queueId, long generation, String checkpoint) {}
+    record Execution(String id, String queueId, long generation, long epoch, TransferStatus status, String checkpoint) {
+        public Execution claimed() {
+            return new Execution(id, queueId, generation, epoch + 1, TransferStatus.RUNNING, checkpoint);
+        }
+    }
 
     void bind(String id, long generation, String queueId);
 
@@ -48,23 +52,25 @@ public interface TransferGateway {
 
     List<Execution> stalled(LocalDateTime before, int limit);
 
-    void checkpoint(String id, String cursor);
+    /** Claims a QUEUED execution and returns its immutable RUNNING identity. */
+    Execution start(Execution execution);
 
-    boolean review(String id, String reason);
+    /** Takes over a RUNNING execution with a fresh epoch and returns the new identity. */
+    Execution resumeChunk(Execution execution);
+
+    void checkpoint(Execution execution, String cursor);
+
+    void review(Execution execution, String reason);
 
     void checked(Execution execution);
 
-    void resumeChunk(String id);
-
     void resolve(String id, long generation, String actor, String evidence, boolean completed);
 
-    boolean start(String id);
+    void progress(Execution execution, long processed, long total);
 
-    void progress(String id, long processed, long total);
+    void succeed(Execution execution, String resultFileId);
 
-    void succeed(String id, String resultFileId);
-
-    boolean fail(String id, String message);
+    void fail(Execution execution, String message);
 
     boolean requeue(String id);
 }

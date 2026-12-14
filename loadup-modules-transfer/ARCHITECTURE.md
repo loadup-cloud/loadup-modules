@@ -31,6 +31,21 @@ stateDiagram-v2
 扫描器按上次检查时间轮转等待归档批次，按任务状态和本次检查的源文件 ID 执行条件更新。
 更换源文件时，File 归档登记或文件引用与 Transfer 更新在同一事务提交。旧源文件的扫描结果无法改变更换后的任务。
 
-TransferExecutionHandler 通过 GuardedTaskHandler 接收当前租约。登记队列与业务写入共享事务。进度、分片和终态先锁队列并检查有效租约，再锁业务记录并比对队列 ID。显式重试和下一分片重新登记代次。旧队列不能提交新代次结果。
+TransferExecutionHandler 通过 GuardedTaskHandler 接收当前租约。登记队列与业务写入共享事务。每次领取先 `guard.lock()`，再锁定业务行，校验
+`queue_task_id` 与当前租约一致且状态为 `QUEUED`/`RUNNING`；不满足时幂等退出，不产生任何业务写入。领取成功（`start` 领取新代次，或
+`resumeChunk` 接管中断的分片执行）会自增 `execution_epoch`，并以领取时的 `(id, queue_task_id, execution_generation, execution_epoch,
+RUNNING)` 作为本次不可变执行身份，与任务一并进入后续流程。
 
-可恢复分片只在受保护事务执行本地写与游标更新。整文件导入一旦中断，保留源引用并交由超级管理员登记核对结论，按任务与代次审计。终态与引用释放同事务，文件传输在事务外。超过五分钟未更新且队列缺失或失败的记录由定时核对处理。
+Worker 路径的进度、分片游标、成功、失败和 review 等后续写入必须先 `guard.lock()` 再锁定业务行，并同时按原 `id`、`queue_task_id`、
+`execution_generation`、`execution_epoch` 与领取时状态做条件更新：运行写入要求 `RUNNING`，review 允许领取时的 `QUEUED` 或
+`RUNNING`。身份失配或影响行数不为 1 时抛任务状态冲突异常，`succeed` 沿用原有的“任务不再运行”异常；旧 worker 不得继续写进度、提交分片、
+登记终态、清理结果文件或发起 review。分片在本地写之前与写之后各复核一次身份。`resumeChunk` 仅在同一队列、同一代次且仍为 `RUNNING` 的原
+epoch 上接管并再次自增 epoch，旧 epoch 的写入随即全部失效。review 允许 `queue_task_id` 为空以处理租约失联；显式重试和下一分片重新登记
+代次，旧队列不能提交新代次结果。
+
+可恢复分片只在受保护事务执行本地写与游标更新。整文件导入一旦中断，保留源引用并交由超级管理员登记核对结论，按任务与代次审计。终态与引用释放同事务，文件传输在事务外。超过五分钟未更新且队列缺失或失败的记录由定时核对处理；定时核对不持有任务租约 guard，只重新锁定业务行：队列仍存活时仅刷新核对时间，否则在行仍与快照一致时标记 review。
+
+## 保护条件与未验证范围
+
+- Worker 的保护条件依赖数据库行锁与条件更新：领取、进度、分片提交和终态写入均在事务内先锁队列再锁业务行，所有写入都携带领取时的执行身份；定时核对不持有 guard，不属于该写入路径。
+- 本轮只做静态审查：新增单元测试与 Testcontainers 集成测试均未执行，PostgreSQL/MySQL 双库也未经实测。

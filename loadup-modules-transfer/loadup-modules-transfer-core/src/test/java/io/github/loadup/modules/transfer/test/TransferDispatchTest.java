@@ -18,7 +18,8 @@ package io.github.loadup.modules.transfer.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.anyBoolean;
+import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
@@ -41,6 +42,7 @@ import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
 import io.github.loadup.modules.transfer.app.converter.TransferDTOConverter;
 import io.github.loadup.modules.transfer.app.service.TransferTaskService;
 import io.github.loadup.modules.transfer.client.spi.ChunkedImportHandler;
+import io.github.loadup.modules.transfer.client.spi.TransferContext;
 import io.github.loadup.modules.transfer.client.spi.TransferHandler;
 import io.github.loadup.modules.transfer.domain.gateway.TransferGateway;
 import io.github.loadup.modules.transfer.domain.model.TransferKind;
@@ -81,6 +83,30 @@ class TransferDispatchTest {
                 null);
     }
 
+    private static TransferTask runningImport(long generation) {
+        return new TransferTask(
+                "task",
+                "owner",
+                TransferKind.IMPORT,
+                "test",
+                "source",
+                null,
+                TransferStatus.RUNNING,
+                0,
+                0,
+                null,
+                LocalDateTime.now(),
+                null,
+                null,
+                generation,
+                null);
+    }
+
+    private static TransferGateway.Execution execution(
+            long generation, long epoch, TransferStatus status, String checkpoint) {
+        return new TransferGateway.Execution("task", "queue", generation, epoch, status, checkpoint);
+    }
+
     @Test
     void queuedRetryDoesNotReattachFilesOrDispatchAgain() {
         var gateway = mock(TransferGateway.class);
@@ -109,7 +135,7 @@ class TransferDispatchTest {
     @Test
     void staleDeliveryCannotStartNewGeneration() throws Exception {
         var gateway = mock(TransferGateway.class);
-        when(gateway.lockExecution("task")).thenReturn(new TransferGateway.Execution("task", "new", 2, null));
+        when(gateway.lockExecution("task")).thenReturn(execution(2, 0, TransferStatus.QUEUED, null));
         var event = mock(TaskExecution.class);
         when(event.id()).thenReturn("old");
         when(event.payload()).thenReturn("task");
@@ -125,7 +151,7 @@ class TransferDispatchTest {
                 null,
                 mock(TaskTemplate.class));
         service.execute(event, () -> {});
-        verify(gateway, never()).start(anyString());
+        verify(gateway, never()).start(any());
         assertThatThrownBy(() -> service.execute(event, () -> {
                     throw new IllegalStateException("lost");
                 }))
@@ -149,14 +175,15 @@ class TransferDispatchTest {
         var event = mock(TaskExecution.class);
         when(event.id()).thenReturn("queue");
         when(event.payload()).thenReturn("task");
-        when(gateway.lockExecution("task")).thenReturn(new TransferGateway.Execution("task", "queue", 1, null));
+        when(gateway.lockExecution("task")).thenReturn(execution(1, 0, TransferStatus.RUNNING, null));
         var running = mock(TransferTask.class);
         when(running.status()).thenReturn(TransferStatus.RUNNING);
         when(running.kind()).thenReturn(TransferKind.EXPORT);
         when(gateway.find("task")).thenReturn(Optional.of(running));
         service.execute(event, () -> {});
-        verify(gateway).review("task", "Previous worker interrupted during file processing");
-        verify(gateway, never()).start(anyString());
+        verify(gateway)
+                .review(any(TransferGateway.Execution.class), eq("Previous worker interrupted during file processing"));
+        verify(gateway, never()).start(any());
         assertThatThrownBy(() -> service.resolve("task", 1, "owner", false, "reference", false))
                 .isInstanceOf(CommonException.class);
     }
@@ -181,6 +208,64 @@ class TransferDispatchTest {
                 null,
                 mock(TaskTemplate.class));
         service.reconcile();
+    }
+
+    @Test
+    void reconcileTreatsMissingQueueAsLostWithoutLookupAndContinuesCandidates() {
+        var gateway = mock(TransferGateway.class);
+        var queue = mock(TaskTemplate.class);
+        var properties = new TransferTaskProperties();
+        var missing = new TransferGateway.Execution("missing", null, 1, 0, TransferStatus.QUEUED, null);
+        var next = new TransferGateway.Execution("next", "queue", 1, 0, TransferStatus.QUEUED, null);
+        when(gateway.stalled(any(), eq(properties.getDispatchBatchSize()))).thenReturn(List.of(missing, next));
+        when(gateway.lockExecution("missing")).thenReturn(missing);
+        when(queue.find("queue")).thenReturn(Optional.empty());
+        when(gateway.lockExecution("next")).thenReturn(next);
+        var service = new TransferTaskService(
+                gateway,
+                mock(FileResourceFacade.class),
+                List.of(),
+                properties,
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "id",
+                mock(PlatformTransactionManager.class),
+                null,
+                queue);
+
+        service.reconcile();
+
+        verify(queue, never()).find((String) null);
+        verify(queue).find("queue");
+        verify(gateway).review(missing, "Queue unavailable or exhausted");
+        verify(gateway).review(next, "Queue unavailable or exhausted");
+    }
+
+    @Test
+    void reconcileSkipsReviewWhenTheCandidateEpochChanged() {
+        var gateway = mock(TransferGateway.class);
+        var queue = mock(TaskTemplate.class);
+        var properties = new TransferTaskProperties();
+        var candidate = new TransferGateway.Execution("task", "queue", 1, 0, TransferStatus.QUEUED, null);
+        var advanced = new TransferGateway.Execution("task", "queue", 1, 1, TransferStatus.QUEUED, null);
+        when(gateway.stalled(any(), eq(properties.getDispatchBatchSize()))).thenReturn(List.of(candidate));
+        when(queue.find("queue")).thenReturn(Optional.empty());
+        when(gateway.lockExecution("task")).thenReturn(advanced);
+        var service = new TransferTaskService(
+                gateway,
+                mock(FileResourceFacade.class),
+                List.of(),
+                properties,
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "id",
+                mock(PlatformTransactionManager.class),
+                null,
+                queue);
+
+        service.reconcile();
+
+        verify(gateway, never()).review(any(), any());
     }
 
     @Test
@@ -271,14 +356,14 @@ class TransferDispatchTest {
         verify(gateway).recordSourceCheck("task", "token", TransferStatus.WAITING_SOURCE);
         service.reconcile();
         verify(gateway).recordSourceCheck("task", "token", TransferStatus.SOURCE_FAILED);
-        verify(gateway, never()).start(anyString());
+        verify(gateway, never()).start(any());
 
         service.reconcile();
         var order = inOrder(gateway);
         order.verify(gateway).recordSourceCheck("task", "token", TransferStatus.QUEUED);
         order.verify(gateway).bind("task", 1, "queue");
         verify(queue).submit(TaskSubmission.immediate("transfer.execute", "task:1", "task"));
-        verify(gateway, never()).start(anyString());
+        verify(gateway, never()).start(any());
     }
 
     @Test
@@ -343,24 +428,12 @@ class TransferDispatchTest {
         var write = mock(Runnable.class);
         when(handler.kind()).thenReturn(IMPORT);
         when(handler.key()).thenReturn("test");
-        var task = new TransferTask(
-                "task",
-                "owner",
-                TransferKind.IMPORT,
-                "test",
-                "source",
-                null,
-                TransferStatus.RUNNING,
-                0,
-                0,
-                null,
-                LocalDateTime.now(),
-                null,
-                null,
-                1,
-                null);
+        var task = runningImport(1);
+        var initial = execution(1, 0, TransferStatus.RUNNING, "first");
+        var claimed = execution(1, 1, TransferStatus.RUNNING, "first");
         when(gateway.find("task")).thenReturn(Optional.of(task));
-        when(gateway.lockExecution("task")).thenReturn(new TransferGateway.Execution("task", "queue", 1, "first"));
+        when(gateway.lockExecution("task")).thenReturn(initial, claimed);
+        when(gateway.resumeChunk(any())).thenReturn(claimed);
         when(files.download("source", "owner", false))
                 .thenReturn(new FileDownload("source", InputStream.nullInputStream(), 0));
         when(handler.prepare(any(), any(), eq("first"))).thenReturn(new ChunkedImportHandler.Chunk("second", write));
@@ -381,11 +454,148 @@ class TransferDispatchTest {
         when(event.payload()).thenReturn("task");
         service.execute(event, () -> {});
         var order = inOrder(gateway, write, queue);
-        order.verify(gateway).resumeChunk("task");
+        order.verify(gateway).resumeChunk(initial);
         order.verify(write).run();
-        order.verify(gateway).checkpoint("task", "second");
+        order.verify(gateway).checkpoint(claimed, "second");
         order.verify(queue).submit(any());
         order.verify(gateway).bind("task", 2, "next");
+        verify(gateway, never()).succeed(any(), any());
+    }
+
+    @Test
+    void epochChangeAfterTakeoverBlocksTheChunkWrite() throws Exception {
+        var gateway = mock(TransferGateway.class);
+        var files = mock(FileResourceFacade.class);
+        var handler = mock(ChunkedImportHandler.class);
+        var write = mock(Runnable.class);
+        when(handler.kind()).thenReturn(IMPORT);
+        when(handler.key()).thenReturn("test");
+        var task = runningImport(1);
+        var initial = execution(1, 0, TransferStatus.RUNNING, "first");
+        var claimed = execution(1, 1, TransferStatus.RUNNING, "first");
+        var takenOver = execution(1, 2, TransferStatus.RUNNING, "first");
+        when(gateway.find("task")).thenReturn(Optional.of(task));
+        when(gateway.lockExecution("task")).thenReturn(initial, claimed, takenOver);
+        when(gateway.resumeChunk(any())).thenReturn(claimed);
+        when(files.download("source", "owner", false))
+                .thenReturn(new FileDownload("source", InputStream.nullInputStream(), 0));
+        when(handler.prepare(any(), any(), eq("first"))).thenReturn(new ChunkedImportHandler.Chunk("second", write));
+        var service = new TransferTaskService(
+                gateway,
+                files,
+                List.of(handler),
+                new TransferTaskProperties(),
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "task",
+                mock(PlatformTransactionManager.class),
+                null,
+                mock(TaskTemplate.class));
+        var event = mock(TaskExecution.class);
+        when(event.id()).thenReturn("queue");
+        when(event.payload()).thenReturn("task");
+
+        assertThatThrownBy(() -> service.execute(event, () -> {})).isInstanceOf(CommonException.class);
+        verify(write, never()).run();
+        verify(gateway, never()).checkpoint(any(), any());
+        verify(gateway, never()).succeed(any(), any());
+        verify(gateway, never()).review(any(), any());
+    }
+
+    @Test
+    void generationChangeBlocksTerminalSideEffects() throws Exception {
+        var gateway = mock(TransferGateway.class);
+        var files = mock(FileResourceFacade.class);
+        var handler = mock(TransferHandler.class);
+        when(handler.kind()).thenReturn(IMPORT);
+        when(handler.key()).thenReturn("test");
+        var task = new TransferTask(
+                "task",
+                "owner",
+                TransferKind.IMPORT,
+                "test",
+                "source",
+                null,
+                TransferStatus.QUEUED,
+                0,
+                0,
+                null,
+                LocalDateTime.now(),
+                null,
+                null,
+                0L,
+                null);
+        var initial = execution(0, 0, TransferStatus.QUEUED, null);
+        var claimed = execution(0, 1, TransferStatus.RUNNING, null);
+        var nextGeneration = execution(1, 1, TransferStatus.RUNNING, null);
+        when(gateway.find("task")).thenReturn(Optional.of(task));
+        when(gateway.lockExecution("task")).thenReturn(initial, nextGeneration);
+        when(gateway.start(any())).thenReturn(claimed);
+        when(gateway.options("task")).thenReturn(Map.of());
+        when(files.download("source", "owner", false))
+                .thenReturn(new FileDownload("source", InputStream.nullInputStream(), 0));
+        var service = new TransferTaskService(
+                gateway,
+                files,
+                List.of(handler),
+                new TransferTaskProperties(),
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "task-id",
+                mock(PlatformTransactionManager.class),
+                null,
+                mock(TaskTemplate.class));
+        var event = mock(TaskExecution.class);
+        when(event.id()).thenReturn("queue");
+        when(event.payload()).thenReturn("task");
+
+        assertThatThrownBy(() -> service.execute(event, () -> {})).isInstanceOf(CommonException.class);
+        verify(gateway, never()).succeed(any(), any());
+        verify(gateway, never()).review(any(), any());
+        verify(gateway, never()).fail(any(), any());
+        verify(files, never()).detach(any(), any(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    void statusChangeRejectsProgressFromTheClaimedWorker() throws Exception {
+        var gateway = mock(TransferGateway.class);
+        var files = mock(FileResourceFacade.class);
+        var handler = mock(ChunkedImportHandler.class);
+        var write = mock(Runnable.class);
+        when(handler.kind()).thenReturn(IMPORT);
+        when(handler.key()).thenReturn("test");
+        var task = runningImport(1);
+        var initial = execution(1, 0, TransferStatus.RUNNING, "first");
+        var claimed = execution(1, 1, TransferStatus.RUNNING, "first");
+        var checkpointed = execution(1, 1, TransferStatus.QUEUED, "second");
+        when(gateway.find("task")).thenReturn(Optional.of(task));
+        when(gateway.lockExecution("task")).thenReturn(initial, claimed, checkpointed);
+        when(gateway.resumeChunk(any())).thenReturn(claimed);
+        when(files.download("source", "owner", false))
+                .thenReturn(new FileDownload("source", InputStream.nullInputStream(), 0));
+        when(handler.prepare(any(), any(), eq("first"))).thenAnswer(invocation -> {
+            ((TransferContext) invocation.getArgument(0)).report(1, 1);
+            return new ChunkedImportHandler.Chunk("second", write);
+        });
+        var service = new TransferTaskService(
+                gateway,
+                files,
+                List.of(handler),
+                new TransferTaskProperties(),
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "task",
+                mock(PlatformTransactionManager.class),
+                null,
+                mock(TaskTemplate.class));
+        var event = mock(TaskExecution.class);
+        when(event.id()).thenReturn("queue");
+        when(event.payload()).thenReturn("task");
+
+        assertThatThrownBy(() -> service.execute(event, () -> {})).isInstanceOf(CommonException.class);
+        verify(gateway, never()).progress(any(), anyLong(), anyLong());
+        verify(write, never()).run();
+        verify(gateway, never()).checkpoint(any(), any());
         verify(gateway, never()).succeed(any(), any());
     }
 
@@ -417,10 +627,14 @@ class TransferDispatchTest {
                 null,
                 0L,
                 null);
+        var initial = execution(0, 0, TransferStatus.QUEUED, null);
+        var claimed = execution(0, 1, TransferStatus.RUNNING, null);
         when(gateway.find("task")).thenReturn(Optional.of(task));
-        when(gateway.start("task")).thenReturn(true);
+        when(gateway.lockExecution("task")).thenReturn(initial, claimed);
+        when(gateway.start(any())).thenReturn(claimed);
         when(gateway.options("task")).thenReturn(Map.of());
-        when(gateway.fail("task", "Task processing failed")).thenReturn(true);
+        when(files.download("source", "owner", false))
+                .thenReturn(new FileDownload("source", InputStream.nullInputStream(), 0));
         doThrow(new IllegalStateException("Detach failed"))
                 .when(files)
                 .detach("source", "owner", false, "transfer-task", "task");
@@ -439,10 +653,10 @@ class TransferDispatchTest {
         var event = mock(TaskExecution.class);
         when(event.payload()).thenReturn("task");
         when(event.id()).thenReturn("queue");
-        when(gateway.lockExecution("task")).thenReturn(new TransferGateway.Execution("task", "queue", 1, null));
         service.execute(event, () -> {});
         verify(manager).rollback(success);
-        verify(gateway).review("task", "Import interrupted; verify committed records");
+        verify(gateway)
+                .review(any(TransferGateway.Execution.class), eq("Import interrupted; verify committed records"));
         verify(manager).commit(failure);
     }
 }
