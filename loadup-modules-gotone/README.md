@@ -51,8 +51,8 @@ Push 提交每个账号实际签发的设备令牌。同一请求可为一个设
 ## 调用
 
 跨模块从业务提交后的后台任务调用 `GotoneFacade.submit(source, senderId, command)`。服务间使用
-`POST /api/internal/v1/gotone/submit`，要求 SERVICE JWT 及 `gotone:submit` scope。使用
-`GET /api/internal/v1/gotone/requests/{id}` 查询本来源的投递，要求 `gotone:status` scope。
+`POST /api/internal/v1/gotone/submit`，要求 SERVICE JWT 及 `gotone:submit` 权限。使用
+`GET /api/internal/v1/gotone/requests/{id}` 查询本来源的投递，要求 `gotone:status` 权限。
 
 ```json
 {

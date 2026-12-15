@@ -6,7 +6,7 @@ Web 模块按用途注册两个 Controller，均委托给 client Facade。
 
 `GotoneWebAutoConfiguration` 在 Web 开关启用时，仅当 `GotoneFacade` 存在才注册提交控制器。`GotoneSubmissionController` 基路径
 `/internal/v1/gotone`，校验 JWT 的 `principal_type=SERVICE` 且 `service_id` 与 subject 一致。提交和状态路由分别要求
-`SCOPE_gotone:submit` 与 `SCOPE_gotone:status`。服务身份被转为 `service:<id>` 作为请求来源。
+资源服务器 `permissions` 声明映射的 `gotone:submit` 与 `gotone:status` authority。服务身份被转为 `service:<id>` 作为请求来源。
 
 ## 管理入口
 

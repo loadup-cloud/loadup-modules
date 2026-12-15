@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskDispatcher;
@@ -27,11 +29,13 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider;
+import io.github.loadup.modules.gotone.app.integration.GotoneProvider.Outcome;
 import io.github.loadup.modules.gotone.app.port.GotoneConfigurationPort.Binding;
 import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.app.service.GotoneDeliveryHandler;
 import io.github.loadup.modules.gotone.app.service.InboxDeliveryHandler;
+import io.github.loadup.modules.gotone.app.service.PushDeliveryHandler;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Receipt;
@@ -44,6 +48,7 @@ import io.github.loadup.modules.gotone.client.facade.GotoneFacade;
 import io.github.loadup.modules.gotone.client.facade.GotoneOperations;
 import io.github.loadup.modules.inbox.client.facade.InboxFacade;
 import io.github.loadup.modules.inbox.client.facade.InboxReceiver;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +60,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -105,6 +112,9 @@ class GotoneDeliveryIT {
     InboxDeliveryHandler inboxHandler;
 
     @Autowired
+    PushDeliveryHandler pushHandler;
+
+    @Autowired
     List<GotoneDeliveryHandler> handlers;
 
     @MockitoSpyBean
@@ -112,6 +122,12 @@ class GotoneDeliveryIT {
 
     @Autowired
     PlatformTransactionManager transactions;
+
+    @Autowired
+    ProviderGates gates;
+
+    @Autowired
+    Clock clock;
 
     private static Account account(Channel channel, Map<String, String> settings, int priority) {
         return new Account(
@@ -190,6 +206,89 @@ class GotoneDeliveryIT {
         assertThat(operations.routes()).contains(restored);
         assertThat(operations.smsBindings())
                 .contains(binding, new SmsBinding(code, 3, account, "template-1", null, variables));
+    }
+
+    @Test
+    void configRevisionChangeKeepsExistingSnapshotAndRendersNewRevisionForNextRequest() {
+        String code = "config-change";
+        operations.publish(
+                new Route(
+                        code,
+                        "Config",
+                        null,
+                        true,
+                        0,
+                        List.of("orderNo"),
+                        List.of(new Template(
+                                Channel.IN_APP,
+                                Map.of(
+                                        "category", "ORDER",
+                                        "title", "First ${orderNo}",
+                                        "body", "First body")))),
+                "admin");
+        String firstRecipient = "config-recipient-1";
+        String secondRecipient = "config-recipient-2";
+        var firstSubmit = new Submit(
+                code,
+                "key-1",
+                Map.of("orderNo", "1"),
+                Map.of(Channel.IN_APP, List.of(Target.address(firstRecipient))),
+                null);
+        var firstReceipt = gotone.submit("config-source", null, firstSubmit);
+        assertThat(firstReceipt.revision()).isEqualTo(1);
+
+        operations.publish(
+                new Route(
+                        code,
+                        "Config",
+                        null,
+                        true,
+                        1,
+                        List.of("orderNo"),
+                        List.of(new Template(
+                                Channel.IN_APP,
+                                Map.of(
+                                        "category", "ORDER",
+                                        "title", "Second ${orderNo}",
+                                        "body", "Second body")))),
+                "admin");
+        var secondReceipt = gotone.submit(
+                "config-source",
+                null,
+                new Submit(
+                        code,
+                        "key-2",
+                        Map.of("orderNo", "2"),
+                        Map.of(Channel.IN_APP, List.of(Target.address(secondRecipient))),
+                        null));
+        assertThat(secondReceipt.revision()).isEqualTo(2);
+        assertThat(gotone.submit("config-source", null, firstSubmit)).isEqualTo(firstReceipt);
+
+        String firstDelivery = gotone.status("config-source", firstReceipt.requestId())
+                .deliveries()
+                .getFirst()
+                .id();
+        String secondDelivery = gotone.status("config-source", secondReceipt.requestId())
+                .deliveries()
+                .getFirst()
+                .id();
+        assertThat(jdbc.queryForObject(
+                        "SELECT snapshot FROM gotone_delivery WHERE id = ?", String.class, firstDelivery))
+                .contains("First 1")
+                .doesNotContain("Second");
+        assertThat(jdbc.queryForObject(
+                        "SELECT snapshot FROM gotone_delivery WHERE id = ?", String.class, secondDelivery))
+                .contains("Second 2")
+                .doesNotContain("First");
+
+        deliverInbox(firstDelivery, "config-task-1");
+        deliverInbox(secondDelivery, "config-task-2");
+        assertThat(jdbc.queryForObject(
+                        "SELECT title FROM inbox_message WHERE recipient_id = ?", String.class, firstRecipient))
+                .isEqualTo("First 1");
+        assertThat(jdbc.queryForObject(
+                        "SELECT title FROM inbox_message WHERE recipient_id = ?", String.class, secondRecipient))
+                .isEqualTo("Second 2");
     }
 
     @Test
@@ -289,7 +388,11 @@ class GotoneDeliveryIT {
             assertThat(second.get(20, TimeUnit.SECONDS)).isEqualTo(receipt);
         }
         assertThat(receipt.targetCount()).isEqualTo(7);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM loadup_task", Integer.class))
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM loadup_task WHERE biz_id IN "
+                                + "(SELECT id FROM gotone_delivery WHERE request_id = ?)",
+                        Integer.class,
+                        receipt.requestId()))
                 .isEqualTo(7);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM inbox_message", Integer.class))
                 .isZero();
@@ -362,12 +465,229 @@ class GotoneDeliveryIT {
         assertThatThrownBy(() -> gotone.status("other", receipt.requestId())).isInstanceOf(CommonException.class);
     }
 
+    @Test
+    void rowLockSerializesDeliveryClaimBeforeProviderInvocation() throws Exception {
+        String suffix = "lock-push";
+        String accountCode = suffix + "-account";
+        String appId = suffix + "-app";
+        configurePushRoute(suffix, accountCode, appId);
+        Receipt receipt = submitPush(suffix, "lock-key", appId, null);
+        String deliveryId = deliveryId(suffix, receipt);
+        var rowLocked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var holder = executor.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.queryForObject("SELECT id FROM gotone_delivery WHERE id = ? FOR UPDATE", String.class, deliveryId);
+                rowLocked.countDown();
+                try {
+                    if (!release.await(15, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Test did not release the row lock");
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(exception);
+                }
+            }));
+            assertThat(rowLocked.await(5, TimeUnit.SECONDS)).isTrue();
+            var handled = executor.submit(() -> pushHandler.handle(pushTask(deliveryId, suffix + "-task")));
+            awaitCondition(() -> jdbc.queryForObject(
+                            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                                    + "AND query ILIKE '%gotone_delivery%'",
+                            Integer.class)
+                    > 0);
+            assertThat(gates.calls(accountCode)).isZero();
+            release.countDown();
+            holder.get(5, TimeUnit.SECONDS);
+            handled.get(5, TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+        }
+        assertThat(gates.calls(accountCode)).isOne();
+        assertDelivery(suffix, receipt, "SENT", "SENT", null, "controlled-id");
+    }
+
+    @Test
+    void providerIgnoringInterruptIsTimedOutAtDeliveryDeadlineAndLateWriteIsIgnored() throws Exception {
+        String suffix = "timeout-push";
+        String accountCode = suffix + "-account";
+        String appId = suffix + "-app";
+        configurePushRoute(suffix, accountCode, appId);
+        ProviderGates.Gate gate = gates.register(accountCode, true, Outcome.sent("late-sent"));
+        Receipt receipt =
+                submitPush(suffix, "timeout-key", appId, clock.instant().plusMillis(1500));
+        String deliveryId = deliveryId(suffix, receipt);
+        long startedAt = System.nanoTime();
+        try {
+            pushHandler.handle(pushTask(deliveryId, suffix + "-task"));
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+            assertThat(elapsedMillis).isLessThan(5000);
+            assertThat(gate.entered.await(1, TimeUnit.SECONDS)).isTrue();
+            assertThat(gate.interrupted.await(1, TimeUnit.SECONDS)).isTrue();
+            assertThat(gates.calls(accountCode)).isOne();
+            assertDelivery(suffix, receipt, "UNKNOWN", "UNKNOWN", "DELIVERY_DEADLINE", null);
+        } finally {
+            gate.release.countDown();
+            gates.remove(accountCode);
+        }
+        verify(deliveryStore, timeout(5000)).finish(deliveryId, 1, "SENT", null, "late-sent");
+        assertDelivery(suffix, receipt, "UNKNOWN", "UNKNOWN", "DELIVERY_DEADLINE", null);
+    }
+
+    @Test
+    void takeoverMarksLostWorkerUnknownAndRejectsStaleSuccessWriteback() throws Exception {
+        String suffix = "stale-push";
+        String accountCode = suffix + "-account";
+        String appId = suffix + "-app";
+        configurePushRoute(suffix, accountCode, appId);
+        ProviderGates.Gate gate = gates.register(accountCode, false, Outcome.sent("late-sent"));
+        Receipt receipt = submitPush(suffix, "stale-key", appId, null);
+        String deliveryId = deliveryId(suffix, receipt);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> pushHandler.handle(pushTask(deliveryId, suffix + "-first")));
+            assertThat(gate.entered.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(jdbc.queryForObject("SELECT status FROM gotone_delivery WHERE id = ?", String.class, deliveryId))
+                    .isEqualTo("SENDING");
+
+            pushHandler.handle(pushTask(deliveryId, suffix + "-second"));
+
+            assertDelivery(suffix, receipt, "UNKNOWN", "UNKNOWN", "WORKER_LOST", null);
+            gate.release.countDown();
+            first.get(5, TimeUnit.SECONDS);
+        } finally {
+            gate.release.countDown();
+            gates.remove(accountCode);
+        }
+        verify(deliveryStore, timeout(5000)).finish(deliveryId, 1, "SENT", null, "late-sent");
+        assertThat(gates.calls(accountCode)).isOne();
+        assertDelivery(suffix, receipt, "UNKNOWN", "UNKNOWN", "WORKER_LOST", null);
+    }
+
+    private void configurePushRoute(String suffix, String accountCode, String appId) {
+        operations.saveAccount(new Account(
+                accountCode,
+                Channel.PUSH,
+                "controlled",
+                true,
+                1,
+                "env:GOTONE_SECRET_TEST",
+                1000,
+                2000,
+                0,
+                Map.of("platform", "ANDROID", "appId", appId)));
+        operations.publish(
+                new Route(
+                        suffix + "-route",
+                        "Push " + suffix,
+                        null,
+                        true,
+                        0,
+                        List.of(),
+                        List.of(new Template(Channel.PUSH, Map.of("title", "Notice", "body", "Body")))),
+                "admin");
+    }
+
+    private Receipt submitPush(String suffix, String key, String appId, Instant expiresAt) {
+        return gotone.submit(
+                suffix,
+                null,
+                new Submit(
+                        suffix + "-route",
+                        key,
+                        Map.of(),
+                        Map.of(Channel.PUSH, List.of(new Target("token-" + suffix, "ANDROID", appId, null))),
+                        expiresAt));
+    }
+
+    private void deliverInbox(String deliveryId, String taskId) {
+        inboxHandler.handle(new TaskExecution(
+                taskId,
+                TaskSubmission.immediate(inboxHandler.taskType(), deliveryId, deliveryId),
+                clock.instant(),
+                null));
+    }
+
+    private String deliveryId(String source, Receipt receipt) {
+        return gotone.status(source, receipt.requestId())
+                .deliveries()
+                .getFirst()
+                .id();
+    }
+
+    private TaskExecution pushTask(String deliveryId, String taskId) {
+        return new TaskExecution(
+                taskId, TaskSubmission.immediate(pushHandler.taskType(), deliveryId, deliveryId), Instant.now(), null);
+    }
+
+    private void assertDelivery(
+            String source,
+            Receipt receipt,
+            String deliveryStatus,
+            String attemptStatus,
+            String reason,
+            String remoteId) {
+        var delivery = gotone.status(source, receipt.requestId()).deliveries().getFirst();
+        assertThat(delivery.status()).isEqualTo(deliveryStatus);
+        assertThat(delivery.attempts()).singleElement().satisfies(attempt -> {
+            assertThat(attempt.status()).isEqualTo(attemptStatus);
+            assertThat(attempt.reason()).isEqualTo(reason);
+            assertThat(attempt.remoteId()).isEqualTo(remoteId);
+        });
+    }
+
+    private static void awaitCondition(BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("Condition was not satisfied before timeout");
+            }
+            Thread.sleep(10);
+        }
+    }
+
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     static class Application {
         @Bean
+        ProviderGates providerGates() {
+            return new ProviderGates();
+        }
+
+        @Bean
         SendLog sendLog() {
             return new SendLog();
+        }
+
+        @Bean
+        GotoneProvider controlledPushFixture(ProviderGates gates) {
+            return new GotoneProvider() {
+                @Override
+                public String code() {
+                    return "controlled";
+                }
+
+                @Override
+                public Channel channel() {
+                    return Channel.PUSH;
+                }
+
+                @Override
+                public Set<String> settings() {
+                    return Set.of("platform", "appId");
+                }
+
+                @Override
+                public boolean valid(Account account) {
+                    return true;
+                }
+
+                @Override
+                public Outcome send(Account account, String secret, Work work, Binding binding) {
+                    String accountCode = account.accountCode();
+                    gates.recordCall(accountCode);
+                    ProviderGates.Gate gate = gates.gate(accountCode);
+                    return gate == null ? Outcome.sent("controlled-id") : gate.await();
+                }
+            };
         }
 
         @Bean
@@ -437,6 +757,65 @@ class GotoneDeliveryIT {
                     return Outcome.sent("fixture-id");
                 }
             };
+        }
+    }
+
+    static final class ProviderGates {
+        private final Map<String, Gate> gates = new ConcurrentHashMap<>();
+        private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
+
+        Gate register(String accountCode, boolean ignoreInterrupt, Outcome result) {
+            Gate gate = new Gate(ignoreInterrupt, result);
+            gates.put(accountCode, gate);
+            return gate;
+        }
+
+        void remove(String accountCode) {
+            gates.remove(accountCode);
+        }
+
+        Gate gate(String accountCode) {
+            return gates.get(accountCode);
+        }
+
+        void recordCall(String accountCode) {
+            calls.computeIfAbsent(accountCode, key -> new AtomicInteger()).incrementAndGet();
+        }
+
+        int calls(String accountCode) {
+            AtomicInteger count = calls.get(accountCode);
+            return count == null ? 0 : count.get();
+        }
+
+        static final class Gate {
+            final CountDownLatch entered = new CountDownLatch(1);
+            final CountDownLatch release = new CountDownLatch(1);
+            final CountDownLatch interrupted = new CountDownLatch(1);
+            private final boolean ignoreInterrupt;
+            private final Outcome result;
+
+            Gate(boolean ignoreInterrupt, Outcome result) {
+                this.ignoreInterrupt = ignoreInterrupt;
+                this.result = result;
+            }
+
+            Outcome await() {
+                entered.countDown();
+                while (true) {
+                    try {
+                        if (release.await(30, TimeUnit.SECONDS)) {
+                            return result;
+                        }
+                        throw new IllegalStateException("Fixture provider gate timed out");
+                    } catch (InterruptedException exception) {
+                        interrupted.countDown();
+                        if (!ignoreInterrupt) {
+                            Thread.currentThread().interrupt();
+                            return Outcome.unknown("FIXTURE_INTERRUPTED");
+                        }
+                    }
+                }
+            }
         }
     }
 
