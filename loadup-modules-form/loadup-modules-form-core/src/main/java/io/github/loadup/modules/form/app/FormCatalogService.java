@@ -42,8 +42,8 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
-@Transactional
 /** Form catalog backed by the form store. */
+@Transactional
 public class FormCatalogService implements FormCatalog {
     private final FormStore store;
     private final IdGenerator ids;
