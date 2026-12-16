@@ -23,8 +23,11 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.task.JdbcTaskRepository;
 import io.github.loadup.components.task.TaskDispatcher;
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskProperties;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
@@ -62,6 +65,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -122,6 +126,15 @@ class GotoneDeliveryIT {
 
     @Autowired
     PlatformTransactionManager transactions;
+
+    @Autowired
+    DataSource dataSource;
+
+    @Autowired
+    TaskProperties taskProperties;
+
+    @Autowired
+    IdGenerator idGenerator;
 
     @Autowired
     ProviderGates gates;
@@ -560,6 +573,41 @@ class GotoneDeliveryIT {
         verify(deliveryStore, timeout(5000)).finish(deliveryId, 1, "SENT", null, "late-sent");
         assertThat(gates.calls(accountCode)).isOne();
         assertDelivery(suffix, receipt, "UNKNOWN", "UNKNOWN", "WORKER_LOST", null);
+    }
+
+    @Test
+    void concurrentDispatchersClaimEachGotoneDeliveryOnce() throws Exception {
+        jdbc.update("DELETE FROM loadup_task WHERE task_type LIKE 'gotone.deliver.%'");
+        String suffix = "multi-dispatch";
+        String accountCode = suffix + "-account";
+        String appId = suffix + "-app";
+        configurePushRoute(suffix, accountCode, appId);
+        ProviderGates.Gate gate = gates.register(accountCode, false, Outcome.sent("multi-id"));
+        Receipt receipt = submitPush(suffix, "multi-key", appId, null);
+        String deliveryId = deliveryId(suffix, receipt);
+        var secondRepository = new JdbcTaskRepository(dataSource, transactions, taskProperties, idGenerator);
+        var secondDispatcher = new TaskDispatcher(secondRepository, taskProperties, List.of(pushHandler), null);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(dispatcher::execute);
+            assertThat(gate.entered.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(jdbc.queryForObject("SELECT status FROM loadup_task WHERE biz_id = ?", String.class, deliveryId))
+                    .isEqualTo("RUNNING");
+            secondDispatcher.execute();
+            assertThat(gates.calls(accountCode)).isOne();
+            assertThat(jdbc.queryForObject("SELECT status FROM gotone_delivery WHERE id = ?", String.class, deliveryId))
+                    .isEqualTo("SENDING");
+            gate.release.countDown();
+            first.get(5, TimeUnit.SECONDS);
+        } finally {
+            gate.release.countDown();
+            gates.remove(accountCode);
+        }
+        assertThat(gates.calls(accountCode)).isOne();
+        assertDelivery(suffix, receipt, "SENT", "SENT", null, "multi-id");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loadup_task WHERE biz_id = ?", Integer.class, deliveryId))
+                .isZero();
+        secondDispatcher.execute();
+        assertThat(gates.calls(accountCode)).isOne();
     }
 
     private void configurePushRoute(String suffix, String accountCode, String appId) {
