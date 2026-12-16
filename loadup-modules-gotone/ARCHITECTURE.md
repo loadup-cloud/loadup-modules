@@ -45,7 +45,7 @@ Webhook 限定在原目标账号，SMS 和 Email 可以重新选择账号。响�
 2026-12-15 在隔离 PostgreSQL 空库验证两个宿主装配：Boot `local` 使用本地 KMS/DFS，管理员登录并发布路由后由运营提交 IN_APP，
 投递达到 `SENT` 且 `inbox_message` 写入 1 条；NotificationCenter 使用本地 JWKS 与 RS256 管理员/服务令牌，管理员发布路由，
 SERVICE 令牌凭 `permissions` 的 `gotone:submit` 与 `gotone:status` 提交并查询至 `SENT`，`inbox_message` 写入 1 条。
-2026-12-16 在同一 PostgreSQL 隔离库新增 `concurrentDispatchersClaimEachGotoneDeliveryOnce`，使用两个独立 `JdbcTaskRepository` 与 `TaskDispatcher` 实例竞争同一 Gotone 任务：首个实例持有 RUNNING 领取并阻塞在供应商调用期间，第二实例不重复领取或调用供应商，释放后仅产生一次 SENT 回执并删除队列任务，`GotoneDeliveryIT` 8 个集成用例通过。仍未覆盖真实外部供应商网络中断、多进程部署下调度竞争及远程 CI。
+2026-12-16 在同一 PostgreSQL 隔离库新增 `concurrentDispatchersClaimEachGotoneDeliveryOnce`，使用两个独立 `JdbcTaskRepository` 与 `TaskDispatcher` 实例竞争同一 Gotone 任务：首个实例持有 RUNNING 领取并阻塞在供应商调用期间，第二实例不重复领取或调用供应商，释放后仅产生一次 SENT 回执并删除队列任务，`GotoneDeliveryIT` 8 个集成用例通过。另以本地回环 `HttpServer` 对 `GotoneHttp` 执行真实传输回归，覆盖 HTTP 200/400/429/503 分类、不跟随 302、连接拒绝、响应前断开、读取超时和 1 MiB 响应上限均映射安全结果；该回归使用本地回环合成端点，不等同于真实外部供应商网络中断。仍未覆盖真实外部供应商网络中断、多进程部署下调度竞争及远程 CI。
 
 HTTP 渠道共享由 Spring 管理的传输客户端，按连接超时复用连接，以 1 MiB 为响应解析上限。
 请求和投递截止时间、供应商结果分类及重试仍由渠道与投递处理器管理。
