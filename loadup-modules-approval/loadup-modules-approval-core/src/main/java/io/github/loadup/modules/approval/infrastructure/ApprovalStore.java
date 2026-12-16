@@ -29,6 +29,9 @@ import static io.github.loadup.modules.approval.client.Approval.Step;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
+import io.github.loadup.modules.approval.domain.ApprovalRepository;
+import io.github.loadup.modules.approval.domain.ApprovalRepository.Receipt;
+import io.github.loadup.modules.approval.domain.ApprovalRepository.Record;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -45,7 +48,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /** JDBC store for approval definitions, instances, and delivery state. */
-public final class ApprovalStore {
+public final class ApprovalStore implements ApprovalRepository {
     private static final String INSTANCES = """
         SELECT i.*, d.version FROM approval_instance i JOIN approval_definition d ON d.id = i.definition_id
         """;
@@ -66,6 +69,7 @@ public final class ApprovalStore {
                 : lockRow + "ON CONFLICT (app_code, flow_key) DO UPDATE SET flow_key = EXCLUDED.flow_key";
     }
 
+    @Override
     public String nextId() {
         return ids.generate();
     }
@@ -74,14 +78,17 @@ public final class ApprovalStore {
         return jdbc.sql(statement).params(Arrays.asList(parameters));
     }
 
+    @Override
     public String json(Object value) {
         return json.writeValueAsString(value);
     }
 
+    @Override
     public <T> T read(String value, Class<T> type) {
         return json.readValue(value, type);
     }
 
+    @Override
     public String hash(Object value) {
         try {
             return HexFormat.of()
@@ -92,10 +99,12 @@ public final class ApprovalStore {
         }
     }
 
+    @Override
     public void lockFlow(String app, String flow) {
         template.update(lockFlowSql, app, flow);
     }
 
+    @Override
     public boolean insertDraft(String id, String app, String flow, Spec spec, String actor) {
         return JdbcInsert.ifAbsent(
                         template,
@@ -117,6 +126,7 @@ public final class ApprovalStore {
                 != 0;
     }
 
+    @Override
     public void updateDraft(String id, Spec spec, String actor) {
         sql("""
                 UPDATE approval_definition SET name = ?, spec_jsonb = ?, spec_hash = ?,
@@ -124,6 +134,7 @@ public final class ApprovalStore {
                 """, spec.name(), json(spec), hash(spec), actor, id).update();
     }
 
+    @Override
     public void publishDefinition(String id, String app, String flow, String actor) {
         sql("""
                 UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
@@ -136,6 +147,7 @@ public final class ApprovalStore {
                 """, actor, actor, id).update();
     }
 
+    @Override
     public void retireDefinition(String id, String actor) {
         sql("""
                 UPDATE approval_definition SET status = 'RETIRED', retired_by = ?, retired_at = now(),
@@ -143,6 +155,7 @@ public final class ApprovalStore {
                 """, actor, actor, id).update();
     }
 
+    @Override
     public Optional<String> businessContentHash(String app, String flow, Business business) {
         return sql("""
                 SELECT content_hash FROM approval_instance WHERE app_code = ? AND flow_key = ?
@@ -152,6 +165,7 @@ public final class ApprovalStore {
                 .optional();
     }
 
+    @Override
     public boolean createInstance(
             String id, Definition definition, String actor, Start command, String key, String digest) {
         Business business = command.business();
@@ -179,6 +193,7 @@ public final class ApprovalStore {
                 != 0;
     }
 
+    @Override
     public void insertSteps(String instanceId, List<Step> steps) {
         int order = 0;
         for (Step step : steps) {
@@ -203,6 +218,7 @@ public final class ApprovalStore {
         }
     }
 
+    @Override
     public void assignUser(String stepId, String userId) {
         sql(
                         "UPDATE approval_instance_step SET assignee_user_id = ?, assignee_role_id = NULL WHERE id = ?",
@@ -211,17 +227,20 @@ public final class ApprovalStore {
                 .update();
     }
 
+    @Override
     public void completeStep(String stepId, Status status, String actor) {
         sql("""
                 UPDATE approval_instance_step SET status = ?, completed_at = now(), completed_by = ? WHERE id = ?
                 """, status.name(), actor, stepId).update();
     }
 
+    @Override
     public void activateStep(String stepId) {
         sql("UPDATE approval_instance_step SET status = 'PENDING', activated_at = now() WHERE id = ?", stepId)
                 .update();
     }
 
+    @Override
     public void cancelOpenSteps(String instanceId) {
         sql("""
                 UPDATE approval_instance_step SET status = 'CANCELLED', completed_at = now()
@@ -229,6 +248,7 @@ public final class ApprovalStore {
                 """, instanceId).update();
     }
 
+    @Override
     public void advanceInstance(String instanceId, Status status, boolean terminal) {
         sql("""
                 UPDATE approval_instance SET status = ?, revision = revision + 1,
@@ -236,16 +256,19 @@ public final class ApprovalStore {
                 """, status.name(), terminal, instanceId).update();
     }
 
+    @Override
     public void bindDeliveryTask(String instanceId, String taskId) {
         sql("UPDATE approval_instance SET delivery_task_id = ? WHERE id = ?", taskId, instanceId)
                 .update();
     }
 
+    @Override
     public void markDelivered(String instanceId) {
         sql("UPDATE approval_instance SET delivered_at = now() WHERE id = ? AND delivered_at IS NULL", instanceId)
                 .update();
     }
 
+    @Override
     public void appendAction(
             Instance result,
             String actor,
@@ -289,6 +312,7 @@ public final class ApprovalStore {
                 read(rs.getString("spec_jsonb"), Spec.class));
     }
 
+    @Override
     public List<Definition> definitions(String app, int offset, int limit) {
         return sql("""
             SELECT * FROM approval_definition WHERE app_code = ?
@@ -296,12 +320,14 @@ public final class ApprovalStore {
             """, app, limit, offset).query(this::definition).list();
     }
 
+    @Override
     public Optional<Definition> definition(String app, String id) {
         return sql("SELECT * FROM approval_definition WHERE app_code = ? AND id = ?", app, id)
                 .query(this::definition)
                 .optional();
     }
 
+    @Override
     public Optional<Definition> active(String app, String flow) {
         return sql(
                         "SELECT * FROM approval_definition WHERE app_code = ? AND flow_key = ? AND status = 'ACTIVE'",
@@ -311,6 +337,7 @@ public final class ApprovalStore {
                 .optional();
     }
 
+    @Override
     public int nextDefinitionVersion(String app, String flow) {
         return sql(
                         "SELECT COALESCE(MAX(version), 0) + 1 FROM approval_definition WHERE app_code = ? AND flow_key"
@@ -352,18 +379,21 @@ public final class ApprovalStore {
                 time(rs, "delivered_at"));
     }
 
+    @Override
     public Optional<Record> instance(String app, String id, boolean lock) {
         return sql(INSTANCES + " WHERE i.app_code = ? AND i.id = ?" + (lock ? " FOR UPDATE OF i" : ""), app, id)
                 .query(this::instance)
                 .optional();
     }
 
+    @Override
     public Optional<Record> byStartKey(String app, String key) {
         return sql(INSTANCES + " WHERE i.app_code = ? AND i.start_key = ?", app, key)
                 .query(this::instance)
                 .optional();
     }
 
+    @Override
     public List<Instance> instances(String app, String subject, boolean readAll, int offset, int limit) {
         return sql(INSTANCES + """
              WHERE i.app_code = ? AND (? OR i.applicant_id = ?)
@@ -373,6 +403,7 @@ public final class ApprovalStore {
                 .toList();
     }
 
+    @Override
     public List<String> pendingIds(String app, String userId, List<String> roles, int offset, int limit) {
         return jdbc.sql("""
             SELECT i.id FROM approval_instance i JOIN approval_instance_step s ON s.instance_id = i.id
@@ -401,12 +432,14 @@ public final class ApprovalStore {
                 time(rs, "completed_at"));
     }
 
+    @Override
     public List<Step> steps(String id) {
         return sql("SELECT * FROM approval_instance_step WHERE instance_id = ? ORDER BY step_order", id)
                 .query(this::step)
                 .list();
     }
 
+    @Override
     public Optional<String> stepInstance(String app, String stepId) {
         return sql("""
             SELECT i.id FROM approval_instance i JOIN approval_instance_step s ON i.id = s.instance_id
@@ -414,6 +447,7 @@ public final class ApprovalStore {
             """, app, stepId).query(String.class).optional();
     }
 
+    @Override
     public Optional<Receipt> receipt(String id, String key) {
         return sql("SELECT * FROM approval_action WHERE instance_id = ? AND command_key = ?", id, key)
                 .query((rs, row) -> new Receipt(
@@ -423,6 +457,7 @@ public final class ApprovalStore {
                 .optional();
     }
 
+    @Override
     public List<Action> actions(String id) {
         return sql("SELECT * FROM approval_action WHERE instance_id = ? ORDER BY result_revision", id)
                 .query((rs, row) -> new Action(
@@ -436,25 +471,4 @@ public final class ApprovalStore {
                         time(rs, "occurred_at")))
                 .list();
     }
-
-    /**
-     * Stored approval instance row.
-     *
-     * @param instance approval instance
-     * @param definitionId definition identifier
-     * @param requestHash digest of the original start request
-     * @param deliveryTaskId outcome delivery task identifier
-     * @param deliveredAt outcome delivery time, or {@code null} while pending
-     */
-    public record Record(
-            Instance instance, String definitionId, String requestHash, String deliveryTaskId, Instant deliveredAt) {}
-
-    /**
-     * Idempotent mutation receipt.
-     *
-     * @param actor actor user identifier
-     * @param hash request digest
-     * @param result resulting approval instance
-     */
-    public record Receipt(String actor, String hash, Instance result) {}
 }

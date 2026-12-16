@@ -75,7 +75,7 @@ UPMS 重新校验及授权撤销存储。
 `upms-web` 的独立 Controller 从认证主体取得 actor，不接受客户端指定调用者；静态方法授权与 app 中最新角色/资源范围校验同时存在。purpose
 为枚举，audit SPI 不接受任何敏感原文。审计模块是 web 的 optional 依赖，app/domain 无 audit 横向依赖；默认桥接仅在
 AuditFacade 存在时装配，并以 REQUIRES_NEW 事务确保成功提交后才能返回。当前 web 的 Maven optional 依赖为
-audit-core，自动配置还引用其 AuditAutoConfiguration；app/domain 不直接依赖审计模块。缺少 recorder 时普通查询继续可用，明文请求失败。
+audit-client，自动配置通过 afterName 保持在 AuditAutoConfiguration 之后；app/domain 不直接依赖审计模块。缺少 recorder 时普通查询继续可用，明文请求失败。
 
 普通输出不因角色权限变成明文；明文 DTO 的 toString 只输出 ID，且响应不可缓存。调用方仍须避免记录 HTTP body、DTO JSON
 或敏感字段异常。首版未提供通用明文导出，导出处理器须显式执行展示脱敏。

@@ -19,7 +19,7 @@ import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.modules.approval.client.Approval.Outcome;
 import io.github.loadup.modules.approval.client.ApprovalOutcomeHandler;
-import io.github.loadup.modules.approval.infrastructure.ApprovalStore;
+import io.github.loadup.modules.approval.domain.ApprovalRepository;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -29,14 +29,14 @@ import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 
 final class ApprovalDelivery implements TaskHandler {
-    private final ApprovalStore store;
+    private final ApprovalRepository store;
     private final ObjectProvider<ApprovalOutcomeHandler> receivers;
     private final ApprovalProperties properties;
     private final HttpClient http =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     ApprovalDelivery(
-            ApprovalStore store, ObjectProvider<ApprovalOutcomeHandler> receivers, ApprovalProperties properties) {
+            ApprovalRepository store, ObjectProvider<ApprovalOutcomeHandler> receivers, ApprovalProperties properties) {
         this.store = store;
         this.receivers = receivers;
         this.properties = properties;

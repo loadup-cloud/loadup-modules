@@ -19,6 +19,7 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.form.client.FormCatalog;
 import io.github.loadup.modules.form.client.FormRuntime;
+import io.github.loadup.modules.form.domain.FormRepository;
 import io.github.loadup.modules.form.infrastructure.FormStore;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -45,14 +46,14 @@ public class FormAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    FormCatalog formCatalog(FormStore store, IdGenerator ids) {
+    FormCatalog formCatalog(FormRepository store, IdGenerator ids) {
         return new FormCatalogService(store, ids);
     }
 
     @Bean
     @ConditionalOnMissingBean
     FormRuntime formRuntime(
-            FormStore store,
+            FormRepository store,
             IdGenerator ids,
             ObjectProvider<FileUploadFacade> uploads,
             PlatformTransactionManager transactionManager) {

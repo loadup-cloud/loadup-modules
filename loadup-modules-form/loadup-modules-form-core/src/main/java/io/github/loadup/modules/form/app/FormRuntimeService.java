@@ -46,8 +46,8 @@ import io.github.loadup.modules.form.client.FormDefinitions.Origin;
 import io.github.loadup.modules.form.client.FormDefinitions.Release;
 import io.github.loadup.modules.form.client.FormException;
 import io.github.loadup.modules.form.client.FormRuntime;
-import io.github.loadup.modules.form.infrastructure.FormStore;
-import io.github.loadup.modules.form.infrastructure.FormStore.Instance;
+import io.github.loadup.modules.form.domain.FormRepository;
+import io.github.loadup.modules.form.domain.FormRepository.Instance;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -64,13 +64,13 @@ import tools.jackson.databind.JsonNode;
 /** Form runtime backed by the form store. */
 public class FormRuntimeService implements FormRuntime {
     private static final String FORM_ATTACHMENT = "form-instance";
-    private final FormStore store;
+    private final FormRepository store;
     private final IdGenerator ids;
     private final ObjectProvider<FileUploadFacade> uploads;
     private final TransactionOperations transactions;
 
     public FormRuntimeService(
-            FormStore store,
+            FormRepository store,
             IdGenerator ids,
             ObjectProvider<FileUploadFacade> uploads,
             TransactionOperations transactions) {

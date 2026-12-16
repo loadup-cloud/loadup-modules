@@ -54,8 +54,8 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.approval.client.ApprovalDirectory;
 import io.github.loadup.modules.approval.client.ApprovalFacade;
-import io.github.loadup.modules.approval.infrastructure.ApprovalStore;
-import io.github.loadup.modules.approval.infrastructure.ApprovalStore.Record;
+import io.github.loadup.modules.approval.domain.ApprovalRepository;
+import io.github.loadup.modules.approval.domain.ApprovalRepository.Record;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -69,7 +69,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 final class ApprovalService implements ApprovalFacade {
     static final String OUTCOME_TASK = "approval.outcome";
 
-    private final ApprovalStore store;
+    private final ApprovalRepository store;
     private final ApprovalDirectory directory;
     private final TaskTemplate tasks;
     private final TransactionTemplate tx;
@@ -78,7 +78,7 @@ final class ApprovalService implements ApprovalFacade {
     private final ApprovalReminder reminder;
 
     ApprovalService(
-            ApprovalStore store,
+            ApprovalRepository store,
             ApprovalDirectory directory,
             TaskTemplate tasks,
             TransactionTemplate tx,

@@ -23,7 +23,7 @@ import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
-import io.github.loadup.modules.approval.infrastructure.ApprovalStore;
+import io.github.loadup.modules.approval.domain.ApprovalRepository;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
 import io.github.loadup.modules.gotone.client.Gotone.Submit;
 import io.github.loadup.modules.gotone.client.Gotone.Target;
@@ -33,12 +33,12 @@ import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 
 final class ApprovalReminder implements TaskHandler {
-    private final ApprovalStore store;
+    private final ApprovalRepository store;
     private final ObjectProvider<TaskTemplate> tasks;
     private final ObjectProvider<GotoneFacade> notifications;
 
     ApprovalReminder(
-            ApprovalStore store, ObjectProvider<TaskTemplate> tasks, ObjectProvider<GotoneFacade> notifications) {
+            ApprovalRepository store, ObjectProvider<TaskTemplate> tasks, ObjectProvider<GotoneFacade> notifications) {
         this.store = store;
         this.tasks = tasks;
         this.notifications = notifications;

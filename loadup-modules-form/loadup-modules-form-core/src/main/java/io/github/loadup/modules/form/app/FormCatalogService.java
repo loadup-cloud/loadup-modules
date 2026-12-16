@@ -36,7 +36,7 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.form.client.FormCatalog;
 import io.github.loadup.modules.form.client.FormException;
 import io.github.loadup.modules.form.domain.FormCompiler;
-import io.github.loadup.modules.form.infrastructure.FormStore;
+import io.github.loadup.modules.form.domain.FormRepository;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -45,11 +45,11 @@ import org.springframework.transaction.annotation.Transactional;
 /** Form catalog backed by the form store. */
 @Transactional
 public class FormCatalogService implements FormCatalog {
-    private final FormStore store;
+    private final FormRepository store;
     private final IdGenerator ids;
     private final FormCompiler compiler = new FormCompiler();
 
-    public FormCatalogService(FormStore store, IdGenerator ids) {
+    public FormCatalogService(FormRepository store, IdGenerator ids) {
         this.store = store;
         this.ids = ids;
     }

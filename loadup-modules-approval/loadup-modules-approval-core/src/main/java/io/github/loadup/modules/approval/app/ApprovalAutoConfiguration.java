@@ -22,6 +22,7 @@ import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.approval.client.ApprovalDirectory;
 import io.github.loadup.modules.approval.client.ApprovalFacade;
 import io.github.loadup.modules.approval.client.ApprovalOutcomeHandler;
+import io.github.loadup.modules.approval.domain.ApprovalRepository;
 import io.github.loadup.modules.approval.infrastructure.ApprovalStore;
 import io.github.loadup.modules.approval.infrastructure.UpmsApprovalDirectory;
 import io.github.loadup.modules.gotone.client.facade.GotoneFacade;
@@ -66,7 +67,7 @@ public class ApprovalAutoConfiguration {
     @ConditionalOnMissingBean(ApprovalFacade.class)
     @ConditionalOnBean(ApprovalDirectory.class)
     ApprovalFacade approvalFacade(
-            ApprovalStore store,
+            ApprovalRepository store,
             ApprovalDirectory directory,
             TaskTemplate tasks,
             PlatformTransactionManager transactionManager,
@@ -76,13 +77,13 @@ public class ApprovalAutoConfiguration {
 
     @Bean
     ApprovalReminder approvalReminder(
-            ApprovalStore store, ObjectProvider<TaskTemplate> tasks, ObjectProvider<GotoneFacade> notifications) {
+            ApprovalRepository store, ObjectProvider<TaskTemplate> tasks, ObjectProvider<GotoneFacade> notifications) {
         return new ApprovalReminder(store, tasks, notifications);
     }
 
     @Bean
     TaskHandler approvalOutcomeTask(
-            ApprovalStore store, ObjectProvider<ApprovalOutcomeHandler> handlers, ApprovalProperties properties) {
+            ApprovalRepository store, ObjectProvider<ApprovalOutcomeHandler> handlers, ApprovalProperties properties) {
         return new ApprovalDelivery(store, handlers, properties);
     }
 }

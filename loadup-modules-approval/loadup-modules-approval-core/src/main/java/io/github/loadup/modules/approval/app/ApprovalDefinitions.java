@@ -29,17 +29,17 @@ import static io.github.loadup.modules.approval.client.ApprovalException.Code.AP
 import static io.github.loadup.modules.approval.client.ApprovalException.Code.APPROVAL_NOT_FOUND;
 import static io.github.loadup.modules.approval.client.ApprovalException.Code.APPROVAL_STALE;
 
-import io.github.loadup.modules.approval.infrastructure.ApprovalStore;
+import io.github.loadup.modules.approval.domain.ApprovalRepository;
 import java.util.List;
 import java.util.function.Consumer;
 import org.springframework.transaction.support.TransactionTemplate;
 
 final class ApprovalDefinitions {
-    private final ApprovalStore store;
+    private final ApprovalRepository store;
     private final ApprovalRules rules;
     private final TransactionTemplate tx;
 
-    ApprovalDefinitions(ApprovalStore store, ApprovalRules rules, TransactionTemplate tx) {
+    ApprovalDefinitions(ApprovalRepository store, ApprovalRules rules, TransactionTemplate tx) {
         this.store = store;
         this.rules = rules;
         this.tx = tx;

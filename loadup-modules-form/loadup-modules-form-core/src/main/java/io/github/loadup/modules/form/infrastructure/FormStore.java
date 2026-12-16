@@ -26,6 +26,9 @@ import static io.github.loadup.modules.form.client.FormDefinitions.Version;
 
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.modules.form.client.FormInstances.Value;
+import io.github.loadup.modules.form.domain.FormRepository;
+import io.github.loadup.modules.form.domain.FormRepository.Identity;
+import io.github.loadup.modules.form.domain.FormRepository.Instance;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -43,7 +46,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** JDBC store for form definitions, releases, and instances. */
-public final class FormStore {
+public final class FormStore implements FormRepository {
     private final JdbcTemplate template;
     private final JdbcClient jdbc;
     private final JsonMapper json;
@@ -63,6 +66,7 @@ public final class FormStore {
         }
     }
 
+    @Override
     public Identity fieldIdentity(String id, String namespace, Field field, boolean systemOwned) {
         JdbcInsert.ifAbsent(
                 template,
@@ -93,6 +97,7 @@ public final class FormStore {
                 .single();
     }
 
+    @Override
     public void insertField(String id, String fieldId, int version, Field field) {
         JdbcInsert.ifAbsent(
                 template,
@@ -105,6 +110,7 @@ public final class FormStore {
                         .update());
     }
 
+    @Override
     public FieldVersion fieldVersion(String fieldId, int version) {
         return jdbc.sql("""
             SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
@@ -112,6 +118,7 @@ public final class FormStore {
             """).params(fieldId, version).query(this::field).single();
     }
 
+    @Override
     public Optional<FieldVersion> field(String namespace, String id) {
         return jdbc.sql("""
             SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
@@ -119,6 +126,7 @@ public final class FormStore {
             """).params(namespace, id).query(this::field).optional();
     }
 
+    @Override
     public List<FieldVersion> fields(String namespace, String prefix, int offset, int limit) {
         return jdbc.sql("""
             SELECT v.*, f.namespace, f.system_owned FROM form_field_version v
@@ -140,6 +148,7 @@ public final class FormStore {
                 json.readValue(rs.getString("definition"), Field.class));
     }
 
+    @Override
     public boolean insertDefinition(String namespace, Kind kind, Version<?> version) {
         return JdbcInsert.ifAbsent(
                         template,
@@ -159,6 +168,7 @@ public final class FormStore {
                 == 1;
     }
 
+    @Override
     public <T> Optional<Version<T>> definition(String namespace, Kind kind, String id, Class<T> type, boolean lock) {
         String sql = "SELECT * FROM form_definition_version WHERE namespace = ? AND kind = ? AND id = ?";
         return jdbc.sql(lock ? sql + " FOR UPDATE" : sql)
@@ -167,6 +177,7 @@ public final class FormStore {
                 .optional();
     }
 
+    @Override
     public <T> Optional<Version<T>> definition(
             String namespace, Kind kind, String code, int version, Class<T> type, boolean lock) {
         String sql = """
@@ -178,6 +189,7 @@ public final class FormStore {
                 .optional();
     }
 
+    @Override
     public <T> List<Version<T>> definitions(String namespace, Kind kind, Class<T> type, int offset, int limit) {
         return jdbc.sql("""
             SELECT * FROM form_definition_version WHERE namespace = ? AND kind = ?
@@ -198,18 +210,21 @@ public final class FormStore {
                 json.readValue(rs.getString("definition"), type));
     }
 
+    @Override
     public void saveDefinition(String id, Object definition) {
         jdbc.sql("UPDATE form_definition_version SET definition = ?, row_version = row_version + 1 WHERE id = ?")
                 .params(json.writeValueAsString(definition), id)
                 .update();
     }
 
+    @Override
     public void setStatus(String id, Status status) {
         jdbc.sql("UPDATE form_definition_version SET status = ?, row_version = row_version + 1 WHERE id = ?")
                 .params(status.name(), id)
                 .update();
     }
 
+    @Override
     public void insertRelease(Release release) {
         String snapshot = json.writeValueAsString(release);
         jdbc.sql("INSERT INTO form_release (id, template_version_id, snapshot, schema_hash) VALUES (?, ?, ?, ?)")
@@ -217,6 +232,7 @@ public final class FormStore {
                 .update();
     }
 
+    @Override
     public Optional<Release> releaseForTemplate(String templateVersionId) {
         return jdbc.sql("SELECT snapshot, schema_hash FROM form_release WHERE template_version_id = ?")
                 .param(templateVersionId)
@@ -224,6 +240,7 @@ public final class FormStore {
                 .optional();
     }
 
+    @Override
     public Optional<Release> release(String namespace, String id, boolean publishedOnly) {
         String sql = """
             SELECT r.snapshot, r.schema_hash FROM form_release r JOIN form_definition_version t
@@ -243,6 +260,7 @@ public final class FormStore {
         return json.readValue(snapshot, Release.class);
     }
 
+    @Override
     public boolean insertInstance(String namespace, String actor, String id, String releaseId, String requestKey) {
         return JdbcInsert.ifAbsent(
                         template,
@@ -256,6 +274,7 @@ public final class FormStore {
                 == 1;
     }
 
+    @Override
     public Optional<Instance> byStartKey(String namespace, String actor, String key) {
         return jdbc.sql("SELECT * FROM form_instance WHERE namespace = ? AND actor = ? AND start_key = ? FOR SHARE")
                 .params(namespace, actor, key)
@@ -263,6 +282,7 @@ public final class FormStore {
                 .optional();
     }
 
+    @Override
     public Optional<Instance> instance(String namespace, String actor, String id, boolean lock) {
         String sql = "SELECT * FROM form_instance WHERE namespace = ? AND actor = ? AND id = ?";
         return jdbc.sql(lock ? sql + " FOR UPDATE" : sql)
@@ -276,6 +296,7 @@ public final class FormStore {
                 rs.getString("id"), rs.getString("release_id"), rs.getLong("row_version"), rs.getString("submit_key"));
     }
 
+    @Override
     public Set<String> selectedItems(String instanceId) {
         return Set.copyOf(jdbc.sql("SELECT item_key FROM form_instance_item WHERE instance_id = ?")
                 .param(instanceId)
@@ -283,6 +304,7 @@ public final class FormStore {
                 .list());
     }
 
+    @Override
     public Map<String, Map<String, Value>> values(String instanceId) {
         Map<String, Map<String, Value>> values = new LinkedHashMap<>();
         jdbc.sql("""
@@ -306,6 +328,7 @@ public final class FormStore {
         return Map.copyOf(values);
     }
 
+    @Override
     public void replaceSelection(String id, Set<String> selected) {
         jdbc.sql("DELETE FROM form_instance_value WHERE instance_id = ?")
                 .param(id)
@@ -320,6 +343,7 @@ public final class FormStore {
         }
     }
 
+    @Override
     public void insertValue(String id, String item, String fieldVersionId, JsonNode value, Origin origin) {
         jdbc.sql("""
             INSERT INTO form_instance_value (instance_id, item_key, field_version_id, value_json, value_origin)
@@ -329,6 +353,7 @@ public final class FormStore {
                 .update();
     }
 
+    @Override
     public void advanceInstance(String id, String submitKey) {
         if (submitKey == null) {
             jdbc.sql("UPDATE form_instance SET row_version = row_version + 1 WHERE id = ?")
@@ -341,27 +366,4 @@ public final class FormStore {
                 """).params(submitKey, id).update();
         }
     }
-
-    /**
-     * Field identity recorded for a form instance.
-     *
-     * @param id field version identifier
-     * @param type value type
-     * @param multiple whether multiple values are allowed
-     * @param valueSetCode value set code
-     * @param unit unit of measure
-     * @param systemOwned whether the field is system-owned
-     */
-    public record Identity(
-            String id, ValueType type, boolean multiple, String valueSetCode, String unit, boolean systemOwned) {}
-
-    /**
-     * Stored form instance row.
-     *
-     * @param id instance identifier
-     * @param releaseId release identifier
-     * @param rowVersion current row version
-     * @param submitKey idempotency key of the submission
-     */
-    public record Instance(String id, String releaseId, long rowVersion, String submitKey) {}
 }
