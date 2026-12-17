@@ -21,7 +21,7 @@ import io.github.loadup.modules.upms.infrastructure.dataobject.PermissionDO;
 import org.mapstruct.Mapper;
 
 /** Maps permission data objects to and from the domain model. */
-@Mapper(config = LoadUpMapStructConfig.class, uses = AuditMappingSupport.class)
+@Mapper(config = LoadUpMapStructConfig.class)
 public interface PermissionConverter {
     PermissionDO toDataObject(Permission permission);
 

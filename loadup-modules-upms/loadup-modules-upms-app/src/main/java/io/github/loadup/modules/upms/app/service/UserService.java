@@ -127,7 +127,6 @@ public class UserService implements UserFacade {
         user.setCredentialsNonExpired(true);
         user.setEmailVerified(false);
         user.setMobileVerified(false);
-        user.setDeleted(false);
         user.setLoginFailCount(0);
         user.setRemark(command.getRemark());
         user.setCreatedBy(command.getCreatedBy());

@@ -14,7 +14,7 @@ CREATE TABLE form_field
 CREATE TABLE form_field_version
 (
     id         VARCHAR(64) PRIMARY KEY,
-    field_id   VARCHAR(64) NOT NULL REFERENCES form_field (id),
+    field_id   VARCHAR(64) NOT NULL,
     version_no INTEGER     NOT NULL CHECK (version_no > 0),
     definition TEXT        NOT NULL,
     CONSTRAINT uk_form_field_version UNIQUE (field_id, version_no)
@@ -36,7 +36,7 @@ CREATE TABLE form_definition_version
 CREATE TABLE form_release
 (
     id                  VARCHAR(64) PRIMARY KEY,
-    template_version_id VARCHAR(64) NOT NULL UNIQUE REFERENCES form_definition_version (id),
+    template_version_id VARCHAR(64) NOT NULL UNIQUE,
     snapshot            TEXT        NOT NULL,
     schema_hash         CHAR(64)    NOT NULL,
     published_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -45,7 +45,7 @@ CREATE TABLE form_release
 CREATE TABLE form_instance
 (
     id           VARCHAR(64) PRIMARY KEY,
-    release_id   VARCHAR(64)  NOT NULL REFERENCES form_release (id),
+    release_id   VARCHAR(64)  NOT NULL,
     namespace    VARCHAR(64)  NOT NULL,
     actor        VARCHAR(256) NOT NULL,
     start_key    VARCHAR(128) NOT NULL,
@@ -59,7 +59,7 @@ CREATE TABLE form_instance
 
 CREATE TABLE form_instance_item
 (
-    instance_id VARCHAR(64)  NOT NULL REFERENCES form_instance (id),
+    instance_id VARCHAR(64)  NOT NULL,
     item_key    VARCHAR(128) NOT NULL,
     PRIMARY KEY (instance_id, item_key)
 );
@@ -68,9 +68,8 @@ CREATE TABLE form_instance_value
 (
     instance_id      VARCHAR(64)  NOT NULL,
     item_key         VARCHAR(128) NOT NULL,
-    field_version_id VARCHAR(64)  NOT NULL REFERENCES form_field_version (id),
+    field_version_id VARCHAR(64)  NOT NULL,
     value_json       TEXT         NOT NULL,
     value_origin     VARCHAR(24)  NOT NULL,
-    PRIMARY KEY (instance_id, item_key, field_version_id),
-    FOREIGN KEY (instance_id, item_key) REFERENCES form_instance_item (instance_id, item_key)
+    PRIMARY KEY (instance_id, item_key, field_version_id)
 );

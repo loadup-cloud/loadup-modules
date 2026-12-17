@@ -9,7 +9,6 @@
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS upms_department
 (
-    active_key SMALLINT GENERATED ALWAYS AS (CASE WHEN deleted = FALSE THEN 1 END) STORED,
     id             VARCHAR(64)  NOT NULL,
 
     parent_id      VARCHAR(64)           DEFAULT '0',
@@ -26,10 +25,9 @@ CREATE TABLE IF NOT EXISTS upms_department
     created_at     TIMESTAMP(6) NOT NULL,
     updated_by     VARCHAR(64),
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE UNIQUE INDEX uk_upms_department_dept_code_active ON upms_department (dept_code, active_key);
+CREATE UNIQUE INDEX uk_upms_department_dept_code ON upms_department (dept_code);
 CREATE INDEX idx_dept_parent_id ON upms_department (parent_id);
 
 CREATE INDEX idx_dept_status ON upms_department (status);
@@ -39,7 +37,6 @@ CREATE INDEX idx_dept_status ON upms_department (status);
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS upms_user
 (
-    active_key SMALLINT GENERATED ALWAYS AS (CASE WHEN deleted = FALSE THEN 1 END) STORED,
     id                      VARCHAR(64)  NOT NULL,
 
     username                VARCHAR(50)  NOT NULL,
@@ -68,12 +65,11 @@ CREATE TABLE IF NOT EXISTS upms_user
     created_at              TIMESTAMP(6) NOT NULL,
     updated_by              VARCHAR(64),
     updated_at              TIMESTAMP(6) NOT NULL,
-    deleted                 BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE UNIQUE INDEX uk_upms_user_username_active ON upms_user (username, active_key);
-CREATE UNIQUE INDEX uk_upms_user_email_active ON upms_user (email, active_key);
-CREATE UNIQUE INDEX uk_upms_user_mobile_active ON upms_user (mobile, active_key);
+CREATE UNIQUE INDEX uk_upms_user_username ON upms_user (username);
+CREATE UNIQUE INDEX uk_upms_user_email ON upms_user (email);
+CREATE UNIQUE INDEX uk_upms_user_mobile ON upms_user (mobile);
 CREATE INDEX idx_user_dept_id ON upms_user (dept_id);
 
 CREATE INDEX idx_user_status ON upms_user (status);
@@ -83,7 +79,6 @@ CREATE INDEX idx_user_status ON upms_user (status);
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS upms_role
 (
-    active_key SMALLINT GENERATED ALWAYS AS (CASE WHEN deleted = FALSE THEN 1 END) STORED,
     id             VARCHAR(64)  NOT NULL,
 
     role_name      VARCHAR(100) NOT NULL,
@@ -98,10 +93,9 @@ CREATE TABLE IF NOT EXISTS upms_role
     created_at     TIMESTAMP(6) NOT NULL,
     updated_by     VARCHAR(64),
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE UNIQUE INDEX uk_upms_role_role_code_active ON upms_role (role_code, active_key);
+CREATE UNIQUE INDEX uk_upms_role_role_code ON upms_role (role_code);
 CREATE INDEX idx_role_parent_id ON upms_role (parent_role_id);
 
 CREATE INDEX idx_role_status ON upms_role (status);
@@ -111,7 +105,6 @@ CREATE INDEX idx_role_status ON upms_role (status);
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS upms_permission
 (
-    active_key SMALLINT GENERATED ALWAYS AS (CASE WHEN deleted = FALSE THEN 1 END) STORED,
     id              VARCHAR(64)  NOT NULL,
 
     parent_id       VARCHAR(64)           DEFAULT '0',
@@ -130,10 +123,9 @@ CREATE TABLE IF NOT EXISTS upms_permission
     created_at      TIMESTAMP(6) NOT NULL,
     updated_by      VARCHAR(64),
     updated_at      TIMESTAMP(6) NOT NULL,
-    deleted         BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE UNIQUE INDEX uk_upms_permission_permission_code_active ON upms_permission (permission_code, active_key);
+CREATE UNIQUE INDEX uk_upms_permission_permission_code ON upms_permission (permission_code);
 CREATE INDEX idx_perm_parent_id ON upms_permission (parent_id);
 
 CREATE INDEX idx_perm_type ON upms_permission (permission_type);
@@ -151,7 +143,6 @@ CREATE TABLE IF NOT EXISTS upms_user_role
     created_by VARCHAR(64),
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_user_role_pair UNIQUE (user_id, role_id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
@@ -170,7 +161,6 @@ CREATE TABLE IF NOT EXISTS upms_role_permission
     created_by    VARCHAR(64),
     created_at    TIMESTAMP(6) NOT NULL,
     updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_role_permission_pair UNIQUE (role_id, permission_id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
@@ -189,7 +179,6 @@ CREATE TABLE IF NOT EXISTS upms_role_department
     created_by VARCHAR(64),
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_role_department_pair UNIQUE (role_id, dept_id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
@@ -222,7 +211,6 @@ CREATE TABLE IF NOT EXISTS upms_login_log
     provider       VARCHAR(32),
     created_at     TIMESTAMP(6) NOT NULL,
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE INDEX idx_login_user_id ON upms_login_log (user_id);
@@ -235,7 +223,6 @@ CREATE INDEX idx_login_status ON upms_login_log (login_status);
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS upms_user_oauth_binding
 (
-    active_key SMALLINT GENERATED ALWAYS AS (CASE WHEN deleted = FALSE THEN 1 END) STORED,
     id            VARCHAR(64)  NOT NULL,
 
     user_id       VARCHAR(64)  NOT NULL,
@@ -250,10 +237,9 @@ CREATE TABLE IF NOT EXISTS upms_user_oauth_binding
     bound_at      TIMESTAMP(6) NOT NULL,
     created_at    TIMESTAMP(6) NOT NULL,
     updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE UNIQUE INDEX uk_oauth_active_provider_openid ON upms_user_oauth_binding (provider, open_id, active_key);
+CREATE UNIQUE INDEX uk_oauth_provider_openid ON upms_user_oauth_binding (provider, open_id);
 CREATE INDEX idx_oauth_user_id ON upms_user_oauth_binding (user_id);
 
 CREATE INDEX idx_oauth_provider ON upms_user_oauth_binding (provider);

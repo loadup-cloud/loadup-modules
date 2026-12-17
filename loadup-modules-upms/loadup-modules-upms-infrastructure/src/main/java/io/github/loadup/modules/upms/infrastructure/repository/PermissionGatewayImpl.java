@@ -69,11 +69,11 @@ public class PermissionGatewayImpl implements PermissionGateway {
         jdbc.update("""
             INSERT INTO upms_permission (id, parent_id, permission_name, permission_code,
                 permission_type, resource_path, http_method, icon, component_path, sort_order, visible,
-                status, remark, created_by, updated_by, created_at, updated_at, deleted)
+                status, remark, created_by, updated_by, created_at, updated_at)
             VALUES (:id, :parentId, :permissionName, :permissionCode, :permissionType,
                 :resourcePath, :httpMethod, :icon, :componentPath, COALESCE(:sortOrder, 0),
                 COALESCE(:visible, TRUE), COALESCE(:status, 1), :remark, :createdBy, :updatedBy,
-                :createdAt, :updatedAt, FALSE)
+                :createdAt, :updatedAt)
             """, new BeanPropertySqlParameterSource(row));
         return converter.toEntity(row);
     }
@@ -94,7 +94,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
                 sort_order = COALESCE(:sortOrder, sort_order), visible = COALESCE(:visible, visible),
                 status = COALESCE(:status, status), remark = COALESCE(:remark, remark),
                 updated_by = COALESCE(:updatedBy, updated_by), updated_at = :updatedAt
-            WHERE id = :id AND deleted = FALSE
+            WHERE id = :id
             """, new BeanPropertySqlParameterSource(row));
         if (changed != 1) {
             throw new IncorrectResultSizeDataAccessException(1, changed);
@@ -105,24 +105,18 @@ public class PermissionGatewayImpl implements PermissionGateway {
     @Override
     @Transactional
     public void deleteById(String id) {
-        var params = params().addValue("id", id).addValue("now", LocalDateTime.now(clock));
-        jdbc.queryForList(
-                "SELECT id FROM upms_permission WHERE id = :id AND deleted = FALSE FOR UPDATE", params, String.class);
+        var params = params().addValue("id", id);
+        jdbc.queryForList("SELECT id FROM upms_permission WHERE id = :id FOR UPDATE", params, String.class);
         if (!findByParentId(id).isEmpty()) {
             throw new CommonException(UpmsResultCodeEnum.PERMISSION_CONTAINS_CHILD_PERMISSIONS);
         }
-        jdbc.update(
-                "UPDATE upms_role_permission SET deleted = TRUE, updated_at = :now WHERE permission_id = :id AND"
-                        + " deleted = FALSE",
-                params);
-        jdbc.update(
-                "UPDATE upms_permission SET deleted = TRUE, updated_at = :now WHERE id = :id AND deleted = FALSE",
-                params);
+        jdbc.update("DELETE FROM upms_role_permission WHERE permission_id = :id", params);
+        jdbc.update("DELETE FROM upms_permission WHERE id = :id", params);
     }
 
     @Override
     public Optional<Permission> findById(String id) {
-        return queries.sql("SELECT * FROM upms_permission WHERE deleted = FALSE AND id = :id")
+        return queries.sql("SELECT * FROM upms_permission WHERE id = :id")
                 .param("id", id)
                 .query(PermissionDO.class)
                 .optional()
@@ -131,7 +125,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
 
     @Override
     public Optional<Permission> findByPermissionCode(String permissionCode) {
-        return queries.sql("SELECT * FROM upms_permission WHERE deleted = FALSE AND permission_code = :permission_code")
+        return queries.sql("SELECT * FROM upms_permission WHERE permission_code = :permission_code")
                 .param("permission_code", permissionCode)
                 .query(PermissionDO.class)
                 .optional()
@@ -141,15 +135,14 @@ public class PermissionGatewayImpl implements PermissionGateway {
     @Override
     public List<Permission> findByRoleId(String roleId) {
         return find(
-                "EXISTS (SELECT 1 FROM upms_role_permission rp WHERE rp.permission_id = p.id AND rp.role_id = :value"
-                        + " AND rp.deleted = FALSE)",
+                "EXISTS (SELECT 1 FROM upms_role_permission rp WHERE rp.permission_id = p.id AND rp.role_id = :value)",
                 roleId);
     }
 
     @Override
     public List<Permission> findByParentId(String parentId) {
         return queries
-                .sql("SELECT * FROM upms_permission WHERE deleted = FALSE AND parent_id = :parent_id")
+                .sql("SELECT * FROM upms_permission WHERE parent_id = :parent_id")
                 .param("parent_id", parentId)
                 .query(PermissionDO.class)
                 .list()
@@ -161,7 +154,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
     @Override
     public List<Permission> findByPermissionType(Short permissionType) {
         return queries
-                .sql("SELECT * FROM upms_permission WHERE deleted = FALSE AND permission_type = :permission_type")
+                .sql("SELECT * FROM upms_permission WHERE permission_type = :permission_type")
                 .param("permission_type", permissionType)
                 .query(PermissionDO.class)
                 .list()
@@ -172,11 +165,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
 
     @Override
     public List<Permission> findAll() {
-        return queries
-                .sql("SELECT * FROM upms_permission WHERE deleted = FALSE AND TRUE")
-                .query(PermissionDO.class)
-                .list()
-                .stream()
+        return queries.sql("SELECT * FROM upms_permission WHERE TRUE").query(PermissionDO.class).list().stream()
                 .map(converter::toEntity)
                 .toList();
     }
@@ -184,7 +173,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
     @Override
     public List<Permission> findAllEnabled() {
         return queries
-                .sql("SELECT * FROM upms_permission WHERE deleted = FALSE AND status = :status")
+                .sql("SELECT * FROM upms_permission WHERE status = :status")
                 .param("status", (short) 1)
                 .query(PermissionDO.class)
                 .list()
@@ -196,8 +185,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
     @Override
     public List<Permission> findMenuPermissions() {
         return queries
-                .sql(
-                        "SELECT * FROM upms_permission WHERE deleted = FALSE AND permission_type IN (1, 2) AND status = 1 ORDER BY sort_order")
+                .sql("SELECT * FROM upms_permission WHERE permission_type IN (1, 2) AND status = 1 ORDER BY sort_order")
                 .query(PermissionDO.class)
                 .list()
                 .stream()
@@ -207,8 +195,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
 
     @Override
     public boolean existsByPermissionCode(String permissionCode) {
-        return queries.sql(
-                                "SELECT COUNT(*) FROM upms_permission WHERE deleted = FALSE AND permission_code = :permission_code")
+        return queries.sql("SELECT COUNT(*) FROM upms_permission WHERE permission_code = :permission_code")
                         .param("permission_code", permissionCode)
                         .query(Long.class)
                         .single()
@@ -220,7 +207,7 @@ public class PermissionGatewayImpl implements PermissionGateway {
             return;
         }
         if (jdbc.queryForList(
-                        "SELECT id FROM upms_permission WHERE id = :id AND deleted = FALSE FOR UPDATE",
+                        "SELECT id FROM upms_permission WHERE id = :id FOR UPDATE",
                         params().addValue("id", id),
                         String.class)
                 .isEmpty()) {
@@ -233,8 +220,8 @@ public class PermissionGatewayImpl implements PermissionGateway {
                 .query(
                         "SELECT p.id, p.parent_id, p.permission_name, p.permission_code, p.permission_type,"
                                 + " p.resource_path, p.http_method, p.icon, p.component_path, p.sort_order, p.visible,"
-                                + " p.status, p.remark, p.created_by, p.updated_by, p.created_at, p.updated_at, p.deleted"
-                                + " FROM upms_permission p WHERE p.deleted = FALSE AND "
+                                + " p.status, p.remark, p.created_by, p.updated_by, p.created_at, p.updated_at"
+                                + " FROM upms_permission p WHERE "
                                 + predicate,
                         params().addValue("value", value),
                         BeanPropertyRowMapper.newInstance(PermissionDO.class))

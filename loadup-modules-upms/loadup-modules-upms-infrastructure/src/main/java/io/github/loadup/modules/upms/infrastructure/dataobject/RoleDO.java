@@ -22,8 +22,6 @@ import org.springframework.data.relational.core.mapping.Table;
 /** Persistent role record. */
 @Table("upms_role")
 public class RoleDO extends BaseDO {
-    private Boolean deleted;
-
     private String roleName;
 
     private String roleCode;
@@ -144,13 +142,5 @@ public class RoleDO extends BaseDO {
 
     public void setUpdatedBy(String updatedBy) {
         this.updatedBy = updatedBy;
-    }
-
-    public Boolean getDeleted() {
-        return deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
     }
 }

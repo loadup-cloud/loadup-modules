@@ -67,8 +67,6 @@ public class User extends BaseEntity {
 
     private LocalDateTime passwordUpdateTime;
 
-    private Boolean deleted;
-
     private String remark;
 
     private String createdBy;
@@ -86,7 +84,7 @@ public class User extends BaseEntity {
 
     /** Check if user account is enabled */
     public boolean isEnabled() {
-        return status != null && status == 1 && !Boolean.TRUE.equals(deleted);
+        return status != null && status == 1;
     }
 
     /** Check if user account is active (enabled and not locked) */
@@ -299,14 +297,6 @@ public class User extends BaseEntity {
 
     public void setPasswordUpdateTime(LocalDateTime passwordUpdateTime) {
         this.passwordUpdateTime = passwordUpdateTime;
-    }
-
-    public Boolean getDeleted() {
-        return deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
     }
 
     public String getRemark() {

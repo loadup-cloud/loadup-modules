@@ -40,12 +40,12 @@ import org.springframework.transaction.annotation.Transactional;
 /** User gateway backed by JDBC. */
 @Repository
 public class UserGatewayImpl implements UserGateway {
-    private static final String FROM = " FROM upms_user WHERE deleted = FALSE AND ";
+    private static final String FROM = " FROM upms_user WHERE ";
     private static final String COLUMNS =
             "id, username, password, nickname, real_name, dept_id, email, email_verified, mobile, mobile_verified,"
                     + " avatar, gender, birthday, status, account_non_expired, account_non_locked,"
                     + " credentials_non_expired, last_login_time, last_login_ip, login_fail_count, locked_time,"
-                    + " password_update_time, remark, created_by, updated_by, created_at, updated_at, deleted";
+                    + " password_update_time, remark, created_by, updated_by, created_at, updated_at";
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcClient queries;
     private final Clock clock;
@@ -77,13 +77,13 @@ public class UserGatewayImpl implements UserGateway {
             INSERT INTO upms_user (id, username, password, nickname, real_name, dept_id, email,
                 email_verified, mobile, mobile_verified, avatar, gender, birthday, status, account_non_expired,
                 account_non_locked, credentials_non_expired, last_login_time, last_login_ip, login_fail_count,
-                locked_time, password_update_time, remark, created_by, updated_by, created_at, updated_at, deleted)
+                locked_time, password_update_time, remark, created_by, updated_by, created_at, updated_at)
             VALUES (:id, :username, :password, :nickname, :realName, :deptId, :email,
                 COALESCE(:emailVerified, FALSE), :mobile, COALESCE(:mobileVerified, FALSE), :avatar,
                 COALESCE(:gender, 0), :birthday, COALESCE(:status, 1), COALESCE(:accountNonExpired, TRUE),
                 COALESCE(:accountNonLocked, TRUE), COALESCE(:credentialsNonExpired, TRUE), :lastLoginTime,
                 :lastLoginIp, COALESCE(:loginFailCount, 0), :lockedTime, :passwordUpdateTime, :remark,
-                :createdBy, :updatedBy, :createdAt, :updatedAt, FALSE)
+                :createdBy, :updatedBy, :createdAt, :updatedAt)
             """, new BeanPropertySqlParameterSource(row));
         return converter.toEntity(row);
     }
@@ -110,7 +110,7 @@ public class UserGatewayImpl implements UserGateway {
                 login_fail_count = COALESCE(:loginFailCount, login_fail_count), locked_time = COALESCE(:lockedTime, locked_time),
                 password_update_time = COALESCE(:passwordUpdateTime, password_update_time), remark = COALESCE(:remark, remark),
                 updated_by = COALESCE(:updatedBy, updated_by), updated_at = :updatedAt
-            WHERE id = :id AND deleted = FALSE
+            WHERE id = :id
             """, new BeanPropertySqlParameterSource(row));
         if (changed != 1) {
             throw new IncorrectResultSizeDataAccessException(1, changed);
@@ -129,30 +129,23 @@ public class UserGatewayImpl implements UserGateway {
             UPDATE upms_user
             SET password = :newHash, password_update_time = :now, updated_at = :now
             WHERE id = :id AND email = :email AND email_verified = TRUE AND password = :expectedHash
-              AND status = 1 AND deleted = FALSE
+              AND status = 1
             """, parameters) == 1;
     }
 
     @Override
     @Transactional
     public void deleteById(String id) {
-        var params = params().addValue("id", id).addValue("now", LocalDateTime.now(clock));
-        jdbc.queryForList(
-                "SELECT id FROM upms_user WHERE id = :id AND deleted = FALSE FOR UPDATE", params, String.class);
-        jdbc.update(
-                "UPDATE upms_user_role SET deleted = TRUE, updated_at = :now WHERE user_id = :id AND deleted = FALSE",
-                params);
-        jdbc.update(
-                "UPDATE upms_user_oauth_binding SET deleted = TRUE, updated_at = :now WHERE user_id = :id AND deleted"
-                        + " = FALSE",
-                params);
-        jdbc.update(
-                "UPDATE upms_user SET deleted = TRUE, updated_at = :now WHERE id = :id AND deleted = FALSE", params);
+        var params = params().addValue("id", id);
+        jdbc.queryForList("SELECT id FROM upms_user WHERE id = :id FOR UPDATE", params, String.class);
+        jdbc.update("DELETE FROM upms_user_role WHERE user_id = :id", params);
+        jdbc.update("DELETE FROM upms_user_oauth_binding WHERE user_id = :id", params);
+        jdbc.update("DELETE FROM upms_user WHERE id = :id", params);
     }
 
     @Override
     public Optional<User> findById(String id) {
-        return queries.sql("SELECT * FROM upms_user WHERE deleted = FALSE AND id = :id")
+        return queries.sql("SELECT * FROM upms_user WHERE id = :id")
                 .param("id", id)
                 .query(UserDO.class)
                 .optional()
@@ -161,7 +154,7 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     public Optional<User> findByUsername(String username) {
-        return queries.sql("SELECT * FROM upms_user WHERE deleted = FALSE AND username = :username")
+        return queries.sql("SELECT * FROM upms_user WHERE username = :username")
                 .param("username", username)
                 .query(UserDO.class)
                 .optional()
@@ -170,7 +163,7 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     public Optional<User> findByEmail(String email) {
-        return queries.sql("SELECT * FROM upms_user WHERE deleted = FALSE AND email = :email")
+        return queries.sql("SELECT * FROM upms_user WHERE email = :email")
                 .param("email", email)
                 .query(UserDO.class)
                 .optional()
@@ -179,7 +172,7 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     public Optional<User> findByMobile(String mobile) {
-        return queries.sql("SELECT * FROM upms_user WHERE deleted = FALSE AND mobile = :mobile")
+        return queries.sql("SELECT * FROM upms_user WHERE mobile = :mobile")
                 .param("mobile", mobile)
                 .query(UserDO.class)
                 .optional()
@@ -189,7 +182,7 @@ public class UserGatewayImpl implements UserGateway {
     @Override
     public List<User> findByDeptId(String deptId) {
         return queries
-                .sql("SELECT * FROM upms_user WHERE deleted = FALSE AND dept_id = :dept_id")
+                .sql("SELECT * FROM upms_user WHERE dept_id = :dept_id")
                 .param("dept_id", deptId)
                 .query(UserDO.class)
                 .list()
@@ -215,7 +208,7 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     public boolean existsByUsername(String username) {
-        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE deleted = FALSE AND username = :username")
+        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE username = :username")
                         .param("username", username)
                         .query(Long.class)
                         .single()
@@ -224,7 +217,7 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     public boolean existsByEmail(String email) {
-        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE deleted = FALSE AND email = :email")
+        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE email = :email")
                         .param("email", email)
                         .query(Long.class)
                         .single()
@@ -233,7 +226,7 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     public boolean existsByMobile(String mobile) {
-        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE deleted = FALSE AND mobile = :mobile")
+        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE mobile = :mobile")
                         .param("mobile", mobile)
                         .query(Long.class)
                         .single()
@@ -242,7 +235,7 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     public long countByDeptId(String deptId) {
-        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE deleted = FALSE AND dept_id = :dept_id")
+        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE dept_id = :dept_id")
                 .param("dept_id", deptId)
                 .query(Long.class)
                 .single();
@@ -251,8 +244,7 @@ public class UserGatewayImpl implements UserGateway {
     private void lockDepartment(String id) {
         if (id == null
                 || jdbc.queryForList(
-                                "SELECT id FROM upms_department WHERE id = :id AND deleted = FALSE AND status = 1 FOR"
-                                        + " UPDATE",
+                                "SELECT id FROM upms_department WHERE id = :id AND status = 1 FOR UPDATE",
                                 params().addValue("id", id),
                                 String.class)
                         .isEmpty()) {

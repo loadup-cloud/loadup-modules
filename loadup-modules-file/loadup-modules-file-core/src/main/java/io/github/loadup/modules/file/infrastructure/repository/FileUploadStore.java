@@ -61,8 +61,8 @@ public final class FileUploadStore implements FileUploadPort {
         jdbc.sql("""
             INSERT INTO file_upload
                 (id, owner_id, filename, content_type, file_size, multipart_id, expires_at_ms,
-                 status, temp_cleaned, created_at, updated_at, deleted)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', FALSE, ?, ?, FALSE)
+                 status, temp_cleaned, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', FALSE, ?, ?)
             """)
                 .params(Arrays.asList(
                         upload.id(),
@@ -90,7 +90,7 @@ public final class FileUploadStore implements FileUploadPort {
         return jdbc.sql("""
             SELECT id, owner_id, filename, content_type, file_size, multipart_id, expires_at_ms,
                    status, reference_type, reference_id, temp_cleaned
-            FROM file_upload WHERE id = ? AND deleted = FALSE
+            FROM file_upload WHERE id = ?
             """ + predicate + " FOR UPDATE")
                 .params(token == null ? List.of(id) : List.of(id, token))
                 .query((rs, _) -> new Upload(
@@ -124,7 +124,7 @@ public final class FileUploadStore implements FileUploadPort {
     public List<String> attachments(String owner, String type, String referenceId) {
         return jdbc.sql("""
             SELECT id FROM file_upload
-            WHERE owner_id = ? AND reference_type = ? AND reference_id = ? AND deleted = FALSE
+            WHERE owner_id = ? AND reference_type = ? AND reference_id = ?
             ORDER BY id
             """)
                 .params(owner, type, referenceId)
@@ -134,7 +134,7 @@ public final class FileUploadStore implements FileUploadPort {
 
     public List<String> queued(LocalDateTime now, int limit) {
         return jdbc.sql("""
-            SELECT id FROM file_upload WHERE status = 'QUEUED' AND deleted = FALSE
+            SELECT id FROM file_upload WHERE status = 'QUEUED'
               AND (retry_at IS NULL OR retry_at <= ?)
               AND (maintenance_until IS NULL OR maintenance_until <= ?)
             ORDER BY updated_at, id LIMIT ?
@@ -144,7 +144,7 @@ public final class FileUploadStore implements FileUploadPort {
     public List<String> expired(Instant cutoff, LocalDateTime now, int limit) {
         return jdbc.sql("""
             SELECT id FROM file_upload WHERE status <> 'QUEUED' AND expires_at_ms <= ?
-              AND temp_cleaned = FALSE AND deleted = FALSE AND (retry_at IS NULL OR retry_at <= ?)
+              AND temp_cleaned = FALSE AND (retry_at IS NULL OR retry_at <= ?)
               AND (maintenance_until IS NULL OR maintenance_until <= ?)
             ORDER BY expires_at_ms, id LIMIT ?
             """)
@@ -158,7 +158,7 @@ public final class FileUploadStore implements FileUploadPort {
         requireBusinessTransaction();
         int changed = jdbc.sql("""
             UPDATE file_upload SET maintenance_token = ?, maintenance_until = ?
-            WHERE id = ? AND deleted = FALSE AND temp_cleaned = FALSE
+            WHERE id = ? AND temp_cleaned = FALSE
                 AND (retry_at IS NULL OR retry_at <= ?)
                 AND (maintenance_until IS NULL OR maintenance_until <= ?)
                 AND ((? = TRUE AND status = 'QUEUED')
@@ -180,20 +180,22 @@ public final class FileUploadStore implements FileUploadPort {
 
     /** The caller holds the current maintenance claim in its transaction. */
     public void cleaned(Upload upload, LocalDateTime now) {
+        if (upload.status() == Status.OPEN || upload.status() == Status.READY) {
+            jdbc.sql("DELETE FROM file_upload WHERE id = ?").params(upload.id()).update();
+            return;
+        }
         jdbc.sql("""
-            UPDATE file_upload SET deleted = ?, temp_cleaned = TRUE, retry_at = NULL, updated_at = ?,
+            UPDATE file_upload SET temp_cleaned = TRUE, retry_at = NULL, updated_at = ?,
                 maintenance_token = NULL, maintenance_until = NULL
             WHERE id = ?
-            """)
-                .params(upload.status() == Status.OPEN || upload.status() == Status.READY, now, upload.id())
-                .update();
+            """).params(now, upload.id()).update();
     }
 
     public void retryLater(String id, String token, LocalDateTime retryAt, LocalDateTime now) {
         jdbc.sql("""
             UPDATE file_upload SET retry_at = ?, updated_at = ?,
                 maintenance_token = NULL, maintenance_until = NULL
-            WHERE id = ? AND maintenance_token = ? AND deleted = FALSE
+            WHERE id = ? AND maintenance_token = ?
             """).params(retryAt, now, id, token).update();
     }
 }

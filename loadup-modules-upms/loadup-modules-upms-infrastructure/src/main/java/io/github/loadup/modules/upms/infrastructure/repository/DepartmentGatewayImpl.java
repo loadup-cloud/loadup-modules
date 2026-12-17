@@ -66,10 +66,10 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
         jdbc.update("""
             INSERT INTO upms_department (id, parent_id, dept_name, dept_code, dept_level,
                 sort_order, leader_user_id, phone, email, status, remark, created_by, updated_by,
-                created_at, updated_at, deleted)
+                created_at, updated_at)
             VALUES (:id, :parentId, :deptName, :deptCode, COALESCE(:deptLevel, 1),
                 COALESCE(:sortOrder, 0), :leaderUserId, :mobile, :email, COALESCE(:status, 1),
-                :remark, :createdBy, :updatedBy, :createdAt, :updatedAt, FALSE)
+                :remark, :createdBy, :updatedBy, :createdAt, :updatedAt)
             """, new BeanPropertySqlParameterSource(row));
         return converter.toEntity(row);
     }
@@ -87,7 +87,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
                 leader_user_id = COALESCE(:leaderUserId, leader_user_id), phone = COALESCE(:mobile, phone),
                 email = COALESCE(:email, email), status = COALESCE(:status, status),
                 remark = COALESCE(:remark, remark), updated_by = COALESCE(:updatedBy, updated_by), updated_at = :updatedAt
-            WHERE id = :id AND deleted = FALSE
+            WHERE id = :id
             """, new BeanPropertySqlParameterSource(row));
         if (changed != 1) {
             throw new IncorrectResultSizeDataAccessException(1, changed);
@@ -98,24 +98,18 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
     @Override
     @Transactional
     public void deleteById(String id) {
-        var values = params().addValue("id", id).addValue("now", LocalDateTime.now(clock));
-        jdbc.queryForList(
-                "SELECT id FROM upms_department WHERE id = :id AND deleted = FALSE FOR UPDATE", values, String.class);
+        var values = params().addValue("id", id);
+        jdbc.queryForList("SELECT id FROM upms_department WHERE id = :id FOR UPDATE", values, String.class);
         if (hasChildren(id) || hasUsers(id)) {
             throw new IllegalStateException("Department still has users or child departments");
         }
-        jdbc.update(
-                "UPDATE upms_role_department SET deleted = TRUE, updated_at = :now WHERE dept_id = :id AND deleted ="
-                        + " FALSE",
-                values);
-        jdbc.update(
-                "UPDATE upms_department SET deleted = TRUE, updated_at = :now WHERE id = :id AND deleted = FALSE",
-                values);
+        jdbc.update("DELETE FROM upms_role_department WHERE dept_id = :id", values);
+        jdbc.update("DELETE FROM upms_department WHERE id = :id", values);
     }
 
     @Override
     public Optional<Department> findById(String id) {
-        return queries.sql("SELECT d.*, d.phone AS mobile FROM upms_department d WHERE d.deleted = FALSE AND id = :id")
+        return queries.sql("SELECT d.*, d.phone AS mobile FROM upms_department d WHERE id = :id")
                 .param("id", id)
                 .query(DepartmentDO.class)
                 .optional()
@@ -124,8 +118,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 
     @Override
     public Optional<Department> findByDeptCode(String deptCode) {
-        return queries.sql(
-                        "SELECT d.*, d.phone AS mobile FROM upms_department d WHERE d.deleted = FALSE AND dept_code = :dept_code")
+        return queries.sql("SELECT d.*, d.phone AS mobile FROM upms_department d WHERE dept_code = :dept_code")
                 .param("dept_code", deptCode)
                 .query(DepartmentDO.class)
                 .optional()
@@ -135,8 +128,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
     @Override
     public List<Department> findByParentId(String parentId) {
         return queries
-                .sql(
-                        "SELECT d.*, d.phone AS mobile FROM upms_department d WHERE d.deleted = FALSE AND parent_id = :parent_id")
+                .sql("SELECT d.*, d.phone AS mobile FROM upms_department d WHERE parent_id = :parent_id")
                 .param("parent_id", parentId)
                 .query(DepartmentDO.class)
                 .list()
@@ -148,7 +140,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
     @Override
     public List<Department> findAll() {
         return queries
-                .sql("SELECT d.*, d.phone AS mobile FROM upms_department d WHERE d.deleted = FALSE AND TRUE")
+                .sql("SELECT d.*, d.phone AS mobile FROM upms_department d WHERE TRUE")
                 .query(DepartmentDO.class)
                 .list()
                 .stream()
@@ -159,8 +151,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
     @Override
     public List<Department> findAllEnabled() {
         return queries
-                .sql(
-                        "SELECT d.*, d.phone AS mobile FROM upms_department d WHERE d.deleted = FALSE AND status = :status")
+                .sql("SELECT d.*, d.phone AS mobile FROM upms_department d WHERE status = :status")
                 .param("status", (short) 1)
                 .query(DepartmentDO.class)
                 .list()
@@ -178,7 +169,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 
     @Override
     public boolean existsByDeptCode(String deptCode) {
-        return queries.sql("SELECT COUNT(*) FROM upms_department WHERE deleted = FALSE AND dept_code = :dept_code")
+        return queries.sql("SELECT COUNT(*) FROM upms_department WHERE dept_code = :dept_code")
                         .param("dept_code", deptCode)
                         .query(Long.class)
                         .single()
@@ -187,7 +178,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 
     @Override
     public boolean hasChildren(String deptId) {
-        return queries.sql("SELECT COUNT(*) FROM upms_department WHERE deleted = FALSE AND parent_id = :parent_id")
+        return queries.sql("SELECT COUNT(*) FROM upms_department WHERE parent_id = :parent_id")
                         .param("parent_id", deptId)
                         .query(Long.class)
                         .single()
@@ -196,7 +187,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
 
     @Override
     public boolean hasUsers(String deptId) {
-        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE deleted = FALSE AND dept_id = :dept_id")
+        return queries.sql("SELECT COUNT(*) FROM upms_user WHERE dept_id = :dept_id")
                         .param("dept_id", deptId)
                         .query(Long.class)
                         .single()
@@ -224,7 +215,7 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
             return;
         }
         if (jdbc.queryForList(
-                        "SELECT id FROM upms_department WHERE id = :id AND deleted = FALSE AND status = 1 FOR UPDATE",
+                        "SELECT id FROM upms_department WHERE id = :id AND status = 1 FOR UPDATE",
                         params().addValue("id", parentId),
                         String.class)
                 .isEmpty()) {

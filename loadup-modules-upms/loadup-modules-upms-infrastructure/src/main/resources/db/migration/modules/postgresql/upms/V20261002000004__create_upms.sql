@@ -25,10 +25,9 @@ CREATE TABLE IF NOT EXISTS upms_department
     created_at     TIMESTAMP(6) NOT NULL,
     updated_by     VARCHAR(64),
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_department_dept_code_active ON upms_department (dept_code) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_department_dept_code ON upms_department (dept_code);
 CREATE INDEX IF NOT EXISTS idx_dept_parent_id ON upms_department (parent_id);
 
 CREATE INDEX IF NOT EXISTS idx_dept_status ON upms_department (status);
@@ -66,12 +65,11 @@ CREATE TABLE IF NOT EXISTS upms_user
     created_at              TIMESTAMP(6) NOT NULL,
     updated_by              VARCHAR(64),
     updated_at              TIMESTAMP(6) NOT NULL,
-    deleted                 BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_username_active ON upms_user (username) NULLS NOT DISTINCT WHERE deleted = FALSE;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_email_active ON upms_user (email) NULLS NOT DISTINCT WHERE deleted = FALSE AND email IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_mobile_active ON upms_user (mobile) NULLS NOT DISTINCT WHERE deleted = FALSE AND mobile IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_username ON upms_user (username);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_email ON upms_user (email) WHERE email IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_mobile ON upms_user (mobile) WHERE mobile IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_user_dept_id ON upms_user (dept_id);
 
 CREATE INDEX IF NOT EXISTS idx_user_status ON upms_user (status);
@@ -95,10 +93,9 @@ CREATE TABLE IF NOT EXISTS upms_role
     created_at     TIMESTAMP(6) NOT NULL,
     updated_by     VARCHAR(64),
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_role_role_code_active ON upms_role (role_code) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_role_role_code ON upms_role (role_code);
 CREATE INDEX IF NOT EXISTS idx_role_parent_id ON upms_role (parent_role_id);
 
 CREATE INDEX IF NOT EXISTS idx_role_status ON upms_role (status);
@@ -126,10 +123,9 @@ CREATE TABLE IF NOT EXISTS upms_permission
     created_at      TIMESTAMP(6) NOT NULL,
     updated_by      VARCHAR(64),
     updated_at      TIMESTAMP(6) NOT NULL,
-    deleted         BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_permission_permission_code_active ON upms_permission (permission_code) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_permission_permission_code ON upms_permission (permission_code);
 CREATE INDEX IF NOT EXISTS idx_perm_parent_id ON upms_permission (parent_id);
 
 CREATE INDEX IF NOT EXISTS idx_perm_type ON upms_permission (permission_type);
@@ -147,7 +143,6 @@ CREATE TABLE IF NOT EXISTS upms_user_role
     created_by VARCHAR(64),
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_user_role_pair UNIQUE (user_id, role_id)
 );
@@ -166,7 +161,6 @@ CREATE TABLE IF NOT EXISTS upms_role_permission
     created_by    VARCHAR(64),
     created_at    TIMESTAMP(6) NOT NULL,
     updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_role_permission_pair UNIQUE (role_id, permission_id)
 );
@@ -185,7 +179,6 @@ CREATE TABLE IF NOT EXISTS upms_role_department
     created_by VARCHAR(64),
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_role_department_pair UNIQUE (role_id, dept_id)
 );
@@ -218,7 +211,6 @@ CREATE TABLE IF NOT EXISTS upms_login_log
     provider       VARCHAR(32),
     created_at     TIMESTAMP(6) NOT NULL,
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS idx_login_user_id ON upms_login_log (user_id);
@@ -245,10 +237,9 @@ CREATE TABLE IF NOT EXISTS upms_user_oauth_binding
     bound_at      TIMESTAMP(6) NOT NULL,
     created_at    TIMESTAMP(6) NOT NULL,
     updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_oauth_active_provider_openid ON upms_user_oauth_binding (provider, open_id) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_oauth_provider_openid ON upms_user_oauth_binding (provider, open_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_user_id ON upms_user_oauth_binding (user_id);
 
 CREATE INDEX IF NOT EXISTS idx_oauth_provider ON upms_user_oauth_binding (provider);

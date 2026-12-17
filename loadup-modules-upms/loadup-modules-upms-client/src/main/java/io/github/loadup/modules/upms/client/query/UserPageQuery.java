@@ -47,9 +47,6 @@ public class UserPageQuery {
     @Schema(description = "Current lifecycle status")
     private Short status;
 
-    @Schema(description = "Deleted")
-    private Boolean deleted;
-
     // Pagination
     @Min(1) @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")
     private Integer page = 1;
@@ -76,7 +73,6 @@ public class UserPageQuery {
             String mobile,
             String deptId,
             Short status,
-            Boolean deleted,
             @Min(1) Integer page,
             @Min(1) @Max(100) Integer size,
             String sortBy,
@@ -88,7 +84,6 @@ public class UserPageQuery {
         this.mobile = mobile;
         this.deptId = deptId;
         this.status = status;
-        this.deleted = deleted;
         this.page = page;
         this.size = size;
         this.sortBy = sortBy;
@@ -157,10 +152,6 @@ public class UserPageQuery {
         this.status = status;
     }
 
-    public Boolean isDeleted() {
-        return this.deleted;
-    }
-
     public Integer getPage() {
         return this.page;
     }
@@ -193,10 +184,6 @@ public class UserPageQuery {
         this.sortOrder = sortOrder;
     }
 
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
-    }
-
     public PageQuery pagination() {
         return PageQuery.normalized(page, size, CommonResultCodeEnum.PARAM_ILLEGAL);
     }
@@ -215,7 +202,6 @@ public class UserPageQuery {
         private String mobile;
         private String deptId;
         private Short status;
-        private Boolean deleted;
 
         @Min(1) private Integer page = 1;
 
@@ -260,11 +246,6 @@ public class UserPageQuery {
             return this;
         }
 
-        public Builder deleted(Boolean deleted) {
-            this.deleted = deleted;
-            return this;
-        }
-
         public Builder page(Integer page) {
             this.page = page;
             return this;
@@ -294,7 +275,6 @@ public class UserPageQuery {
                     this.mobile,
                     this.deptId,
                     this.status,
-                    this.deleted,
                     this.page,
                     this.size,
                     this.sortBy,

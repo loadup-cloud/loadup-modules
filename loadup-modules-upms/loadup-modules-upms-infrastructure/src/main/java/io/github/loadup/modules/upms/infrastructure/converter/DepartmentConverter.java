@@ -22,7 +22,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 /** Maps department data objects to and from the domain model. */
-@Mapper(config = LoadUpMapStructConfig.class, uses = AuditMappingSupport.class)
+@Mapper(config = LoadUpMapStructConfig.class)
 public interface DepartmentConverter {
     DepartmentDO toDataObject(Department department);
 

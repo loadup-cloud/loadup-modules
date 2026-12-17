@@ -38,9 +38,6 @@ public class RolePageQuery {
     @Schema(description = "Current lifecycle status")
     private Short status;
 
-    @Schema(description = "Deleted")
-    private Boolean deleted;
-
     // Pagination
     @Min(1) @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")
     private Integer page = 1;
@@ -64,7 +61,6 @@ public class RolePageQuery {
             String roleCode,
             String parentId,
             Short status,
-            Boolean deleted,
             @Min(1) Integer page,
             @Min(1) @Max(100) Integer size,
             String sortBy,
@@ -73,7 +69,6 @@ public class RolePageQuery {
         this.roleCode = roleCode;
         this.parentId = parentId;
         this.status = status;
-        this.deleted = deleted;
         this.page = page;
         this.size = size;
         this.sortBy = sortBy;
@@ -118,10 +113,6 @@ public class RolePageQuery {
         this.status = status;
     }
 
-    public Boolean isDeleted() {
-        return this.deleted;
-    }
-
     public Integer getPage() {
         return this.page;
     }
@@ -154,10 +145,6 @@ public class RolePageQuery {
         this.sortOrder = sortOrder;
     }
 
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
-    }
-
     public PageQuery pagination() {
         return PageQuery.normalized(page, size, UpmsResultCodeEnum.INVALID_PAGE);
     }
@@ -173,7 +160,6 @@ public class RolePageQuery {
         private String roleCode;
         private String parentId;
         private Short status;
-        private Boolean deleted;
 
         @Min(1) private Integer page = 1;
 
@@ -203,11 +189,6 @@ public class RolePageQuery {
             return this;
         }
 
-        public Builder deleted(Boolean deleted) {
-            this.deleted = deleted;
-            return this;
-        }
-
         public Builder page(Integer page) {
             this.page = page;
             return this;
@@ -234,7 +215,6 @@ public class RolePageQuery {
                     this.roleCode,
                     this.parentId,
                     this.status,
-                    this.deleted,
                     this.page,
                     this.size,
                     this.sortBy,

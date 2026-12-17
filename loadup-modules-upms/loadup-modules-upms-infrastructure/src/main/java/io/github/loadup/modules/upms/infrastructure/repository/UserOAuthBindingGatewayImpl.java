@@ -55,7 +55,7 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
     public UserOAuthBinding save(UserOAuthBinding binding) {
         var row = converter.toDO(binding);
         var users = jdbc.queryForList(
-                "SELECT id FROM upms_user WHERE id = :userId AND deleted = FALSE AND status = 1 FOR UPDATE",
+                "SELECT id FROM upms_user WHERE id = :userId AND status = 1 FOR UPDATE",
                 params().addValue("userId", row.getUserId()),
                 String.class);
         if (users.isEmpty()) {
@@ -72,16 +72,16 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
         var values = new BeanPropertySqlParameterSource(row);
         int affected = JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
             INSERT INTO upms_user_oauth_binding (id, user_id, provider, open_id, union_id,
-                nickname, avatar, access_token, refresh_token, expires_at, bound_at, created_at, updated_at, deleted)
+                nickname, avatar, access_token, refresh_token, expires_at, bound_at, created_at, updated_at)
             VALUES (:id, :userId, :provider, :openId, :unionId, :nickname, :avatar,
-                :accessToken, :refreshToken, :expiresAt, :boundAt, :createdAt, :updatedAt, FALSE)
+                :accessToken, :refreshToken, :expiresAt, :boundAt, :createdAt, :updatedAt)
             """, values);
         if (affected == 0) {
             affected = jdbc.update("""
                 UPDATE upms_user_oauth_binding SET user_id = :userId, provider = :provider, open_id = :openId,
                     union_id = :unionId, nickname = :nickname, avatar = :avatar, access_token = :accessToken,
                     refresh_token = :refreshToken, expires_at = :expiresAt, bound_at = :boundAt, updated_at = :updatedAt
-                WHERE id = :id AND deleted = FALSE
+                WHERE id = :id
                 """, values);
         }
         if (affected != 1) {
@@ -92,8 +92,8 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
 
     @Override
     public Optional<UserOAuthBinding> findByProviderAndOpenId(String provider, String openId) {
-        return queries.sql("SELECT * FROM upms_user_oauth_binding WHERE deleted = FALSE AND provider = :provider AND"
-                        + " open_id = :open_id")
+        return queries.sql(
+                        "SELECT * FROM upms_user_oauth_binding WHERE provider = :provider AND" + " open_id = :open_id")
                 .param("provider", provider)
                 .param("open_id", openId)
                 .query(UserOAuthBindingDO.class)
@@ -104,7 +104,7 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
     @Override
     public List<UserOAuthBinding> findByUserId(String userId) {
         return queries
-                .sql("SELECT * FROM upms_user_oauth_binding WHERE deleted = FALSE AND user_id = :user_id")
+                .sql("SELECT * FROM upms_user_oauth_binding WHERE user_id = :user_id")
                 .param("user_id", userId)
                 .query(UserOAuthBindingDO.class)
                 .list()
@@ -115,8 +115,8 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
 
     @Override
     public Optional<UserOAuthBinding> findByUserIdAndProvider(String userId, String provider) {
-        return queries.sql("SELECT * FROM upms_user_oauth_binding WHERE deleted = FALSE AND user_id = :user_id AND"
-                        + " provider = :provider")
+        return queries.sql(
+                        "SELECT * FROM upms_user_oauth_binding WHERE user_id = :user_id AND" + " provider = :provider")
                 .param("user_id", userId)
                 .param("provider", provider)
                 .query(UserOAuthBindingDO.class)
@@ -137,10 +137,7 @@ public class UserOAuthBindingGatewayImpl implements UserOAuthBindingGateway {
     }
 
     private void deleteWhere(String predicate, MapSqlParameterSource params) {
-        jdbc.update(
-                "UPDATE upms_user_oauth_binding SET deleted = TRUE, updated_at = :now WHERE deleted = FALSE AND "
-                        + predicate,
-                params.addValue("now", LocalDateTime.now(clock)));
+        jdbc.update("DELETE FROM upms_user_oauth_binding WHERE " + predicate, params);
     }
 
     private MapSqlParameterSource params() {

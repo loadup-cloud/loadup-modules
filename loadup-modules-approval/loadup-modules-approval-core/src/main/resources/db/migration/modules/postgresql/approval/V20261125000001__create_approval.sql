@@ -48,7 +48,6 @@ CREATE TABLE approval_instance
     finished_at timestamptz,
     delivery_task_id varchar(64),
     delivered_at timestamptz,
-    FOREIGN KEY (app_code, flow_key, definition_id) REFERENCES approval_definition (app_code, flow_key, id),
     UNIQUE (app_code, start_key),
     CHECK ((status = 'PENDING') = (finished_at IS NULL))
 );
@@ -62,7 +61,7 @@ CREATE INDEX approval_instance_applicant_idx ON approval_instance (app_code, app
 CREATE TABLE approval_instance_step
 (
     id               VARCHAR(64) PRIMARY KEY,
-    instance_id      VARCHAR(64)  NOT NULL REFERENCES approval_instance (id),
+    instance_id      VARCHAR(64)  NOT NULL,
     step_key         varchar(64)  NOT NULL,
     step_order       integer      NOT NULL CHECK (step_order > 0),
     step_name        varchar(200) NOT NULL,
@@ -86,7 +85,7 @@ CREATE INDEX approval_step_role_idx ON approval_instance_step (assignee_role_id)
 CREATE TABLE approval_action
 (
     id                VARCHAR(64) PRIMARY KEY,
-    instance_id       VARCHAR(64)  NOT NULL REFERENCES approval_instance (id),
+    instance_id       VARCHAR(64)  NOT NULL,
     step_id           VARCHAR(64),
     action            varchar(24)  NOT NULL CHECK (action IN
                                                    ('SUBMITTED', 'ASSIGNEE_CHANGED', 'APPROVED_STEP', 'REJECTED_STEP',
@@ -100,7 +99,6 @@ CREATE TABLE approval_action
     result_revision   bigint       NOT NULL,
     result_jsonb TEXT NOT NULL CHECK (CAST(result_jsonb AS JSON) IS NOT NULL),
     occurred_at timestamptz NOT NULL DEFAULT now(),
-    FOREIGN KEY (instance_id, step_id) REFERENCES approval_instance_step (instance_id, id),
     UNIQUE (instance_id, command_key),
     UNIQUE (instance_id, result_revision)
 );

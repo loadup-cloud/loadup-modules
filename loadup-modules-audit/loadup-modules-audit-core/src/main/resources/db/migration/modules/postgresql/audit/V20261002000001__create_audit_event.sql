@@ -9,8 +9,7 @@ CREATE TABLE IF NOT EXISTS audit_event
     trace_id     VARCHAR(64),
     occurred_at  TIMESTAMP(6) NOT NULL,
     created_at   TIMESTAMP(6) NOT NULL,
-    updated_at   TIMESTAMP(6) NOT NULL,
-    deleted      BOOLEAN      NOT NULL DEFAULT FALSE
+    updated_at   TIMESTAMP(6) NOT NULL
 );
 CREATE INDEX idx_audit_occurred_at ON audit_event (occurred_at);
 CREATE INDEX idx_audit_actor_time ON audit_event (actor_id, occurred_at);

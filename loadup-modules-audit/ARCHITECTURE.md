@@ -15,7 +15,7 @@ AuditQuery → AuditService → AuditGatewayImpl → PageResult<AuditEvent>
 ## 数据契约
 
 每个事件有唯一 ID、操作者 ID、动作、HTTP 方法、路由模板、结果、traceId 和发生时间。数据库表保留 `id`、`created_at`、
-`updated_at`、`deleted` 列，不含 `tenant_id`。一套部署只服务一个租户并使用固定 `loadup.database.schema`，Audit
+`updated_at` 列，不含 `tenant_id`。一套部署只服务一个租户并使用固定 `loadup.database.schema`，Audit
 存储因此天然只属于本部署；详见[数据库 README](../../loadup-framework/loadup-components/data/loadup-components-database/README.md)
 。查询按发生时间与 ID 倒序分页，页大小上限 100。
 
@@ -52,7 +52,7 @@ web → app → domain
 Facade 是 client 的业务契约，应用服务直接实现；Controller 和跨模块消费者依赖 Facade。domain 保留业务状态、规则与
 Gateway，表示层字段转换交给 Spring 管理的 MapStruct。共享配置固定 Spring 模式、构造器注入和目标字段严格校验。
 
-仓储显式维护 ID 和审计时间。业务表按部署 schema 隔离。需要软删除的表由业务 SQL 维护状态和读取条件。
+写入方显式分配 ID。普通 Spring Data JDBC 聚合写入由框架自动审计维护审计时间，手写 SQL 显式维护 `created_at`/`updated_at`。业务表按部署 schema 隔离。需要保留历史时显式定义状态与读写条件，删除记录使用 `DELETE`。
 
 所有数据对象的诊断文本使用 commons-json；诊断序列化与真实 API JSON 分离，避免因 HTTP 脱敏设置改变日志中的凭证披露规则。
 

@@ -57,7 +57,7 @@ Gotone 保管站内信模板和投递记录。`IN_APP` Handler 以 `deliveryId` 
 JDBC 事务标记 `SENT`。收件人消息副本及已读、归档状态归 Inbox 模块。 [Inbox 模块](../loadup-modules-inbox/README.md)
 
 Gotone 使用 11 张 `gotone_` 表。渠道模板和账号设置存为文本 JSON，由应用校验，不按渠道复制表。持久化对象继承 `BaseDO`，字符串
-ID 由 `IdGenerator` 生成。常规插入使用 Spring Data JDBC，条件更新和行锁使用参数化 SQL。
+ID 由 `IdGenerator` 生成。常规聚合插入和更新使用 Spring Data JDBC，由框架自动审计维护创建和更新时间；条件更新、行锁和手写 SQL 使用参数化 SQL，显式维护 `updated_at` 与业务时间字段。
 
 DDL 不包含外键，仓储不使用多表 JOIN 或 PostgreSQL 专属运行时 SQL。表间引用由应用校验、唯一约束和本地事务维护。
 `(source, request_key)` 唯一键竞争失败后，受理方重新读取已提交行并比较内容摘要，匹配则返回既有受理结果，否则报告冲突。生成的

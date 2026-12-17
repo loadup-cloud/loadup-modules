@@ -63,8 +63,8 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
                 """
                 INSERT INTO file_resource
                     (id, owner_id, storage_id, filename, content_type, content_length, provider, state,
-                     created_at, updated_at, deleted)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE)
+                     created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 file.id(),
                 file.ownerId(),
@@ -80,12 +80,7 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
 
     @Override
     public Optional<FileResource> find(String id) {
-        return jdbc
-                .query(
-                        "SELECT * FROM file_resource WHERE id = ? AND deleted = FALSE",
-                        FileResourceGatewayImpl::file,
-                        id)
-                .stream()
+        return jdbc.query("SELECT * FROM file_resource WHERE id = ?", FileResourceGatewayImpl::file, id).stream()
                 .findFirst();
     }
 
@@ -99,17 +94,14 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
             throw new IllegalStateException("File lock requires a writable transaction on its data source");
         }
         return jdbc
-                .query(
-                        "SELECT * FROM file_resource WHERE id = ? AND deleted = FALSE FOR UPDATE",
-                        FileResourceGatewayImpl::file,
-                        id)
+                .query("SELECT * FROM file_resource WHERE id = ? FOR UPDATE", FileResourceGatewayImpl::file, id)
                 .stream()
                 .findFirst();
     }
 
     @Override
     public PageResult<FileResource> list(String owner, int page, int size) {
-        String predicate = " FROM file_resource WHERE owner_id = ? AND state = 'ACTIVE' AND deleted = FALSE";
+        String predicate = " FROM file_resource WHERE owner_id = ? AND state = 'ACTIVE'";
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + predicate, Long.class, owner);
         var records = jdbc.query(
                 "SELECT *" + predicate + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
@@ -130,7 +122,7 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
         }
         int changed = jdbc.update(
                 "UPDATE file_resource SET state = 'PENDING_DELETE', updated_at = ? "
-                        + "WHERE id = ? AND state = 'ACTIVE' AND deleted = FALSE",
+                        + "WHERE id = ? AND state = 'ACTIVE'",
                 LocalDateTime.now(clock),
                 id);
         if (changed != 1) {
@@ -142,7 +134,7 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
     public void markDeleted(String id) {
         int changed = jdbc.update(
                 "UPDATE file_resource SET state = 'DELETED', updated_at = ? "
-                        + "WHERE id = ? AND state = 'PENDING_DELETE' AND deleted = FALSE",
+                        + "WHERE id = ? AND state = 'PENDING_DELETE'",
                 LocalDateTime.now(clock),
                 id);
         if (changed == 0
@@ -157,7 +149,7 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
     @Override
     public List<FileResource> pending(int limit) {
         return jdbc.query("""
-                SELECT * FROM file_resource WHERE state = 'PENDING_DELETE' AND deleted = FALSE
+                SELECT * FROM file_resource WHERE state = 'PENDING_DELETE'
                 ORDER BY updated_at ASC, id ASC LIMIT ?
                 """, FileResourceGatewayImpl::file, limit);
     }
@@ -172,8 +164,8 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
         // Raw JDBC keeps file references in the same local transaction as their owning business rows.
         jdbc.update(
                 """
-                INSERT INTO file_resource_reference (id, file_id, reference_type, reference_id, created_at, updated_at, deleted)
-                VALUES (?, ?, ?, ?, ?, ?, FALSE)
+                INSERT INTO file_resource_reference (id, file_id, reference_type, reference_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 ref.id(),
                 parent.id(),
@@ -199,8 +191,8 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
 
     @Override
     public long countReferences(String file) {
-        Long count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM file_resource_reference WHERE file_id = ? AND deleted = FALSE", Long.class, file);
+        Long count =
+                jdbc.queryForObject("SELECT COUNT(*) FROM file_resource_reference WHERE file_id = ?", Long.class, file);
         return count == null ? 0L : count;
     }
 
@@ -209,7 +201,7 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
         return jdbc.query(
                 """
                 SELECT id, file_id, reference_type, reference_id, created_at
-                FROM file_resource_reference WHERE file_id = ? AND deleted = FALSE
+                FROM file_resource_reference WHERE file_id = ?
                 ORDER BY created_at, id
                 """,
                 (rs, index) -> new FileReference(

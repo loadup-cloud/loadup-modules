@@ -159,7 +159,6 @@ public class OAuthLoginStrategy implements LoginStrategy {
         user.setCredentialsNonExpired(true);
         user.setEmailVerified(StringUtils.isNotBlank(oauthUser.getEmail()));
         user.setMobileVerified(StringUtils.isNotBlank(oauthUser.getMobile()));
-        user.setDeleted(false);
         user.setCreatedBy("0");
 
         user = userGateway.save(user);

@@ -22,8 +22,6 @@ import org.springframework.data.relational.core.mapping.Table;
 /** Persistent department record. */
 @Table("upms_department")
 public class DepartmentDO extends BaseDO {
-    private Boolean deleted;
-
     private String parentId;
 
     private String deptName;
@@ -168,13 +166,5 @@ public class DepartmentDO extends BaseDO {
 
     public void setUpdatedBy(String updatedBy) {
         this.updatedBy = updatedBy;
-    }
-
-    public Boolean getDeleted() {
-        return deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
     }
 }

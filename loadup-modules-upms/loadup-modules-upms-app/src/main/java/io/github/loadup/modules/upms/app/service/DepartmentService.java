@@ -80,7 +80,6 @@ public class DepartmentService implements DepartmentFacade {
         department.setMobile(command.getMobile());
         department.setEmail(command.getEmail());
         department.setStatus(command.getStatus() != null ? command.getStatus() : (short) 1);
-        department.setDeleted(false);
         department.setRemark(command.getRemark());
         department.setCreatedBy(command.getCreatedBy());
 

@@ -97,7 +97,6 @@ public class RoleService implements RoleFacade {
         role.setDataScope(command.getDataScope());
         role.setSortOrder(command.getSortOrder());
         role.setStatus(command.getStatus() != null ? command.getStatus() : (short) 1);
-        role.setDeleted(false);
         role.setRemark(command.getRemark());
         role.setCreatedBy(command.getCreatedBy());
 
@@ -246,7 +245,6 @@ public class RoleService implements RoleFacade {
                 .filter(role ->
                         query.getParentId() == null || query.getParentId().equals(role.getParentId()))
                 .filter(role -> query.getStatus() == null || query.getStatus().equals(role.getStatus()))
-                .filter(role -> query.isDeleted() == null || query.isDeleted().equals(role.getDeleted()))
                 .sorted(order.thenComparing(Role::getId))
                 .toList();
         long offset = (long) (page - 1) * size;

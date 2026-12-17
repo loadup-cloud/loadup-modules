@@ -41,10 +41,7 @@ class OAuthBindingMappingTest {
             stored.setBoundAt(stored.getCreatedAt());
             stored.setExpiresAt(stored.getCreatedAt().plusHours(1));
             var roundtrip = converter.toDO(converter.toEntity(stored));
-            assertThat(roundtrip)
-                    .usingRecursiveComparison()
-                    .ignoringFields("deleted")
-                    .isEqualTo(stored);
+            assertThat(roundtrip).usingRecursiveComparison().isEqualTo(stored);
         }
     }
 }

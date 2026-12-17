@@ -51,7 +51,6 @@ CREATE TABLE approval_instance
     finished_at TIMESTAMP(6),
     delivery_task_id varchar(64),
     delivered_at TIMESTAMP(6),
-    FOREIGN KEY (app_code, flow_key, definition_id) REFERENCES approval_definition (app_code, flow_key, id),
     UNIQUE (app_code, start_key),
     CHECK ((status = 'PENDING') = (finished_at IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
@@ -79,8 +78,7 @@ CREATE TABLE approval_instance_step
     UNIQUE (instance_id, id),
     UNIQUE (instance_id, step_key),
     UNIQUE (instance_id, step_order),
-    CHECK ((assignee_user_id IS NULL) <> (assignee_role_id IS NULL)),
-    FOREIGN KEY (instance_id) REFERENCES approval_instance (id)
+    CHECK ((assignee_user_id IS NULL) <> (assignee_role_id IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE UNIQUE INDEX approval_step_live_idx ON approval_instance_step (instance_id, approval_step_live_idx_slot);
@@ -104,8 +102,6 @@ CREATE TABLE approval_action
     result_revision   bigint       NOT NULL,
     result_jsonb LONGTEXT NOT NULL CHECK (JSON_VALID(result_jsonb)),
     occurred_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    FOREIGN KEY (instance_id, step_id) REFERENCES approval_instance_step (instance_id, id),
     UNIQUE (instance_id, command_key),
-    UNIQUE (instance_id, result_revision),
-    FOREIGN KEY (instance_id) REFERENCES approval_instance (id)
+    UNIQUE (instance_id, result_revision)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;

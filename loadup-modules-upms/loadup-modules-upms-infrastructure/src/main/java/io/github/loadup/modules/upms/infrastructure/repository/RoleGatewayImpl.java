@@ -41,10 +41,10 @@ import org.springframework.transaction.annotation.Transactional;
 /** Role gateway backed by JDBC. */
 @Repository
 public class RoleGatewayImpl implements RoleGateway {
-    private static final String FROM = " FROM upms_role r WHERE r.deleted = FALSE AND ";
+    private static final String FROM = " FROM upms_role r WHERE ";
     private static final String COLUMNS =
             "r.id, r.role_name, r.role_code, r.parent_role_id AS parent_id, r.role_level, r.data_scope, r.sort_order,"
-                    + " r.status, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at, r.deleted";
+                    + " r.status, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at";
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcClient queries;
     private final Clock clock;
@@ -74,9 +74,9 @@ public class RoleGatewayImpl implements RoleGateway {
         row.setUpdatedAt(now);
         jdbc.update("""
             INSERT INTO upms_role (id, role_name, role_code, parent_role_id, role_level, data_scope,
-                sort_order, status, remark, created_by, updated_by, created_at, updated_at, deleted)
+                sort_order, status, remark, created_by, updated_by, created_at, updated_at)
             VALUES (:id, :roleName, :roleCode, :parentId, COALESCE(:roleLevel, 1), COALESCE(:dataScope, 1),
-                COALESCE(:sortOrder, 0), COALESCE(:status, 1), :remark, :createdBy, :updatedBy, :createdAt, :updatedAt, FALSE)
+                COALESCE(:sortOrder, 0), COALESCE(:status, 1), :remark, :createdBy, :updatedBy, :createdAt, :updatedAt)
             """, new BeanPropertySqlParameterSource(row));
         return converter.toEntity(row);
     }
@@ -93,7 +93,7 @@ public class RoleGatewayImpl implements RoleGateway {
                 data_scope = COALESCE(:dataScope, data_scope), sort_order = COALESCE(:sortOrder, sort_order),
                 status = COALESCE(:status, status), remark = COALESCE(:remark, remark),
                 updated_by = COALESCE(:updatedBy, updated_by), updated_at = :updatedAt
-            WHERE id = :id AND deleted = FALSE
+            WHERE id = :id
             """, new BeanPropertySqlParameterSource(row));
         if (changed != 1) {
             throw new IncorrectResultSizeDataAccessException(1, changed);
@@ -104,9 +104,8 @@ public class RoleGatewayImpl implements RoleGateway {
     @Override
     @Transactional
     public void deleteById(String id) {
-        var params = params().addValue("id", id).addValue("now", LocalDateTime.now(clock));
-        jdbc.queryForList(
-                "SELECT id FROM upms_role WHERE id = :id AND deleted = FALSE FOR UPDATE", params, String.class);
+        var params = params().addValue("id", id);
+        jdbc.queryForList("SELECT id FROM upms_role WHERE id = :id FOR UPDATE", params, String.class);
         if (!findByParentId(id).isEmpty()) {
             throw new CommonException(UpmsResultCodeEnum.ROLE_STILL_HAS_CHILD_ROLES);
         }
@@ -114,14 +113,9 @@ public class RoleGatewayImpl implements RoleGateway {
             throw new CommonException(UpmsResultCodeEnum.ROLE_IS_STILL_ASSIGNED_TO_USERS);
         }
         for (String table : List.of("upms_role_permission", "upms_role_department", "upms_user_role")) {
-            jdbc.update(
-                    "UPDATE "
-                            + table
-                            + " SET deleted = TRUE, updated_at = :now WHERE role_id = :id AND deleted = FALSE",
-                    params);
+            jdbc.update("DELETE FROM " + table + " WHERE role_id = :id", params);
         }
-        jdbc.update(
-                "UPDATE upms_role SET deleted = TRUE, updated_at = :now WHERE id = :id AND deleted = FALSE", params);
+        jdbc.update("DELETE FROM upms_role WHERE id = :id", params);
     }
 
     @Override
@@ -144,10 +138,7 @@ public class RoleGatewayImpl implements RoleGateway {
 
     @Override
     public List<Role> findByUserId(String userId) {
-        return find(
-                "EXISTS (SELECT 1 FROM upms_user_role ur WHERE ur.role_id = r.id AND ur.user_id = :value AND"
-                        + " ur.deleted = FALSE)",
-                userId);
+        return find("EXISTS (SELECT 1 FROM upms_user_role ur WHERE ur.role_id = r.id AND ur.user_id = :value)", userId);
     }
 
     @Override
@@ -183,7 +174,7 @@ public class RoleGatewayImpl implements RoleGateway {
 
     @Override
     public boolean existsByRoleCode(String roleCode) {
-        return queries.sql("SELECT COUNT(*) FROM upms_role WHERE deleted = FALSE AND role_code = :role_code")
+        return queries.sql("SELECT COUNT(*) FROM upms_role WHERE role_code = :role_code")
                         .param("role_code", roleCode)
                         .query(Long.class)
                         .single()
@@ -205,7 +196,7 @@ public class RoleGatewayImpl implements RoleGateway {
 
     @Override
     public List<String> getUserRoleIds(String userId) {
-        return queries.sql("SELECT role_id FROM upms_user_role WHERE deleted = FALSE AND user_id = :id")
+        return queries.sql("SELECT role_id FROM upms_user_role WHERE user_id = :id")
                 .param("id", userId)
                 .query(String.class)
                 .list();
@@ -248,9 +239,8 @@ public class RoleGatewayImpl implements RoleGateway {
 
     @Override
     public PageResult<Role> findAll(PageQuery query) {
-        long total = queries.sql("SELECT COUNT(*) FROM upms_role WHERE deleted = FALSE")
-                .query(Long.class)
-                .single();
+        long total =
+                queries.sql("SELECT COUNT(*) FROM upms_role").query(Long.class).single();
         var args = params().addValue("limit", query.pageSize())
                 .addValue("offset", (query.pageNum() - 1L) * query.pageSize());
         var roles = select("TRUE", args, " ORDER BY r.id LIMIT :limit OFFSET :offset");
@@ -259,7 +249,7 @@ public class RoleGatewayImpl implements RoleGateway {
 
     @Override
     public long countUsersByRoleId(String roleId) {
-        return queries.sql("SELECT COUNT(*) FROM upms_user_role WHERE deleted = FALSE AND role_id = :role_id")
+        return queries.sql("SELECT COUNT(*) FROM upms_user_role WHERE role_id = :role_id")
                 .param("role_id", roleId)
                 .query(Long.class)
                 .single();
@@ -269,7 +259,7 @@ public class RoleGatewayImpl implements RoleGateway {
     public List<String> listMemberIds(String roleId, String afterUserId, int limit) {
         String after = afterUserId == null ? "" : " AND user_id > :after";
         var query = queries.sql("""
-                SELECT user_id FROM upms_user_role WHERE deleted = FALSE AND role_id = :role
+                SELECT user_id FROM upms_user_role WHERE role_id = :role
                 """ + after + " ORDER BY user_id LIMIT :limit")
                 .param("role", roleId)
                 .param("limit", limit);
@@ -284,9 +274,7 @@ public class RoleGatewayImpl implements RoleGateway {
             return;
         }
         if (jdbc.queryForList(
-                        "SELECT id FROM upms_role WHERE id = :id AND deleted = FALSE FOR UPDATE",
-                        params().addValue("id", id),
-                        String.class)
+                        "SELECT id FROM upms_role WHERE id = :id FOR UPDATE", params().addValue("id", id), String.class)
                 .isEmpty()) {
             throw new CommonException(UpmsResultCodeEnum.PARENT_ROLE_DOES_NOT_EXIST);
         }
@@ -294,7 +282,7 @@ public class RoleGatewayImpl implements RoleGateway {
 
     private void lockActive(String table, String id) {
         var rows = jdbc.queryForList(
-                "SELECT id FROM " + table + " WHERE id = :id AND deleted = FALSE AND status = 1 FOR UPDATE",
+                "SELECT id FROM " + table + " WHERE id = :id AND status = 1 FOR UPDATE",
                 params().addValue("id", id),
                 String.class);
         if (rows.isEmpty()) {
@@ -309,22 +297,13 @@ public class RoleGatewayImpl implements RoleGateway {
                 .addValue("second", second)
                 .addValue("operator", operator)
                 .addValue("now", LocalDateTime.now(clock));
-        int changed = JdbcInsert.ifAbsent(
+        JdbcInsert.ifAbsent(
                 jdbc,
                 table + "_pair",
                 "INSERT INTO " + table + " (id, " + firstColumn + ", " + secondColumn
-                        + ", created_by, created_at, updated_at, deleted) "
-                        + "VALUES (:id, :first, :second, :operator, :now, :now, FALSE)",
+                        + ", created_by, created_at, updated_at) "
+                        + "VALUES (:id, :first, :second, :operator, :now, :now)",
                 values);
-        if (changed == 0) {
-            changed = jdbc.update(
-                    "UPDATE " + table + " SET deleted = FALSE, updated_at = :now WHERE " + firstColumn
-                            + " = :first AND " + secondColumn + " = :second",
-                    values);
-        }
-        if (changed != 1) {
-            throw new IllegalStateException("Relation was not saved");
-        }
     }
 
     private void removeRelation(
@@ -333,21 +312,13 @@ public class RoleGatewayImpl implements RoleGateway {
             return;
         }
         jdbc.update(
-                "UPDATE "
-                        + table
-                        + " SET deleted = TRUE, updated_at = :now WHERE "
-                        + firstColumn
-                        + " = :first AND "
-                        + secondColumn
-                        + " IN (:seconds) AND deleted = FALSE",
-                params().addValue("first", first)
-                        .addValue("seconds", seconds)
-                        .addValue("now", LocalDateTime.now(clock)));
+                "DELETE FROM " + table + " WHERE " + firstColumn + " = :first AND " + secondColumn + " IN (:seconds)",
+                params().addValue("first", first).addValue("seconds", seconds));
     }
 
     private List<String> ids(String table, String resultColumn, String keyColumn, String key) {
         return jdbc.queryForList(
-                "SELECT " + resultColumn + " FROM " + table + " WHERE " + keyColumn + " = :key AND deleted = FALSE",
+                "SELECT " + resultColumn + " FROM " + table + " WHERE " + keyColumn + " = :key",
                 params().addValue("key", key),
                 String.class);
     }

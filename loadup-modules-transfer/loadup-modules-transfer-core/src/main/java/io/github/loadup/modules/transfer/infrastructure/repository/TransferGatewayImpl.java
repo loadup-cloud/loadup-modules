@@ -76,8 +76,8 @@ public class TransferGatewayImpl implements TransferGateway {
         int inserted = jdbc.update(
                 """
                 INSERT INTO transfer_task (id, owner_id, kind, handler_key, source_file_id, result_file_id,
-                    status, processed_count, total_count, error_message, created_at, started_at, finished_at, updated_at, deleted)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE)
+                    status, processed_count, total_count, error_message, created_at, started_at, finished_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 task.id(),
                 task.ownerId(),
@@ -98,8 +98,8 @@ public class TransferGatewayImpl implements TransferGateway {
         }
         for (var entry : values.entrySet()) {
             int count = jdbc.update("""
-                INSERT INTO transfer_task_option (id, task_id, option_name, option_value, created_at, updated_at, deleted)
-                VALUES (?, ?, ?, ?, ?, ?, FALSE)
+                INSERT INTO transfer_task_option (id, task_id, option_name, option_value, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """, ids.generate(), task.id(), entry.getKey(), entry.getValue(), now, now);
             if (count != 1) {
                 throw new IllegalStateException("Unexpected transfer option insert count");
@@ -113,7 +113,7 @@ public class TransferGatewayImpl implements TransferGateway {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
         return jdbc.query(
-                "SELECT id FROM transfer_task WHERE status = 'WAITING_SOURCE' AND deleted = FALSE "
+                "SELECT id FROM transfer_task WHERE status = 'WAITING_SOURCE' "
                         + "ORDER BY updated_at ASC, created_at ASC, id ASC LIMIT ?",
                 (resultSet, rowNumber) -> resultSet.getString("id"),
                 limit);
@@ -126,7 +126,7 @@ public class TransferGatewayImpl implements TransferGateway {
         return jdbc.update(
                         """
                         UPDATE transfer_task SET status = ?, error_message = ?, finished_at = ?, updated_at = ?
-                        WHERE id = ? AND source_file_id = ? AND status = 'WAITING_SOURCE' AND deleted = FALSE
+                        WHERE id = ? AND source_file_id = ? AND status = 'WAITING_SOURCE'
                         """,
                         next.name(),
                         failed ? "Source file could not be archived" : null,
@@ -142,7 +142,7 @@ public class TransferGatewayImpl implements TransferGateway {
         return jdbc.update("""
             UPDATE transfer_task SET source_file_id = ?, status = ?, error_message = NULL,
                 finished_at = NULL, updated_at = ?
-            WHERE id = ? AND source_file_id = ? AND status = 'SOURCE_FAILED' AND deleted = FALSE
+            WHERE id = ? AND source_file_id = ? AND status = 'SOURCE_FAILED'
             """, source, next.name(), LocalDateTime.now(clock), id, expectedSource) == 1;
     }
 
@@ -153,7 +153,7 @@ public class TransferGatewayImpl implements TransferGateway {
                 .query(
                         "SELECT id, owner_id, kind, handler_key, source_file_id, result_file_id, status,"
                                 + " processed_count, total_count, error_message, created_at, started_at, finished_at,"
-                                + " execution_generation, updated_at FROM transfer_task WHERE id = ? AND deleted = FALSE",
+                                + " execution_generation, updated_at FROM transfer_task WHERE id = ?",
                         BeanPropertyRowMapper.newInstance(TransferTaskRow.class),
                         id)
                 .stream()
@@ -163,7 +163,7 @@ public class TransferGatewayImpl implements TransferGateway {
 
     @Override
     public PageResult<TransferTask> list(String owner, TransferKind kind, TransferStatus status, int page, int size) {
-        var where = new StringBuilder("owner_id = :owner AND deleted = FALSE");
+        var where = new StringBuilder("owner_id = :owner");
         var args = new ArrayList<Object>();
         args.add(owner);
         if (kind != null) {
@@ -195,7 +195,7 @@ public class TransferGatewayImpl implements TransferGateway {
         Map<String, String> result = new LinkedHashMap<>();
         jdbc.query(
                 "SELECT option_name, option_value FROM transfer_task_option "
-                        + "WHERE task_id = ? AND deleted = FALSE ORDER BY option_name ASC",
+                        + "WHERE task_id = ? ORDER BY option_name ASC",
                 resultSet -> {
                     result.put(resultSet.getString("option_name"), resultSet.getString("option_value"));
                 },
@@ -207,7 +207,7 @@ public class TransferGatewayImpl implements TransferGateway {
     public void bind(String id, long generation, String queueId) {
         if (jdbc.update("""
             UPDATE transfer_task SET queue_task_id = ?, execution_generation = ?
-            WHERE id = ? AND status = 'QUEUED' AND deleted = FALSE AND execution_generation = ?
+            WHERE id = ? AND status = 'QUEUED' AND execution_generation = ?
             """, queueId, generation, id, generation - 1) != 1) {
             throw new IllegalStateException("Transfer generation changed");
         }
@@ -229,16 +229,14 @@ public class TransferGatewayImpl implements TransferGateway {
     @Override
     public Execution lockExecution(String id) {
         return jdbc.queryForObject(
-                "SELECT " + EXECUTION_COLUMNS + " WHERE id = ? AND deleted = FALSE FOR UPDATE",
-                TransferGatewayImpl::execution,
-                id);
+                "SELECT " + EXECUTION_COLUMNS + " WHERE id = ? FOR UPDATE", TransferGatewayImpl::execution, id);
     }
 
     @Override
     public List<Execution> stalled(LocalDateTime before, int limit) {
         return jdbc.query(
                 "SELECT " + EXECUTION_COLUMNS
-                        + " WHERE status IN ('QUEUED','RUNNING') AND deleted = FALSE AND updated_at < ?"
+                        + " WHERE status IN ('QUEUED','RUNNING') AND updated_at < ?"
                         + " ORDER BY COALESCE(reconciled_at, updated_at), id LIMIT ?",
                 TransferGatewayImpl::execution,
                 before,
@@ -253,7 +251,7 @@ public class TransferGatewayImpl implements TransferGateway {
                 UPDATE transfer_task SET status = 'RUNNING', execution_epoch = execution_epoch + 1,
                     started_at = ?, error_message = NULL, updated_at = ?
                 WHERE id = ? AND queue_task_id = ? AND execution_generation = ? AND execution_epoch = ?
-                    AND status = 'QUEUED' AND deleted = FALSE
+                    AND status = 'QUEUED'
                 """, now, now, execution.id(), execution.queueId(), execution.generation(), execution.epoch());
         if (updated != 1) {
             throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
@@ -267,7 +265,7 @@ public class TransferGatewayImpl implements TransferGateway {
                 """
                 UPDATE transfer_task SET execution_epoch = execution_epoch + 1, updated_at = ?
                 WHERE id = ? AND queue_task_id = ? AND execution_generation = ? AND execution_epoch = ?
-                    AND status = 'RUNNING' AND deleted = FALSE
+                    AND status = 'RUNNING'
                 """,
                 LocalDateTime.now(clock),
                 execution.id(),
@@ -286,7 +284,7 @@ public class TransferGatewayImpl implements TransferGateway {
                         """
             UPDATE transfer_task SET status = 'QUEUED', checkpoint = ?, updated_at = ?
             WHERE id = ? AND queue_task_id = ? AND execution_generation = ? AND execution_epoch = ?
-                AND status = 'RUNNING' AND deleted = FALSE
+                AND status = 'RUNNING'
             """,
                         cursor,
                         LocalDateTime.now(clock),
@@ -304,7 +302,7 @@ public class TransferGatewayImpl implements TransferGateway {
         jdbc.update("""
             UPDATE transfer_task SET reconciled_at = ?
             WHERE id = ? AND execution_generation = ? AND execution_epoch = ?
-                AND status IN ('QUEUED','RUNNING') AND deleted = FALSE
+                AND status IN ('QUEUED','RUNNING')
             """, LocalDateTime.now(clock), execution.id(), execution.generation(), execution.epoch());
     }
 
@@ -316,7 +314,7 @@ public class TransferGatewayImpl implements TransferGateway {
                         """
                         UPDATE transfer_task SET status = 'REVIEW_REQUIRED', error_message = ?, updated_at = ?
                         WHERE id = ? AND execution_generation = ? AND execution_epoch = ?
-                            AND status = ? AND status IN ('QUEUED','RUNNING') AND deleted = FALSE
+                            AND status = ? AND status IN ('QUEUED','RUNNING')
                             AND queue_task_id IS NULL
                         """,
                         reason,
@@ -329,7 +327,7 @@ public class TransferGatewayImpl implements TransferGateway {
                         """
                         UPDATE transfer_task SET status = 'REVIEW_REQUIRED', error_message = ?, updated_at = ?
                         WHERE id = ? AND execution_generation = ? AND execution_epoch = ?
-                            AND status = ? AND status IN ('QUEUED','RUNNING') AND deleted = FALSE
+                            AND status = ? AND status IN ('QUEUED','RUNNING')
                             AND queue_task_id = ?
                         """,
                         reason,
@@ -350,7 +348,7 @@ public class TransferGatewayImpl implements TransferGateway {
         String status = completed ? "SUCCEEDED" : "FAILED";
         if (jdbc.update("""
             UPDATE transfer_task SET status = ?, finished_at = ?, updated_at = ?, error_message = NULL
-            WHERE id = ? AND execution_generation = ? AND status = 'REVIEW_REQUIRED' AND deleted = FALSE
+            WHERE id = ? AND execution_generation = ? AND status = 'REVIEW_REQUIRED'
             """, status, now, now, id, generation) != 1) {
             throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
         }
@@ -366,7 +364,7 @@ public class TransferGatewayImpl implements TransferGateway {
                         "UPDATE transfer_task SET processed_count = GREATEST(processed_count, ?), "
                                 + "total_count = GREATEST(total_count, ?), updated_at = ? "
                                 + "WHERE id = ? AND queue_task_id = ? AND execution_generation = ?"
-                                + " AND execution_epoch = ? AND status = 'RUNNING' AND deleted = FALSE",
+                                + " AND execution_epoch = ? AND status = 'RUNNING'",
                         processed,
                         total,
                         LocalDateTime.now(clock),
@@ -386,7 +384,7 @@ public class TransferGatewayImpl implements TransferGateway {
                         "UPDATE transfer_task SET status = 'SUCCEEDED', result_file_id = ?, finished_at = ?, "
                                 + "error_message = NULL, updated_at = ? WHERE id = ? AND queue_task_id = ?"
                                 + " AND execution_generation = ? AND execution_epoch = ? AND status = 'RUNNING'"
-                                + " AND deleted = FALSE",
+                                + "",
                         file,
                         now,
                         now,
@@ -405,7 +403,7 @@ public class TransferGatewayImpl implements TransferGateway {
         if (jdbc.update(
                         "UPDATE transfer_task SET status = 'FAILED', error_message = ?, finished_at = ?, updated_at ="
                                 + " ? WHERE id = ? AND queue_task_id = ? AND execution_generation = ?"
-                                + " AND execution_epoch = ? AND status = 'RUNNING' AND deleted = FALSE",
+                                + " AND execution_epoch = ? AND status = 'RUNNING'",
                         message,
                         now,
                         now,
@@ -423,7 +421,7 @@ public class TransferGatewayImpl implements TransferGateway {
         return jdbc.update(
                         "UPDATE transfer_task SET status = 'QUEUED', processed_count = 0, total_count = 0,"
                                 + " result_file_id = NULL, error_message = NULL, started_at = NULL, finished_at = NULL,"
-                                + " updated_at = ? WHERE id = ? AND status = 'FAILED' AND deleted = FALSE",
+                                + " updated_at = ? WHERE id = ? AND status = 'FAILED'",
                         LocalDateTime.now(clock),
                         id)
                 == 1;

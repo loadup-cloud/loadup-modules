@@ -22,7 +22,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 /** Maps user data objects to and from the domain model. */
-@Mapper(config = LoadUpMapStructConfig.class, uses = AuditMappingSupport.class)
+@Mapper(config = LoadUpMapStructConfig.class)
 public interface UserConverter {
 
     /**

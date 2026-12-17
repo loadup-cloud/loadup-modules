@@ -336,7 +336,7 @@ class TransferProcessIT {
         List<TransferRow> rows = jdbc.query(
                 """
                 SELECT status, queue_task_id, execution_generation, execution_epoch, checkpoint, finished_at
-                FROM transfer_task WHERE id = ? AND deleted = FALSE
+                FROM transfer_task WHERE id = ?
                 """,
                 (rs, rowNum) -> new TransferRow(
                         rs.getString("status"),

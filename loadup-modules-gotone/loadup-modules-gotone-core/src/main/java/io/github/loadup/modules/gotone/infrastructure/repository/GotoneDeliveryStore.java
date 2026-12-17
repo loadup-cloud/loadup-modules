@@ -292,7 +292,7 @@ public final class GotoneDeliveryStore implements GotoneDeliveryPort {
         row.setDeliveryId(work.id());
         row.setActor(actor);
         row.setReason(retry.reason());
-        row.setRequestedAt(row.getCreatedAt());
+        row.setRequestedAt(rows.now());
         aggregates.insert(row);
         updateStatus(work.id(), "PENDING");
     }
@@ -307,7 +307,7 @@ public final class GotoneDeliveryStore implements GotoneDeliveryPort {
         row.setAccepted(resolution.accepted());
         row.setReason(resolution.reason());
         row.setActor(actor);
-        row.setResolvedAt(row.getCreatedAt());
+        row.setResolvedAt(rows.now());
         aggregates.insert(row);
         updateStatus(work.id(), resolution.accepted() ? "SENT" : "FAILED");
     }

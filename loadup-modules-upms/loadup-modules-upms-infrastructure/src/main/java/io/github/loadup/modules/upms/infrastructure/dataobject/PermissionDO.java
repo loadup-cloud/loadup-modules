@@ -21,8 +21,6 @@ import org.springframework.data.relational.core.mapping.Table;
 /** Persistent permission record. */
 @Table("upms_permission")
 public class PermissionDO extends BaseDO {
-    private Boolean deleted;
-
     private String parentId;
 
     private String permissionName;
@@ -190,13 +188,5 @@ public class PermissionDO extends BaseDO {
 
     public void setUpdatedBy(String updatedBy) {
         this.updatedBy = updatedBy;
-    }
-
-    public Boolean getDeleted() {
-        return deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
     }
 }

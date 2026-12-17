@@ -151,7 +151,7 @@ public final class GotoneConfigurationStore implements GotoneConfigurationPort {
                 .addValue("code", route.serviceCode())
                 .addValue("actor", actor)
                 .addValue("config", json.writeValueAsString(route))
-                .addValue("now", draft.getCreatedAt());
+                .addValue("now", rows.now());
         int inserted = JdbcInsert.ifAbsent(writes, "uk_gotone_service_draft", """
             INSERT INTO gotone_service_draft (id, service_code, actor, config, created_at, updated_at)
             VALUES (:id, :code, :actor, :config, :now, :now)
@@ -181,13 +181,13 @@ public final class GotoneConfigurationStore implements GotoneConfigurationPort {
                 throw new CommonException(REQUEST_CONFLICT, conflict);
             }
         } else {
-            aggregates.update(rows.touch(current));
+            aggregates.update(current);
         }
         var revision = rows.create(new GotoneServiceRevisionDO());
         revision.setServiceCode(code);
         revision.setRevision(version);
         revision.setPublishedBy(actor);
-        revision.setPublishedAt(revision.getCreatedAt());
+        revision.setPublishedAt(rows.now());
         revision.setRequiredParameters(json.writeValueAsString(route.requiredParameters()));
         aggregates.insert(revision);
         for (Template template : route.channels()) {
@@ -207,7 +207,7 @@ public final class GotoneConfigurationStore implements GotoneConfigurationPort {
                 .orElse(null);
         if (draft != null) {
             draft.setConfig(null);
-            aggregates.update(rows.touch(draft));
+            aggregates.update(draft);
         }
         return route(current, revision(code, version));
     }
@@ -291,7 +291,7 @@ public final class GotoneConfigurationStore implements GotoneConfigurationPort {
                 throw new CommonException(REQUEST_CONFLICT, conflict);
             }
         } else {
-            aggregates.update(rows.touch(current));
+            aggregates.update(current);
         }
         return account(current);
     }
@@ -342,7 +342,7 @@ public final class GotoneConfigurationStore implements GotoneConfigurationPort {
         if (fresh) {
             aggregates.insert(current);
         } else {
-            aggregates.update(rows.touch(current));
+            aggregates.update(current);
         }
     }
 

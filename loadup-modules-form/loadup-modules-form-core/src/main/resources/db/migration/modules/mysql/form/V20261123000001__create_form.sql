@@ -17,8 +17,7 @@ CREATE TABLE form_field_version
     field_id VARCHAR(64) NOT NULL,
     version_no INTEGER     NOT NULL CHECK (version_no > 0),
     definition LONGTEXT        NOT NULL,
-    CONSTRAINT uk_form_field_version UNIQUE (field_id, version_no),
-    FOREIGN KEY (field_id) REFERENCES form_field (id)
+    CONSTRAINT uk_form_field_version UNIQUE (field_id, version_no)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE TABLE form_definition_version
@@ -40,8 +39,7 @@ CREATE TABLE form_release
     template_version_id VARCHAR(64) NOT NULL UNIQUE,
     snapshot            LONGTEXT        NOT NULL,
     schema_hash         CHAR(64)    NOT NULL,
-    published_at        TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    FOREIGN KEY (template_version_id) REFERENCES form_definition_version (id)
+    published_at        TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE TABLE form_instance
@@ -56,16 +54,14 @@ CREATE TABLE form_instance
     created_at   TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     submitted_at TIMESTAMP(6),
     CONSTRAINT uk_form_instance_start UNIQUE (namespace, actor, start_key),
-    CHECK ((submit_key IS NULL) = (submitted_at IS NULL)),
-    FOREIGN KEY (release_id) REFERENCES form_release (id)
+    CHECK ((submit_key IS NULL) = (submitted_at IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE TABLE form_instance_item
 (
     instance_id VARCHAR(64)  NOT NULL,
     item_key    VARCHAR(128) NOT NULL,
-    PRIMARY KEY (instance_id, item_key),
-    FOREIGN KEY (instance_id) REFERENCES form_instance (id)
+    PRIMARY KEY (instance_id, item_key)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE TABLE form_instance_value
@@ -75,7 +71,5 @@ CREATE TABLE form_instance_value
     field_version_id VARCHAR(64)  NOT NULL,
     value_json       LONGTEXT         NOT NULL,
     value_origin     VARCHAR(24)  NOT NULL,
-    PRIMARY KEY (instance_id, item_key, field_version_id),
-    FOREIGN KEY (instance_id, item_key) REFERENCES form_instance_item (instance_id, item_key),
-    FOREIGN KEY (field_version_id) REFERENCES form_field_version (id)
+    PRIMARY KEY (instance_id, item_key, field_version_id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;

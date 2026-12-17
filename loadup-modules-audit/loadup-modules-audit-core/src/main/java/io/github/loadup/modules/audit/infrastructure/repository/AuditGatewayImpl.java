@@ -55,10 +55,10 @@ public class AuditGatewayImpl implements AuditGateway {
         jdbc.update("""
             INSERT INTO audit_event (
                 id, actor_id, action, http_method, request_path, outcome, trace_id, occurred_at,
-                created_at, updated_at, deleted)
+                created_at, updated_at)
             VALUES (
                 :id, :actorId, :action, :method, :path, :outcome, :traceId, :occurredAt,
-                :createdAt, :updatedAt, FALSE)
+                :createdAt, :updatedAt)
             """, new org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource(row));
     }
 
@@ -67,7 +67,7 @@ public class AuditGatewayImpl implements AuditGateway {
         var args = new MapSqlParameterSource()
                 .addValue("limit", query.size())
                 .addValue("offset", (long) (query.page() - 1) * query.size());
-        var where = new StringBuilder("deleted = FALSE");
+        var where = new StringBuilder("1 = 1");
         if (query.actorId() != null && !query.actorId().isBlank()) {
             where.append(" AND actor_id = :actor");
             args.addValue("actor", query.actorId());

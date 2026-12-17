@@ -71,7 +71,6 @@ public class PermissionService implements PermissionFacade {
         permission.setSortOrder(command.getSortOrder());
         permission.setVisible(command.isVisible() == null || command.isVisible());
         permission.setStatus(command.getStatus() != null ? command.getStatus() : (short) 1);
-        permission.setDeleted(false);
         permission.setRemark(command.getRemark());
         permission.setCreatedBy(command.getCreatedBy());
 

@@ -21,8 +21,7 @@ CREATE TABLE transfer_task
     created_at      DATETIME(6) NOT NULL,
     started_at      DATETIME(6),
     finished_at     DATETIME(6),
-    updated_at      DATETIME(6) NOT NULL,
-    deleted         BOOLEAN                 NOT NULL DEFAULT FALSE
+    updated_at      DATETIME(6) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE INDEX idx_transfer_owner ON transfer_task (owner_id, created_at);
@@ -49,8 +48,7 @@ CREATE TABLE transfer_task_option
     id           VARCHAR(64)   NOT NULL PRIMARY KEY,
 
     created_at   DATETIME(6) NOT NULL,
-    updated_at   DATETIME(6) NOT NULL,
-    deleted      BOOLEAN                   NOT NULL DEFAULT FALSE
+    updated_at   DATETIME(6) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE UNIQUE INDEX uk_transfer_option ON transfer_task_option (task_id, option_name);

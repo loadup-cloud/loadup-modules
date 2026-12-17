@@ -45,8 +45,6 @@ public class Permission extends BaseEntity {
     /** Status: 1-Normal, 0-Disabled */
     private Short status;
 
-    private Boolean deleted;
-
     private String remark;
 
     private String createdBy;
@@ -59,7 +57,7 @@ public class Permission extends BaseEntity {
 
     /** Check if permission is enabled */
     public boolean isEnabled() {
-        return status != null && status == 1 && !Boolean.TRUE.equals(deleted);
+        return status != null && status == 1;
     }
 
     /** Check if this is a root permission */
@@ -164,14 +162,6 @@ public class Permission extends BaseEntity {
 
     public void setStatus(Short status) {
         this.status = status;
-    }
-
-    public Boolean getDeleted() {
-        return deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
     }
 
     public String getRemark() {

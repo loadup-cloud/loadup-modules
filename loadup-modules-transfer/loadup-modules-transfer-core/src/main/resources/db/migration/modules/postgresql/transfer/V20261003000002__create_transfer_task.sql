@@ -21,8 +21,7 @@ CREATE TABLE transfer_task
     created_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     started_at      TIMESTAMP(6) WITHOUT TIME ZONE,
     finished_at     TIMESTAMP(6) WITHOUT TIME ZONE,
-    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted         BOOLEAN                 NOT NULL DEFAULT FALSE
+    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
 );
 
 CREATE INDEX idx_transfer_owner ON transfer_task (owner_id, created_at);
@@ -49,8 +48,7 @@ CREATE TABLE transfer_task_option
     id           VARCHAR(64) COLLATE "C"   NOT NULL PRIMARY KEY,
 
     created_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted      BOOLEAN                   NOT NULL DEFAULT FALSE
+    updated_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
 );
 
 CREATE UNIQUE INDEX uk_transfer_option ON transfer_task_option (task_id, option_name);

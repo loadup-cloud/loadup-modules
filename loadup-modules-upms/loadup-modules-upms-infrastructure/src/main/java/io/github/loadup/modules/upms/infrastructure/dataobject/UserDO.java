@@ -23,8 +23,6 @@ import org.springframework.data.relational.core.mapping.Table;
 /** Persistent user account record. */
 @Table("upms_user")
 public class UserDO extends BaseDO {
-    private Boolean deleted;
-
     private String username;
 
     private String password;
@@ -312,13 +310,5 @@ public class UserDO extends BaseDO {
 
     public void setUpdatedBy(String updatedBy) {
         this.updatedBy = updatedBy;
-    }
-
-    public Boolean getDeleted() {
-        return deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
     }
 }

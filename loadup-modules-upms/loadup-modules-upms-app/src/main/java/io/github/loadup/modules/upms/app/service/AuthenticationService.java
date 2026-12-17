@@ -154,7 +154,6 @@ public class AuthenticationService implements AuthenticationFacade {
         user.setCredentialsNonExpired(true);
         user.setEmailVerified(false);
         user.setMobileVerified(false);
-        user.setDeleted(false);
         user.setCreatedBy("0");
 
         user = userGateway.save(user);
