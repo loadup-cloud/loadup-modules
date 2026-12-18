@@ -17,17 +17,16 @@ Roadmap。
 ```xml
 <dependency>
   <groupId>io.github.loadup-cloud</groupId>
-  <artifactId>loadup-modules-upms-app</artifactId>
-</dependency>
-<!-- Default persistence is an explicit consumer choice. -->
-<dependency>
-  <groupId>io.github.loadup-cloud</groupId>
-  <artifactId>loadup-modules-upms-infrastructure</artifactId>
+  <artifactId>loadup-modules-upms-core</artifactId>
 </dependency>
 ```
 
-前后端分离的用户名密码登录需引入 `loadup-modules-upms-authserver` 与 `loadup-components-oauth-server-core`，通过
-`POST /api/auth/login` 获取 JWT。可设置 `loadup.security.auth-server.protocol-endpoints-enabled: false` 关闭 OAuth2 协议端点。
+`core` 包含领域服务、应用服务与默认 JDBC 持久化装配，并保留 `domain`、`app`、`infrastructure` 包边界。仅共享协议时引入
+`loadup-modules-upms-client`；需要 HTTP 接口或登录签发时引入 `loadup-modules-upms-web`。
+
+`loadup-modules-upms-web` 内含 Controller 与 authserver 适配，通过
+`POST /api/auth/login` 获取 JWT，并依赖 `loadup-components-oauth-server-core` 提供令牌签发与 SAS 集成。可设置
+`loadup.security.auth-server.protocol-endpoints-enabled: false` 关闭 OAuth2 协议端点。
 
 ## 配置
 
@@ -42,24 +41,24 @@ loadup:
           lock-duration: 30
 ```
 
-`AuthenticationService.login` 是内部身份校验接口；HTTP 登录由 authserver 适配器完成。需要预置用户注册与 RBAC HTTP 接口时，再引入
-`loadup-modules-upms-web`；也可以直接在应用 Controller 中调用 UPMS 服务。
+`AuthenticationService.login` 是内部身份校验接口；HTTP 登录由 web 的 authserver 适配完成。需要预置用户注册与 RBAC HTTP 接口时，
+再引入 `loadup-modules-upms-web`；也可以直接在应用 Controller 中调用 UPMS 服务。
 
 业务代码注入 `AccessCheckService`，调用
 `check(new AccessCheckCommand(userId, permissionCode, ownerUserId, departmentId))`
 。结果默认拒绝；仅当有效角色授予该权限，且该角色的数据范围匹配资源属性时放行。`@PreAuthorize` 可校验静态权限，资源级 ABAC
 判定须显式调用此 API。
 
-| 能力                    | 所属模块                                        |
-|-------------------------|-------------------------------------------------|
-| 用户凭证校验与登录策略  | `loadup-modules-upms-app`                       |
-| 角色与权限数据          | `loadup-modules-upms-domain`、`-infrastructure` |
-| RBAC + 资源属性判定 API | `loadup-modules-upms-client`、`-app`            |
-| 可选 HTTP Controller    | `loadup-modules-upms-web`                       |
-| SAS 用户认证适配        | `loadup-modules-upms-authserver`                |
-| 令牌签发与刷新          | `loadup-components-oauth-server-core`           |
-| Bearer 验签             | `loadup-components-oauth-server-core`           |
-| 方法级授权              | `loadup-components-authorization`               |
+| 能力                    | 所属模块                                                  |
+|-------------------------|-----------------------------------------------------------|
+| 用户凭证校验与登录策略  | `loadup-modules-upms-core`（`app` 包）                    |
+| 角色与权限数据          | `loadup-modules-upms-core`（`domain`、`infrastructure` 包） |
+| RBAC + 资源属性判定 API | `loadup-modules-upms-client`、`-core`                     |
+| 可选 HTTP Controller    | `loadup-modules-upms-web`                                 |
+| SAS 用户认证适配        | `loadup-modules-upms-web`（`authserver` 包）              |
+| 令牌签发与刷新          | `loadup-components-oauth-server-core`                     |
+| Bearer 验签             | `loadup-components-oauth-server-core`                     |
+| 方法级授权              | `loadup-components-authorization`                         |
 
 ## 敏感数据展示与明文读取
 
@@ -129,5 +128,6 @@ result/data。枚举码按稳定公开契约维护，不用字符串消息覆盖
 `spring.flyway.locations` 中显式加入 `classpath:db/migration/modules/{vendor}/upms`，与应用自己的迁移共同自动执行。
 不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。
 
-阶段 1C 已分开 app 与默认持久化装配。仅使用自定义 Gateway 时可只引入 app；Web/AuthServer 已显式包含默认
-infrastructure，应用可逐接口替换 Gateway。未改登录策略、身份、权限、token 协议、SQL 或部署配置。源码及回归源码已同步，未构建或测试。
+UPMS 与其他业务一致发布 `client`、`core`、`web` 三个 JAR。`core` 内保留 `domain`/`app`/`infrastructure` 包边界，默认 Gateway 由
+`UpmsPersistenceAutoConfiguration` 注册并先于 `UpmsAutoConfiguration`，消费方可逐接口替换 Gateway；`web` 内含 Controller 与
+`authserver` 适配的独立自动配置。登录、JWT 身份、权限、路径、SQL 与部署配置保持不变。

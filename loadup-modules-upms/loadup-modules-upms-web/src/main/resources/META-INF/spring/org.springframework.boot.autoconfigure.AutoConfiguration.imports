@@ -1,1 +1,2 @@
+io.github.loadup.modules.upms.authserver.UpmsAuthServerAutoConfiguration
 io.github.loadup.modules.upms.web.UpmsWebAutoConfiguration

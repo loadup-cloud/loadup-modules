@@ -10,7 +10,7 @@ JWT 的 `LoadUpUser.userId` 取当前用户，不从请求读取用户 ID。`Upm
 ```mermaid
 flowchart LR
   Request[授权码登录] --> SAS[Spring Authorization Server]
-  SAS --> Adapter[upms-authserver 适配器]
+  SAS --> Adapter[UPMS authserver 适配器（web）]
   Adapter --> UPMS[UPMS 凭证校验与 RBAC]
   SAS --> Token[访问令牌与刷新令牌]
   Token --> RS[Resource Server 验签]
@@ -19,8 +19,8 @@ flowchart LR
 ```
 
 UPMS 的 `AuthenticationService.login` 选择登录策略、校验账号凭证并记录登录结果，返回 `AuthenticatedUserDTO`
-，不签发令牌。用户、角色、权限、部门数据仍由 UPMS 的 client/domain/infrastructure/app 分层管理。
-`loadup-modules-upms-authserver` 是可选适配器：`UpmsAuthenticationProvider` 使用 UPMS 登录接口，随后读取角色和权限；
+，不签发令牌。用户、角色、权限、部门数据由 `upms-core` 内的 client/domain/infrastructure/app 分层管理。
+`loadup-modules-upms-web` 内含可选适配器：`UpmsAuthenticationProvider` 使用 UPMS 登录接口，随后读取角色和权限；
 `UpmsTokenController` 为前端提供 `/api/auth/login` JSON 接口并签发用户 JWT。
 
 `loadup-components-oauth-server-core` 管理签名密钥和 JwtEncoder；启用 OAuth2 协议端点时也管理客户端、授权码和刷新令牌。JWT
@@ -32,14 +32,12 @@ UPMS 的 `AuthenticationService.login` 选择登录策略、校验账号凭证�
 UPMS 领域对象、对外 DTO 和持久化对象的审计时间统一为 `createdAt`、`updatedAt`；数据库列为 `created_at`、`updated_at`，与框架
 `BaseDO` 一致。
 
-- UPMS 核心模块依赖 commons/components，不依赖 SAS 实现；可选 `upms-web` 提供 Controller。
-- `loadup-modules-upms-authserver` 当前依赖 UPMS app 与 `loadup-components-oauth-server-core`，包含实际安全协议装配，允许应用按需引入；不是只依赖
+- UPMS `core` 依赖 commons/components，不依赖 SAS 实现；可选 `upms-web` 提供 Controller 与登录签发适配。
+- `loadup-modules-upms-web` 依赖 UPMS core 与 `loadup-components-oauth-server-core`，包含实际安全协议装配，可按条件引入；不是只依赖
   AuthServer API。
 - 资源服务器认证和业务授权作用于相应入口/用例；当前 HTTP 调用能力由 Framework 的 HTTP 组件提供，不再描述为尚未存在的未来组件。
-- 阶段 1C 已移除 UPMS app 对 infrastructure 的生产依赖；UpmsAutoConfiguration 仅扫描
-  app，保留原密码编码及领域权限服务。UpmsPersistenceAutoConfiguration 独立登记六类默认 Gateway，逐接口
-  ConditionalOnMissingBean，并用 beforeName 明确先于 app。Web/AuthServer 和 Pay admin 显式选择
-  infrastructure；源码及回归源码已同步，未构建或测试。
+- UpmsAutoConfiguration 仅扫描 `app`，保留原密码编码及领域权限服务；UpmsPersistenceAutoConfiguration 独立登记六类默认 Gateway，逐接口
+  ConditionalOnMissingBean，并用 beforeName 明确先于 app。源码与回归源码位于 core，消费工程可逐接口替换 Gateway。
 - `GitHubOAuthProvider` 在 app 内通过 Spring `RestClient` 调用 GitHub 的 token 和 userinfo 接口，是已登记的传输适配例外。
 - `loadup-components-authorization` 提供 `@PreAuthorize` 方法安全和 `UserContext`，不注册 HTTP 放行链。
 
@@ -68,7 +66,7 @@ UPMS 重新校验及授权撤销存储。
 
 ## 敏感字段与明文访问边界
 
-`upms-client` 输出 `UserDetailDTO` 声明 `@Masked`；domain/DO/Command 不声明展示规则。`upms-app` 的
+`upms-client` 输出 `UserDetailDTO` 声明 `@Masked`；domain/DO/Command 不声明展示规则。`upms-core` app 包的
 `UserSensitiveReadService` 校验调用者和请求、读取租户范围内目标、执行 `AccessDecisionService`、调用 `SensitiveReadAudit`
 ，最后才经 Spring MapStruct `UserSensitiveConverter` 构造不带脱敏注解的 `UserSensitiveDTO`。
 

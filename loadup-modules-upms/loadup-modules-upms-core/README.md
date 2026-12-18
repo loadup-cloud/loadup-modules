@@ -1,0 +1,95 @@
+# Loadup Modules UPMS Core
+
+用户、角色、权限和部门的领域模型、应用服务与默认持久化适配。`core` 在同一 JAR 内保留 `domain`、`app` 和
+`infrastructure` 包边界。
+
+`AccountSecurityService` 提供本人安全概览、按用户 ID 查询登录历史以及使用旧密码修改密码的应用入口。HTTP 适配见
+`loadup-modules-upms-web`。登录失败跟踪和临时锁定由 `loadup.modules.upms.security.login` 控制。管理员手动锁定不会因超时自动解除。新密码强度使用
+`loadup.modules.upms.security.password-strength`，默认 `normal`。宿主配置 ConfigCenter binder 后，该键可动态更新。
+
+## 引入
+
+```xml
+<dependency>
+    <groupId>io.github.loadup-cloud</groupId>
+    <artifactId>loadup-modules-upms-core</artifactId>
+</dependency>
+```
+
+`core` 自动带入 UPMS client 契约与默认 JDBC 持久化装配。仅共享协议或判定契约时引入 `loadup-modules-upms-client`；需要 HTTP
+接口或登录签发时引入 [Web 适配](../loadup-modules-upms-web/README.md)。
+
+## 装配与配置
+
+模块提供以下自动配置入口：
+
+- `UpmsPersistenceAutoConfiguration`：在 `UpmsAutoConfiguration` 之前注册六类默认 Gateway；每个接口均带
+  `ConditionalOnMissingBean`，可由消费方逐接口替换。
+- `UpmsAutoConfiguration`：扫描 `app` 包注册应用服务、原密码编码规则和领域服务，不扫描 `infrastructure`。
+
+| 前缀                           | 配置类                                                                                                                |
+|--------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| `loadup.modules.upms.security` | [`UpmsSecurityProperties`](src/main/java/io/github/loadup/modules/upms/app/autoconfigure/UpmsSecurityProperties.java) |
+
+## 对外契约
+
+- [`DepartmentGateway`](src/main/java/io/github/loadup/modules/upms/domain/gateway/DepartmentGateway.java)
+- [`LoginLogGateway`](src/main/java/io/github/loadup/modules/upms/domain/gateway/LoginLogGateway.java)
+- [`PermissionGateway`](src/main/java/io/github/loadup/modules/upms/domain/gateway/PermissionGateway.java)
+- [`RoleGateway`](src/main/java/io/github/loadup/modules/upms/domain/gateway/RoleGateway.java)
+- [`UserGateway`](src/main/java/io/github/loadup/modules/upms/domain/gateway/UserGateway.java)
+- [`UserOAuthBindingGateway`](src/main/java/io/github/loadup/modules/upms/domain/gateway/UserOAuthBindingGateway.java)
+- [`LoginStrategy`](src/main/java/io/github/loadup/modules/upms/app/strategy/LoginStrategy.java)
+- [`OAuthProvider`](src/main/java/io/github/loadup/modules/upms/app/strategy/oauth/OAuthProvider.java)
+
+## 受控明文读取
+
+`UserSensitiveReadService.read(actorId, query)` 要求可信 actor、有效 RBAC/ABAC 和可用的可靠 `SensitiveReadAudit`。recorder
+必须同步持久化且传播失败；缺失 recorder 时拒绝明文。输出 DTO 在审计成功后由 Spring MapStruct converter 构造。HTTP 入口由
+web 适配提供；配置与授权示例见 [UPMS README](../README.md)。
+
+## 测试
+
+需要 Java 25、Maven Daemon（`mvnd`）和可用的 Docker。测试源码位于本模块 `src/test`，数据库集成测试使用 Testify 和
+Testcontainers 启动 PostgreSQL，执行 UPMS 正式建表脚本。`application.yml` 默认激活 `test` profile，`application-test.yml` 与
+`application-ci.yml` 分别配置本地和 CI 环境。
+
+在 `loadup-modules` 仓库根目录运行单元测试与集成测试：
+
+```bash
+mvnd -B -ntp -T 1 clean verify \
+  -pl :loadup-framework-bom,:loadup-modules-upms-core -am
+```
+
+从相邻的 Testify 源码接入时，先在 `loadup-testify` 根目录安装新版 Starter：
+
+```bash
+mvnd -B -ntp -T 1 clean install -DskipTests
+```
+
+定向运行部门与用户的两个集成测试：
+
+```bash
+mvnd -B -ntp -T 1 clean verify \
+  -pl :loadup-modules-upms-core -am \
+  -Dskip.unit.tests=true -Dit.test=UserServiceIT \
+  -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+`test` 阶段只运行 Surefire 单测，`verify` 才会执行和检查 Failsafe 集成测试。报告分别位于 `target/surefire-reports` 与
+`target/failsafe-reports`；Failsafe verify 失败时先查看具体用例异常。
+
+## 部门与用户夹具
+
+- **创建用户**。通过计划 `insert` 一个启用的部门，并 `reserve` 本例专属用户名。框架提交后调用真实的 `UserService.createUser`。断言返回的部门 ID、部门名称，以及实际落库的用户 ID、部门归属、状态和邮箱。
+- **查询用户**。通过包含两个 `insert` 的计划在一个事务中先插入部门、再插入用户。查询真实 `UserService.getUserById` 并断言返回的部门信息。夹具用 `id + dept_id` 演示复合定位。
+- 两条用例用独立标识和 Testify 生命周期管理数据。创建时用户 ID 由服务生成，框架按用例用户名清理。查询时框架用复合键清理用户，随后清理部门。
+
+## 数据准备与装配
+
+- `TestApplication` 使用 `@SpringBootConfiguration` + `@EnableAutoConfiguration`，由正式自动配置提供服务、Gateway、Converter、Mapper
+  和 Database 能力。
+- 公共 `application.yml` 先执行 `schema-test.sql`，再执行 UPMS 初始迁移和 Database 组件提供的 Sequence 建表 SQL。本地及 CI 共用初始化顺序。
+- `schema-test.sql` 仅重置测试数据库，包含清理旧 Sequence 表；真实消费工程仍应通过迁移管理 Sequence。
+
+分层与用例边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。

@@ -30,7 +30,7 @@ Web → App → Domain Gateway → Infrastructure；认证适配连接 UPMS 凭�
 业务调用 → AuthenticationService → SPI/领域契约 → 运行时实现
 ```
 
-接口模块固定业务侧依赖方向；实现与基础设施通过独立模块接入。
+接口模块固定业务侧依赖方向；实现与默认基础设施位于 `loadup-modules-upms-core`。
 
 ## 扩展契约
 

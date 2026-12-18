@@ -17,8 +17,8 @@ UPMS 对外 DTO、Command 与 Query 契约。
 
 ## 接入步骤
 
-接入 Spring MVC 时引入 web 与所需 app/infra；需要登录签发时增加 upms-authserver。
-运行应用需要按需组合 app、infrastructure 与 web 适配模块。
+接入 HTTP 与登录签发时引入 `loadup-modules-upms-web`；程序化使用用例引入 `loadup-modules-upms-core`。
+仅共享协议或判定契约时引入本模块。
 
 ## 对外契约
 

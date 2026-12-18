@@ -2,26 +2,32 @@
 
 ## 职责与边界
 
-UPMS 的可选 Spring MVC Controller 适配模块。
+UPMS 的可选 HTTP 适配：Spring MVC Controller、可信请求上下文与授权，以及授权服务器适配（登录签发与 SAS 集成）。后者保留独立的
+`authserver` 包与自动配置，可按条件启用。
 
 ## Maven 依赖边界
 
 直接依赖的框架模块：
 
-- `loadup-commons-dto`
-- `loadup-modules-upms-app`
-- `loadup-components-authorization`
-- `loadup-components-webmvc`
+- `loadup-commons-dto`、`loadup-commons-error`
+- `loadup-modules-upms-core`
+- `loadup-components-authorization`、`loadup-components-webmvc`、`loadup-components-oauth-server-core`
+- `loadup-modules-audit-client`（optional，敏感读取审计桥接）
 
 直接依赖的外部坐标（不含测试与 provided scope）：
 
-- `org.springframework.boot:spring-boot-starter-webmvc`
+- `org.springframework.boot:spring-boot-starter-webmvc`、`spring-boot-starter-security`
+- `org.springframework.security:spring-security-oauth2-jose`
+- `com.fasterxml.jackson.core:jackson-annotations`
 
 ## 实现入口
 
 主要入口文件：
 
 - [`UpmsWebAutoConfiguration`](src/main/java/io/github/loadup/modules/upms/web/UpmsWebAutoConfiguration.java)
+- [`UpmsAuthServerAutoConfiguration`](src/main/java/io/github/loadup/modules/upms/authserver/UpmsAuthServerAutoConfiguration.java)
+- [`UpmsAuthenticationProvider`](src/main/java/io/github/loadup/modules/upms/authserver/UpmsAuthenticationProvider.java)
+- [`UpmsTokenController`](src/main/java/io/github/loadup/modules/upms/authserver/UpmsTokenController.java)
 - [`AuthenticationController`](src/main/java/io/github/loadup/modules/upms/web/AuthenticationController.java)
 - [`DepartmentController`](src/main/java/io/github/loadup/modules/upms/web/DepartmentController.java)
 - [`PermissionController`](src/main/java/io/github/loadup/modules/upms/web/PermissionController.java)
@@ -42,22 +48,24 @@ HTTP /api/** → Controller → App Service → Client DTO 响应
 
 ## 装配规则
 
-- [`UpmsWebAutoConfiguration`](src/main/java/io/github/loadup/modules/upms/web/UpmsWebAutoConfiguration.java) 是自动配置入口。
-
-## 设计取舍
-
-保持组件职责独立：业务调用依赖公开契约，自动配置处理框架装配，基础设施细节留在实现层。
-
-集成方式与配置示例见 [README.md](README.md)。
+- [`UpmsWebAutoConfiguration`](src/main/java/io/github/loadup/modules/upms/web/UpmsWebAutoConfiguration.java) 在
+  `UpmsAutoConfiguration` 与审计模块自动配置之后导入 Controller 列表，是 Web 接口的自动配置入口。
+- [`UpmsAuthServerAutoConfiguration`](src/main/java/io/github/loadup/modules/upms/authserver/UpmsAuthServerAutoConfiguration.java)
+  在 `UpmsAutoConfiguration` 与 SAS 自动配置之后注册 `UpmsAuthenticationProvider`、`/login` 安全过滤链和按
+  `JwtEncoder` 条件创建的 `UpmsTokenController`；关闭 `loadup.security.auth-server.protocol-endpoints-enabled` 时不装配协议过滤链。
+- 两个自动配置相互独立，只引入 Web Controller 或登录适配时仍可分别装配；默认持久化由 core 提供，消费方可逐接口替换 Gateway。
 
 ## 可选审计桥接
 
-`UserSensitiveController` 使用方法权限和认证主体调用 app；`SensitiveReadAuditConfiguration` 在可选 AuditFacade 存在时装配默认
-recorder。自动配置顺序在 UPMS app 和审计模块之后。默认 recorder 的独立事务先提交审计元数据，异常不吞掉；无 audit 依赖时不装配默认
-recorder，app 对明文访问默认拒绝。
+`UserSensitiveController` 使用方法权限和认证主体调用 app；`SensitiveReadAuditConfiguration` 在可选 `AuditFacade` 存在时装配默认
+recorder，并通过 `afterName` 保持在 `AuditAutoConfiguration` 之后。默认 recorder 的独立事务先提交审计元数据，异常不吞掉；无 audit
+依赖时不装配默认 recorder，app 对明文访问默认拒绝。
 
-阶段 1C：本适配模块显式依赖 UPMS app 与 infrastructure，默认持久化不再依赖 app 隐式传递引入。持久化自动配置先于 app；Web
-自动配置保留在 app/Audit 之后，AuthServer 自动配置显式在 app 与 SAS 之后。注册路径与安全协议分工不变，登录、JWT
-身份、权限和路径实现未修改。自定义 Gateway 逐接口覆盖默认适配。构建与测试未运行。
+## 设计取舍
 
-架构测试放在 Web 模块的测试源集，覆盖同一类路径上的 client、domain、app、infrastructure 和 web。Testify 仅供测试使用。
+保持组件职责独立：业务调用依赖公开契约，自动配置处理框架装配，基础设施细节留在实现层。AuthServer 适配与 Web 同属 HTTP
+适配面，合并在同一 JAR 中发布；其包与自动配置保持独立，安全协议分工、登录、JWT 身份、权限和路径实现不变。
+
+架构测试位于 core 模块的测试源集，覆盖同一类路径上的 client、domain、app、infrastructure 与 web 包边界。Testify 仅供测试使用。
+
+集成方式与配置示例见 [README.md](README.md)。
