@@ -134,6 +134,21 @@ public class UserGatewayImpl implements UserGateway {
     }
 
     @Override
+    public boolean resetPasswordWithVerifiedMobile(String id, String mobile, String expectedHash, String newHash) {
+        var parameters = params().addValue("id", id)
+                .addValue("mobile", mobile)
+                .addValue("expectedHash", expectedHash)
+                .addValue("newHash", newHash)
+                .addValue("now", LocalDateTime.now(clock));
+        return jdbc.update("""
+            UPDATE upms_user
+            SET password = :newHash, password_update_time = :now, updated_at = :now
+            WHERE id = :id AND mobile = :mobile AND mobile_verified = TRUE AND password = :expectedHash
+              AND status = 1
+            """, parameters) == 1;
+    }
+
+    @Override
     @Transactional
     public void deleteById(String id) {
         var params = params().addValue("id", id);

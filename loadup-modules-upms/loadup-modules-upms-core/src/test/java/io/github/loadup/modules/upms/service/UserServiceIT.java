@@ -25,11 +25,13 @@ import io.github.loadup.modules.upms.TestApplication;
 import io.github.loadup.modules.upms.app.service.UserService;
 import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
+import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.service.DepartmentUserFixture.Names;
 import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.starter.TestifyTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @TestifyTest(classes = TestApplication.class)
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
@@ -58,6 +60,24 @@ class UserServiceIT {
         db.expect(user.userKey(), "dept_id", department.id());
         db.expect(user.userKey(), "email", command.getEmail());
         db.expect(user.userKey(), "status", command.getStatus());
+    }
+
+    @Test
+    void mobileResetRejectsChangedPhoneAndStalePassword(
+            FixtureSession db, @Autowired UserGateway users, @Autowired JdbcTemplate jdbc) {
+        var member = db.given(EXISTING_USER, new Names("Operations", "Ada"));
+        String id = member.id();
+        String old = users.findById(id).orElseThrow().getPassword();
+        jdbc.update(
+                "UPDATE upms_user SET mobile = ?, mobile_verified = TRUE, status = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                "13812345678",
+                id);
+        assertThat(users.resetPasswordWithVerifiedMobile(id, "13812345679", old, "next"))
+                .isFalse();
+        assertThat(users.resetPasswordWithVerifiedMobile(id, "13812345678", old, "next"))
+                .isTrue();
+        assertThat(users.resetPasswordWithVerifiedMobile(id, "13812345678", old, "stale"))
+                .isFalse();
     }
 
     @Test

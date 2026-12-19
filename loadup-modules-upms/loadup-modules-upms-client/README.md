@@ -26,6 +26,17 @@ UPMS 对外 DTO、Command 与 Query 契约。
 - [`AuthenticationFacade`](src/main/java/io/github/loadup/modules/upms/client/facade/AuthenticationFacade.java)
 - [`UserQueryFacade`](src/main/java/io/github/loadup/modules/upms/client/facade/UserQueryFacade.java)
 
+## 密码重置
+
+`PasswordResetFacade` 支持邮箱和短信。短信由宿主实现 [PasswordResetSmsSender](src/main/java/io/github/loadup/modules/upms/client/spi/PasswordResetSmsSender.java)。
+发送器接收已验证的手机号和六位验证码，投递失败或无法确认时抛出异常，禁止记录收件人和验证码。未提供发送器时短信重置不可用。
+
+```java
+resets.sendSmsVerificationCode(mobile);
+// After the user supplies the received code:
+resets.resetPassword(new UserPasswordResetCommand(username, code, password, confirmation, "SMS"));
+```
+
 ## 展示与明文 DTO
 
 `UserDetailDTO` 的 realName/email/mobile 带 `@Masked`，用于 WebMVC 响应和诊断文本；内部服务返回的对象仍有原值。

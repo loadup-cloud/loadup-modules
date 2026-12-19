@@ -50,6 +50,7 @@ import io.github.loadup.modules.upms.domain.gateway.LoginLogGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.User;
+import io.github.loadup.modules.upms.infrastructure.repository.LocalVerificationCodeStore;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -102,7 +103,7 @@ class ServiceInputContractTest {
         register.setPassword(value);
         var codes = mock(VerificationCodeService.class);
         var resetService =
-                new PasswordResetService(users, codes, passwords, Clock.systemUTC(), policy, Optional.empty());
+                new PasswordResetService(users, codes, passwords, policy, Optional.empty(), Optional.empty());
         var auth = new AuthenticationService(
                 users,
                 roles,
@@ -131,15 +132,15 @@ class ServiceInputContractTest {
     @Test
     void onlyDeliversToVerifiedEmailsAndConsumesResetCodesSeparatelyFromLoginCodes() {
         var clock = Clock.systemUTC();
-        var verification = new VerificationCodeService(clock);
+        var verification = new VerificationCodeService(clock, new LocalVerificationCodeStore(clock, 100));
         var sentCode = new AtomicReference<String>();
         var service = new PasswordResetService(
                 users,
                 verification,
                 passwords,
-                clock,
                 () -> PasswordPolicy.NORMAL,
-                Optional.of((email, code) -> sentCode.set(code)));
+                Optional.of((email, code) -> sentCode.set(code)),
+                Optional.empty());
         var user = new User();
         user.setId("user-id");
         user.setStatus((short) 1);
@@ -173,6 +174,79 @@ class ServiceInputContractTest {
         service.resetPassword(command);
         assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.resetPassword(command));
         verify(users).resetPasswordWithVerifiedEmail(user.getId(), user.getEmail(), "old-hash", "new-hash");
+    }
+
+    @Test
+    void smsResetRequiresSenderAndVerifiedMobileAndUsesConditionalPasswordUpdate() {
+        var clock = Clock.systemUTC();
+        var codes = new VerificationCodeService(clock, new LocalVerificationCodeStore(clock, 10));
+        var missing = new PasswordResetService(
+                users, codes, passwords, () -> PasswordPolicy.NORMAL, Optional.empty(), Optional.empty());
+        String mobile = "13812345678";
+        assertThatExceptionOfType(CommonException.class)
+                .isThrownBy(() -> missing.sendSmsVerificationCode(mobile))
+                .satisfies(error ->
+                        assertThat(error.getResultCode()).isEqualTo(UpmsResultCodeEnum.PASSWORD_RESET_UNAVAILABLE));
+        verifyNoInteractions(users);
+        var sent = new AtomicReference<String>();
+        var service = new PasswordResetService(
+                users, codes, passwords, () -> PasswordPolicy.NORMAL, Optional.empty(), Optional.of((target, code) -> {
+                    assertThat(target).isEqualTo(mobile);
+                    sent.set(code);
+                }));
+        var user = new User();
+        user.setId("user-id");
+        user.setStatus((short) 1);
+        user.setPassword("old-hash");
+        user.setMobile(mobile);
+        when(users.findByMobile(mobile)).thenReturn(Optional.of(user));
+        when(users.findByUsername("account")).thenReturn(Optional.of(user));
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.sendSmsVerificationCode(mobile));
+        assertThat(sent.get()).isNull();
+        user.setMobileVerified(true);
+        service.sendSmsVerificationCode(mobile);
+        assertThat(sent.get()).matches("[0-9]{6}");
+        assertThat(codes.verifySmsCode(mobile, sent.get())).isFalse();
+        var command = new UserPasswordResetCommand("account", sent.get(), "a-new-password", "a-new-password", "SMS");
+        when(passwords.encode(command.getNewPassword())).thenReturn("new-hash");
+        when(users.resetPasswordWithVerifiedMobile(user.getId(), mobile, "old-hash", "new-hash"))
+                .thenReturn(true);
+        service.resetPassword(command);
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.resetPassword(command));
+        verify(users).resetPasswordWithVerifiedMobile(user.getId(), mobile, "old-hash", "new-hash");
+        verify(users, never()).update(any());
+    }
+
+    @Test
+    void failedSmsDeliveryInvalidatesTheCodeAndKeepsTheCooldown() {
+        var clock = Clock.systemUTC();
+        var codes = new VerificationCodeService(clock, new LocalVerificationCodeStore(clock, 10));
+        var attempted = new AtomicReference<String>();
+        var service = new PasswordResetService(
+                users, codes, passwords, () -> PasswordPolicy.NORMAL, Optional.empty(), Optional.of((target, code) -> {
+                    attempted.set(code);
+                    throw new IllegalStateException("delivery failed");
+                }));
+        var user = new User();
+        user.setId("user-id");
+        user.setMobile("13812345678");
+        user.setStatus((short) 1);
+        user.setMobileVerified(true);
+        when(users.findByMobile(user.getMobile())).thenReturn(Optional.of(user));
+        when(users.findByUsername("account")).thenReturn(Optional.of(user));
+        assertThatExceptionOfType(CommonException.class)
+                .isThrownBy(() -> service.sendSmsVerificationCode(user.getMobile()))
+                .satisfies(error ->
+                        assertThat(error.getResultCode()).isEqualTo(UpmsResultCodeEnum.PASSWORD_RESET_UNAVAILABLE));
+        assertThat(attempted.get()).isNotNull();
+        var command =
+                new UserPasswordResetCommand("account", attempted.get(), "a-new-password", "a-new-password", "SMS");
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.resetPassword(command));
+        verifyNoInteractions(passwords);
+        assertThatExceptionOfType(CommonException.class)
+                .isThrownBy(() -> service.sendSmsVerificationCode(user.getMobile()))
+                .satisfies(error -> assertThat(error.getResultCode())
+                        .isEqualTo(UpmsResultCodeEnum.VERIFICATION_REQUESTS_ARE_RATE_LIMITED));
     }
 
     @Test

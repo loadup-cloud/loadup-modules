@@ -14,6 +14,11 @@ UPMS 对外 DTO、Command 与 Query 契约。
 
 - `org.apache.commons:commons-lang3`
 
+## 密码重置边界
+
+`PasswordResetFacade` 由 Core 实现。邮件和短信发送由宿主实现 `PasswordResetEmailSender`、`PasswordResetSmsSender`。
+短信重置只通过 Java Facade 提供，发送器不负责验证码存储或密码写入。
+
 ## 实现入口
 
 主要入口文件：

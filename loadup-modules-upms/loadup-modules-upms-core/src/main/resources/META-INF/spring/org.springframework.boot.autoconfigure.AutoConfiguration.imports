@@ -1,2 +1,3 @@
 io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration
 io.github.loadup.modules.upms.infrastructure.autoconfigure.UpmsPersistenceAutoConfiguration
+io.github.loadup.modules.upms.infrastructure.autoconfigure.UpmsRedisVerificationAutoConfiguration

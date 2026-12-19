@@ -15,64 +15,12 @@
  */
 package io.github.loadup.modules.upms.domain.model;
 
-import java.time.LocalDateTime;
-import java.time.chrono.ChronoLocalDateTime;
+import java.time.Instant;
 
-/** Verification code issued for an email or mobile number. */
-public class VerificationCode {
-
-    private LocalDateTime expiryTime;
-    private String code;
-    private String target;
-    private String type;
-    private int attempts;
-    private LocalDateTime createdAt;
-
-    public ChronoLocalDateTime<?> getExpiryTime() {
-        return expiryTime;
-    }
-
-    public void setExpiryTime(LocalDateTime expiryTime) {
-        this.expiryTime = expiryTime;
-    }
-
-    public String getCode() {
-        return code;
-    }
-
-    public void setCode(String code) {
-        this.code = code;
-    }
-
-    public String getTarget() {
-        return target;
-    }
-
-    public void setTarget(String target) {
-        this.target = target;
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public void setType(String type) {
-        this.type = type;
-    }
-
-    public int getAttempts() {
-        return attempts;
-    }
-
-    public void setAttempts(int attempts) {
-        this.attempts = attempts;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
+/** A distinct issuance identity prevents a late delivery failure from retiring a replacement. */
+public record VerificationCode(String issuanceId, String code, Instant createdAt) {
+    @Override
+    public String toString() {
+        return "VerificationCode[redacted]";
     }
 }

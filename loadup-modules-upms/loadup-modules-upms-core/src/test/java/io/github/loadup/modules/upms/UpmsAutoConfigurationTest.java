@@ -40,6 +40,7 @@ import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserOAuthBindingGateway;
+import io.github.loadup.modules.upms.domain.gateway.VerificationCodeStore;
 import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.service.AccessDecisionService;
@@ -61,6 +62,7 @@ class UpmsAutoConfigurationTest {
                     new FilteredClassLoader("io.github.loadup.modules.upms.infrastructure", "org.springframework.jdbc"))
             .withConfiguration(AutoConfigurations.of(UpmsAutoConfiguration.class))
             .withBean(Clock.class, Clock::systemUTC)
+            .withBean(VerificationCodeStore.class, () -> mock(VerificationCodeStore.class))
             .withBean(UserGateway.class, () -> mock(UserGateway.class))
             .withBean(RoleGateway.class, () -> mock(RoleGateway.class))
             .withBean(PermissionGateway.class, () -> mock(PermissionGateway.class))

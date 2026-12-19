@@ -23,10 +23,10 @@ import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 import io.github.loadup.modules.upms.client.facade.PasswordPolicyFacade;
 import io.github.loadup.modules.upms.client.facade.PasswordResetFacade;
 import io.github.loadup.modules.upms.client.spi.PasswordResetEmailSender;
+import io.github.loadup.modules.upms.client.spi.PasswordResetSmsSender;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.User;
-import java.time.Clock;
-import java.time.LocalDateTime;
+import io.github.loadup.modules.upms.domain.model.VerificationCode;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,22 +37,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class PasswordResetService implements PasswordResetFacade {
     private static final String EMAIL = "EMAIL";
     private static final String SMS = "SMS";
-    private final Clock clock;
 
     private final UserGateway userGateway;
     private final VerificationCodeService verificationCodeService;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicyFacade passwordPolicies;
     private final Optional<PasswordResetEmailSender> emailSender;
+    private final Optional<PasswordResetSmsSender> smsSender;
 
     public PasswordResetService(
             UserGateway userGateway,
             VerificationCodeService verificationCodeService,
             PasswordEncoder passwordEncoder,
-            Clock clock,
             PasswordPolicyFacade passwordPolicies,
-            Optional<PasswordResetEmailSender> emailSender) {
-        this.clock = clock;
+            Optional<PasswordResetEmailSender> emailSender,
+            Optional<PasswordResetSmsSender> smsSender) {
+        this.smsSender = smsSender;
         this.userGateway = userGateway;
         this.verificationCodeService = verificationCodeService;
         this.passwordEncoder = passwordEncoder;
@@ -72,11 +72,11 @@ public class PasswordResetService implements PasswordResetFacade {
                         .ifPresent(code -> sendEmailCode(sender, user, code)));
     }
 
-    private void sendEmailCode(PasswordResetEmailSender sender, User user, String code) {
+    private void sendEmailCode(PasswordResetEmailSender sender, User user, VerificationCode code) {
         try {
-            sender.send(user.getEmail(), code);
+            sender.send(user.getEmail(), code.code());
         } catch (RuntimeException failure) {
-            verificationCodeService.discardResetCode(user.getId(), user.getEmail(), EMAIL, code);
+            verificationCodeService.discardResetCode(user.getId(), user.getEmail(), EMAIL, code.issuanceId());
             LogUtil.warn(
                     PasswordResetService.class,
                     "Password reset email could not be delivered ({})",
@@ -86,11 +86,25 @@ public class PasswordResetService implements PasswordResetFacade {
 
     @Override
     public void sendSmsVerificationCode(String mobile) {
-        User user = userGateway
+        var sender = smsSender.orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PASSWORD_RESET_UNAVAILABLE));
+        var user = userGateway
                 .findByMobile(mobile)
+                .filter(User::isEnabled)
+                .filter(account -> Boolean.TRUE.equals(account.getMobileVerified()))
                 .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PHONE_NUMBER_IS_NOT_REGISTERED));
-        if (verificationCodeService.issueResetCode(user.getId(), mobile, SMS).isEmpty()) {
-            throw new CommonException(UpmsResultCodeEnum.VERIFICATION_REQUESTS_ARE_RATE_LIMITED);
+        String target = user.getMobile();
+        var issuance = verificationCodeService
+                .issueResetCode(user.getId(), target, SMS)
+                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.VERIFICATION_REQUESTS_ARE_RATE_LIMITED));
+        try {
+            sender.send(target, issuance.code());
+        } catch (RuntimeException failure) {
+            verificationCodeService.discardResetCode(user.getId(), target, SMS, issuance.issuanceId());
+            LogUtil.warn(
+                    PasswordResetService.class,
+                    "Password reset SMS could not be delivered ({})",
+                    failure.getClass().getSimpleName());
+            throw new CommonException(UpmsResultCodeEnum.PASSWORD_RESET_UNAVAILABLE, failure);
         }
     }
 
@@ -116,21 +130,18 @@ public class PasswordResetService implements PasswordResetFacade {
                 .orElseThrow(PasswordResetService::invalidCode);
         String target = email ? user.getEmail() : user.getMobile();
         if (target == null
-                || (email && !Boolean.TRUE.equals(user.getEmailVerified()))
+                || !Boolean.TRUE.equals(email ? user.getEmailVerified() : user.getMobileVerified())
                 || !verificationCodeService.consumeResetCode(
                         user.getId(), target, email ? EMAIL : SMS, command.getVerificationCode())) {
             throw invalidCode();
         }
 
         String hash = passwordEncoder.encode(command.getNewPassword());
-        if (email) {
-            if (!userGateway.resetPasswordWithVerifiedEmail(user.getId(), target, user.getPassword(), hash)) {
-                throw invalidCode();
-            }
-        } else {
-            user.setPassword(hash);
-            user.setPasswordUpdateTime(LocalDateTime.now(clock));
-            userGateway.update(user);
+        boolean updated = email
+                ? userGateway.resetPasswordWithVerifiedEmail(user.getId(), target, user.getPassword(), hash)
+                : userGateway.resetPasswordWithVerifiedMobile(user.getId(), target, user.getPassword(), hash);
+        if (!updated) {
+            throw invalidCode();
         }
     }
 

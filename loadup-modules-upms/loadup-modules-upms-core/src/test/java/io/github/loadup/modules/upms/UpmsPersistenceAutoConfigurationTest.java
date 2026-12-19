@@ -27,8 +27,11 @@ import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserOAuthBindingGateway;
+import io.github.loadup.modules.upms.domain.gateway.VerificationCodeStore;
 import io.github.loadup.modules.upms.infrastructure.autoconfigure.UpmsPersistenceAutoConfiguration;
+import io.github.loadup.modules.upms.infrastructure.autoconfigure.UpmsRedisVerificationAutoConfiguration;
 import io.github.loadup.modules.upms.infrastructure.repository.DepartmentGatewayImpl;
+import io.github.loadup.modules.upms.infrastructure.repository.LocalVerificationCodeStore;
 import io.github.loadup.modules.upms.infrastructure.repository.LoginLogGatewayImpl;
 import io.github.loadup.modules.upms.infrastructure.repository.PermissionGatewayImpl;
 import io.github.loadup.modules.upms.infrastructure.repository.RoleGatewayImpl;
@@ -54,6 +57,7 @@ class UpmsPersistenceAutoConfigurationTest {
     void registersEveryDefaultExactlyOnceBeforeApplicationServices() {
         runner.run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(AuthenticationService.class);
+            assertThat(context.getBean(VerificationCodeStore.class)).isInstanceOf(LocalVerificationCodeStore.class);
             assertThat(context).hasSingleBean(UserGateway.class).hasSingleBean(UserGatewayImpl.class);
             assertThat(context).hasSingleBean(RoleGateway.class).hasSingleBean(RoleGatewayImpl.class);
             assertThat(context).hasSingleBean(PermissionGateway.class).hasSingleBean(PermissionGatewayImpl.class);
@@ -63,6 +67,13 @@ class UpmsPersistenceAutoConfigurationTest {
                     .hasSingleBean(UserOAuthBindingGateway.class)
                     .hasSingleBean(UserOAuthBindingGatewayImpl.class);
         });
+    }
+
+    @Test
+    void redisModeDoesNotFallBackToLocalStorageWithoutRedis() {
+        runner.withConfiguration(AutoConfigurations.of(UpmsRedisVerificationAutoConfiguration.class))
+                .withPropertyValues("loadup.modules.upms.verification.store=redis")
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

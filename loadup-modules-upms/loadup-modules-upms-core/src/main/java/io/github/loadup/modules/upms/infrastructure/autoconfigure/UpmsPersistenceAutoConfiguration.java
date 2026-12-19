@@ -22,6 +22,7 @@ import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserOAuthBindingGateway;
+import io.github.loadup.modules.upms.domain.gateway.VerificationCodeStore;
 import io.github.loadup.modules.upms.infrastructure.converter.DepartmentConverter;
 import io.github.loadup.modules.upms.infrastructure.converter.LoginLogConverter;
 import io.github.loadup.modules.upms.infrastructure.converter.PermissionConverter;
@@ -29,14 +30,17 @@ import io.github.loadup.modules.upms.infrastructure.converter.RoleConverter;
 import io.github.loadup.modules.upms.infrastructure.converter.UserConverter;
 import io.github.loadup.modules.upms.infrastructure.converter.UserOAuthBindingConverter;
 import io.github.loadup.modules.upms.infrastructure.repository.DepartmentGatewayImpl;
+import io.github.loadup.modules.upms.infrastructure.repository.LocalVerificationCodeStore;
 import io.github.loadup.modules.upms.infrastructure.repository.LoginLogGatewayImpl;
 import io.github.loadup.modules.upms.infrastructure.repository.PermissionGatewayImpl;
 import io.github.loadup.modules.upms.infrastructure.repository.RoleGatewayImpl;
 import io.github.loadup.modules.upms.infrastructure.repository.UserGatewayImpl;
 import io.github.loadup.modules.upms.infrastructure.repository.UserOAuthBindingGatewayImpl;
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -46,6 +50,18 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @AutoConfiguration(beforeName = "io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration")
 @ComponentScan(basePackageClasses = UserConverter.class)
 public class UpmsPersistenceAutoConfiguration {
+    @Bean
+    @ConditionalOnMissingBean(VerificationCodeStore.class)
+    @ConditionalOnProperty(
+            prefix = "loadup.modules.upms.verification",
+            name = "store",
+            havingValue = "local",
+            matchIfMissing = true)
+    public VerificationCodeStore localVerificationCodeStore(
+            Clock clock, @Value("${loadup.modules.upms.verification.capacity:10000}") int capacity) {
+        return new LocalVerificationCodeStore(clock, capacity);
+    }
+
     @Bean
     @ConditionalOnMissingBean(DepartmentGateway.class)
     public DepartmentGatewayImpl departmentGatewayImpl(

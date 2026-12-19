@@ -21,10 +21,14 @@
 
 ## 装配与配置
 
+默认验证码存储为有界本地缓存。跨副本共享时配置 `loadup.modules.upms.verification.store=redis`，按[验证码存储](../README.md#验证码存储)引入 Redis 并设置共享密钥。
+自定义装配且不加载持久化自动配置时，需自行提供 `VerificationCodeStore`。
+
 模块提供以下自动配置入口：
 
-- `UpmsPersistenceAutoConfiguration`：在 `UpmsAutoConfiguration` 之前注册六类默认 Gateway；每个接口均带
+- `UpmsPersistenceAutoConfiguration`：在 `UpmsAutoConfiguration` 之前注册六类默认 Gateway 和本地验证码存储；每个接口均带
   `ConditionalOnMissingBean`，可由消费方逐接口替换。
+- `UpmsRedisVerificationAutoConfiguration`：仅在显式指定 Redis 时装配共享验证码存储。
 - `UpmsAutoConfiguration`：扫描 `app` 包注册应用服务、原密码编码规则和领域服务，不扫描 `infrastructure`。
 
 | 前缀                           | 配置类                                                                                                                |

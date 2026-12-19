@@ -15,174 +15,69 @@
  */
 package io.github.loadup.modules.upms.app.service;
 
-import io.github.loadup.commons.log.LogUtil;
-import io.github.loadup.commons.masking.MaskType;
-import io.github.loadup.commons.masking.Masking;
+import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
+import io.github.loadup.modules.upms.domain.gateway.VerificationCodeStore;
 import io.github.loadup.modules.upms.domain.model.VerificationCode;
 import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /** Issues and verifies one-time email and SMS verification codes. */
 @Service
 public class VerificationCodeService {
-    private static final int CODE_LENGTH = 6;
-    private static final int CODE_EXPIRY_MINUTES = 5;
-    private static final int MAX_ATTEMPTS = 5;
-    private static final Random RANDOM = new SecureRandom();
+    private static final SecureRandom RANDOM = new SecureRandom();
     private final Clock clock;
-    // In-memory storage (for production, use Redis)
-    private final Map<String, VerificationCode> codeStorage = new ConcurrentHashMap<>();
+    private final VerificationCodeStore store;
 
-    public VerificationCodeService(Clock clock) {
+    public VerificationCodeService(Clock clock, VerificationCodeStore store) {
         this.clock = clock;
+        this.store = store;
     }
 
-    /** Generate verification code */
     public String generateCode(String target, String type) {
-        String code = generateRandomCode();
-        String key = buildKey(target, type);
-
-        VerificationCode verificationCode = newCode(target, type, code);
-
-        codeStorage.put(key, verificationCode);
-
-        LogUtil.info(
-                VerificationCodeService.class,
-                "Generated verification code for {}",
-                Masking.mask(target, type.equalsIgnoreCase("EMAIL") ? MaskType.EMAIL : MaskType.PHONE));
-        return code;
+        return issue(loginKey(target, type))
+                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.VERIFICATION_REQUESTS_ARE_RATE_LIMITED))
+                .code();
     }
 
-    Optional<String> issueResetCode(String userId, String target, String type) {
-        var issued = new AtomicReference<String>();
-        codeStorage.compute(resetKey(userId, target, type), (key, previous) -> {
-            if (previous != null
-                    && LocalDateTime.now(clock).isBefore(previous.getCreatedAt().plusMinutes(1))) {
-                return previous;
-            }
-            String code = generateRandomCode();
-            issued.set(code);
-            return newCode(target, type, code);
-        });
-        return Optional.ofNullable(issued.get());
+    private Optional<VerificationCode> issue(String key) {
+        var digits = new StringBuilder(6);
+        for (int i = 0; i < 6; i++) {
+            digits.append(RANDOM.nextInt(10));
+        }
+        var issuance = new VerificationCode(UUID.randomUUID().toString(), digits.toString(), clock.instant());
+        return store.issue(key, issuance) ? Optional.of(issuance) : Optional.empty();
+    }
+
+    Optional<VerificationCode> issueResetCode(String userId, String target, String type) {
+        return issue(resetKey(userId, target, type));
     }
 
     boolean consumeResetCode(String userId, String target, String type, String code) {
-        var accepted = new AtomicBoolean();
-        codeStorage.computeIfPresent(resetKey(userId, target, type), (key, current) -> {
-            if (!LocalDateTime.now(clock).isBefore(current.getExpiryTime())) {
-                return null;
-            }
-            if (current.getCode() != null && current.getAttempts() < MAX_ATTEMPTS) {
-                current.setAttempts(current.getAttempts() + 1);
-                if (current.getCode().equals(code)) {
-                    current.setCode(null);
-                    accepted.set(true);
-                }
-            }
-            return current;
-        });
-        return accepted.get();
+        return store.consume(resetKey(userId, target, type), code, true);
     }
 
-    void discardResetCode(String userId, String target, String type, String code) {
-        codeStorage.computeIfPresent(resetKey(userId, target, type), (key, current) -> {
-            if (code.equals(current.getCode())) {
-                current.setCode(null);
-            }
-            return current;
-        });
+    void discardResetCode(String userId, String target, String type, String issuanceId) {
+        store.discard(resetKey(userId, target, type), issuanceId);
     }
 
-    private String resetKey(String userId, String target, String type) {
-        return buildKey(userId + ":" + target, "PASSWORD_RESET:" + type);
+    private static String resetKey(String userId, String target, String type) {
+        return "reset:" + type + ":" + userId.length() + ":" + userId + ":" + target;
     }
 
-    private VerificationCode newCode(String target, String type, String code) {
-        var now = LocalDateTime.now(clock);
-        var verificationCode = new VerificationCode();
-        verificationCode.setCode(code);
-        verificationCode.setTarget(target);
-        verificationCode.setType(type);
-        verificationCode.setAttempts(0);
-        verificationCode.setCreatedAt(now);
-        verificationCode.setExpiryTime(now.plusMinutes(CODE_EXPIRY_MINUTES));
-        return verificationCode;
+    private static String loginKey(String target, String type) {
+        return "login:" + type.length() + ":" + type + ":" + target;
     }
 
-    /** Validate verification code */
     public boolean validateCode(String target, String type, String code) {
-        String key = buildKey(target, type);
-        VerificationCode verificationCode = codeStorage.get(key);
-
-        if (verificationCode == null) {
-            LogUtil.warn(
-                    VerificationCodeService.class, "Verification code not found for: {}", Masking.keep(target, 1, 1));
-            return false;
-        }
-
-        // Check expiry
-        if (!LocalDateTime.ofInstant(clock.instant(), clock.getZone()).isBefore(verificationCode.getExpiryTime())) {
-            LogUtil.warn(
-                    VerificationCodeService.class, "Verification code expired for: {}", Masking.keep(target, 1, 1));
-            codeStorage.remove(key);
-            return false;
-        }
-
-        // Check attempts
-        if (verificationCode.getAttempts() >= MAX_ATTEMPTS) {
-            LogUtil.warn(
-                    VerificationCodeService.class,
-                    "Too many verification attempts for: {}",
-                    Masking.keep(target, 1, 1));
-            codeStorage.remove(key);
-            return false;
-        }
-
-        // Validate code
-        verificationCode.setAttempts(verificationCode.getAttempts() + 1);
-        if (!code.equals(verificationCode.getCode())) {
-            LogUtil.warn(
-                    VerificationCodeService.class, "Invalid verification code for: {}", Masking.keep(target, 1, 1));
-            return false;
-        }
-
-        // Code is valid, remove it
-        codeStorage.remove(key);
-        LogUtil.info(
-                VerificationCodeService.class,
-                "Verification code validated successfully for: {}",
-                Masking.keep(target, 1, 1));
-        return true;
+        return store.consume(loginKey(target, type), code, false);
     }
 
-    /** Check if code can be sent (rate limiting) */
     public boolean canSendCode(String target, String type) {
-        String key = buildKey(target, type);
-        VerificationCode existingCode = codeStorage.get(key);
-
-        if (existingCode == null) {
-            return true;
-        }
-
-        // Check if previous code is still valid (prevent spamming)
-        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
-        LocalDateTime minResendTime = existingCode.getCreatedAt().plusMinutes(1);
-
-        if (now.isBefore(minResendTime)) {
-            LogUtil.warn(VerificationCodeService.class, "Too soon to resend code for: {}", Masking.keep(target, 1, 1));
-            return false;
-        }
-
-        return true;
+        return store.canIssue(loginKey(target, type));
     }
 
     public boolean verifySmsCode(String mobile, String code) {
@@ -199,19 +94,5 @@ public class VerificationCodeService {
 
     public String generateEmailCode(String email) {
         return generateCode(email, "EMAIL");
-    }
-
-    /** Build storage key */
-    private String buildKey(String target, String type) {
-        return type + ":" + target;
-    }
-
-    /** Generate random numeric code */
-    private String generateRandomCode() {
-        StringBuilder code = new StringBuilder();
-        for (int i = 0; i < CODE_LENGTH; i++) {
-            code.append(RANDOM.nextInt(10));
-        }
-        return code.toString();
     }
 }

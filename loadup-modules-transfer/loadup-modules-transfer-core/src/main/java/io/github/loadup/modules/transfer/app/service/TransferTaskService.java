@@ -261,7 +261,7 @@ public class TransferTaskService implements TransferTaskFacade {
             var replaced = resetTask(task, source, next);
             if (next == TransferStatus.QUEUED) {
                 protectSource(replaced);
-                enqueue(id, task.executionGeneration() + 1);
+                enqueue(task.id(), task.executionGeneration() + 1);
             }
             return converter.toDTO(replaced);
         }
@@ -281,7 +281,7 @@ public class TransferTaskService implements TransferTaskFacade {
             throw new CommonException(TransferResultCodeEnum.TASK_STATUS_CHANGED);
         }
         protectSource(task);
-        enqueue(id, task.executionGeneration() + 1);
+        enqueue(task.id(), task.executionGeneration() + 1);
         return converter.toDTO(resetTask(task, task.sourceFileId(), TransferStatus.QUEUED));
     }
 

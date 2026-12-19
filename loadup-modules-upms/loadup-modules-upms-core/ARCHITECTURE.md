@@ -46,6 +46,12 @@ Web → App → Domain Gateway → Infrastructure；认证适配位于 web，连
 Client Service / Web Controller → 应用服务编排 → 领域服务 / Gateway → 基础设施实现
 ```
 
+## 验证码存储
+
+`VerificationCodeService` 通过领域端口 `VerificationCodeStore` 调用基础设施实现。默认由持久化自动配置注册 Caffeine 实现。
+显式选择 Redis 时由 `UpmsRedisVerificationAutoConfiguration` 注册 Spring Data Redis 实现，Redis 依赖由宿主选择。
+两种实现都允许宿主替换存储 Bean。登录和重置的隔离、期限及失败处理见[上级架构](../ARCHITECTURE.md)。
+
 ## 装配规则
 
 - [`UpmsPersistenceAutoConfiguration`](src/main/java/io/github/loadup/modules/upms/infrastructure/autoconfigure/UpmsPersistenceAutoConfiguration.java)

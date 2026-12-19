@@ -85,7 +85,7 @@ public enum UpmsResultCodeEnum implements ResultCode {
     VERIFICATION_CODE_IS_INVALID_OR_EXPIRED(
             "UPMS_VERIFICATION_CODE_IS_INVALID_OR_EXPIRED", "Verification code is invalid or expired"),
     EMAIL_IS_REQUIRED("UPMS_EMAIL_IS_REQUIRED", "Email is required"),
-    PASSWORD_RESET_UNAVAILABLE("UPMS_PASSWORD_RESET_UNAVAILABLE", "Email password reset is unavailable"),
+    PASSWORD_RESET_UNAVAILABLE("UPMS_PASSWORD_RESET_UNAVAILABLE", "Password reset is unavailable"),
     VERIFICATION_CODE_IS_REQUIRED("UPMS_VERIFICATION_CODE_IS_REQUIRED", "Verification code is required"),
     INVALID_LOGIN_CREDENTIALS("UPMS_INVALID_LOGIN_CREDENTIALS", "Invalid login credentials"),
     ACCOUNT_IS_LOCKED_OR_DISABLED("UPMS_ACCOUNT_IS_LOCKED_OR_DISABLED", "Account is locked or disabled"),

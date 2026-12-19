@@ -33,6 +33,9 @@ public interface UserGateway {
     /** Applies a reset only while the verified email and current password still match. */
     boolean resetPasswordWithVerifiedEmail(String id, String email, String expectedHash, String newHash);
 
+    /** Applies a reset only while the verified mobile and current password still match. */
+    boolean resetPasswordWithVerifiedMobile(String id, String mobile, String expectedHash, String newHash);
+
     /** Delete user by ID */
     void deleteById(String id);
 

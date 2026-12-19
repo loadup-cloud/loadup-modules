@@ -36,6 +36,7 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.file.client.dto.DirectFileUpload.Status;
 import io.github.loadup.modules.file.client.dto.FileDownload;
+import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import io.github.loadup.modules.transfer.app.config.TransferTaskProperties;
@@ -364,6 +365,60 @@ class TransferDispatchTest {
         order.verify(gateway).bind("task", 1, "queue");
         verify(queue).submit(TaskSubmission.immediate("transfer.execute", "task:1", "task"));
         verify(gateway, never()).start(any());
+    }
+
+    @Test
+    void retryUsesStoredIdForQueuePayloadAndBinding() {
+        verifyRetryIdentity(TransferStatus.FAILED);
+        verifyRetryIdentity(TransferStatus.SOURCE_FAILED);
+    }
+
+    private void verifyRetryIdentity(TransferStatus status) {
+        var gateway = mock(TransferGateway.class);
+        var files = mock(FileResourceFacade.class);
+        var queue = mock(TaskTemplate.class);
+        boolean replace = status == TransferStatus.SOURCE_FAILED;
+        var failed = new TransferTask(
+                "task",
+                "owner",
+                replace ? TransferKind.IMPORT : TransferKind.EXPORT,
+                "test",
+                replace ? "old-token" : null,
+                null,
+                status,
+                0,
+                0,
+                "failed",
+                LocalDateTime.now(),
+                null,
+                LocalDateTime.now(),
+                2L,
+                null);
+        when(gateway.find("task")).thenReturn(Optional.of(failed));
+        if (replace) {
+            when(files.get("source", "owner", false)).thenReturn(mock(FileResourceDTO.class));
+            when(gateway.replaceFailedSource("task", "old-token", "source", TransferStatus.QUEUED))
+                    .thenReturn(true);
+        } else {
+            when(gateway.requeue("task")).thenReturn(true);
+        }
+        when(queue.submit(any(TaskSubmission.class))).thenReturn("queue");
+        var service = new TransferTaskService(
+                gateway,
+                files,
+                List.of(),
+                new TransferTaskProperties(),
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "unused",
+                mock(PlatformTransactionManager.class),
+                null,
+                queue);
+
+        service.retry(" task ", "owner", false, replace ? "source" : null, null);
+
+        verify(queue).submit(TaskSubmission.immediate("transfer.execute", "task:3", "task"));
+        verify(gateway).bind("task", 3, "queue");
     }
 
     @Test
