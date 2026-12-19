@@ -18,6 +18,7 @@ package io.github.loadup.modules.upms.domain.gateway;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.modules.upms.domain.model.User;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,8 +28,23 @@ public interface UserGateway {
     /** Save user */
     User save(User user);
 
-    /** Update user */
-    User update(User user);
+    /**
+     * Null leaves a field unchanged. Empty real name, email or mobile clears the column.
+     * Derive verification flags from stored contacts and their replacements, never from the caller.
+     */
+    User updateProfile(User changes);
+
+    boolean changePassword(String id, String expectedHash, String newHash);
+
+    boolean recordLoginSuccess(User observed, String ip, LocalDateTime now);
+
+    boolean recordLoginFailure(String id, String expectedHash, int threshold);
+
+    boolean releaseExpiredLock(String id, LocalDateTime observedLockTime);
+
+    boolean lockAccount(String id, LocalDateTime now);
+
+    boolean unlockAccount(String id);
 
     /** Applies a reset only while the verified email and current password still match. */
     boolean resetPasswordWithVerifiedEmail(String id, String email, String expectedHash, String newHash);

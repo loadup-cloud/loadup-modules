@@ -80,6 +80,18 @@ class ServiceInputContractTest {
                 policy);
     }
 
+    @Test
+    void creatingAnAccountCannotFabricateATemporaryLock() {
+        var create = new UserCreateCommand();
+        create.setStatus((short) 2);
+        create.setPassword("Valid12345");
+        assertThatExceptionOfType(CommonException.class)
+                .isThrownBy(() -> service().createUser(create))
+                .satisfies(
+                        error -> assertThat(error.getResultCode()).isEqualTo(UpmsResultCodeEnum.INVALID_USER_STATUS));
+        verifyNoInteractions(users, passwords);
+    }
+
     @ParameterizedTest
     @EnumSource(PasswordPolicy.class)
     void allPasswordWriteEntryPointsRejectInvalidInputBeforeSideEffects(PasswordPolicy strength) {
@@ -214,7 +226,7 @@ class ServiceInputContractTest {
         service.resetPassword(command);
         assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.resetPassword(command));
         verify(users).resetPasswordWithVerifiedMobile(user.getId(), mobile, "old-hash", "new-hash");
-        verify(users, never()).update(any());
+        verify(users, never()).updateProfile(any());
     }
 
     @Test

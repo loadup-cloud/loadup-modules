@@ -28,13 +28,13 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** User gateway backed by JDBC. */
@@ -46,6 +46,11 @@ public class UserGatewayImpl implements UserGateway {
                     + " avatar, gender, birthday, status, account_non_expired, account_non_locked,"
                     + " credentials_non_expired, last_login_time, last_login_ip, login_fail_count, locked_time,"
                     + " password_update_time, remark, created_by, updated_by, created_at, updated_at";
+    private static final String ACTIVE_CREDENTIAL = """
+            WHERE id = :id AND password = :expectedHash AND status = 1
+              AND account_non_locked = TRUE AND account_non_expired = TRUE AND credentials_non_expired = TRUE
+            """;
+
     private final NamedParameterJdbcTemplate jdbc;
     private final JdbcClient queries;
     private final Clock clock;
@@ -90,32 +95,114 @@ public class UserGatewayImpl implements UserGateway {
 
     @Override
     @Transactional
-    public User update(User user) {
-        UserDO row = converter.toDataObject(user);
+    public User updateProfile(User changes) {
+        UserDO row = converter.toDataObject(changes);
         if (row.getDeptId() != null) {
             lockDepartment(row.getDeptId());
         }
         row.setUpdatedAt(LocalDateTime.now(clock));
+        // Compare against the stored contacts before assigning them (MySQL evaluates left to right).
         int changed = jdbc.update("""
-            UPDATE upms_user SET username = COALESCE(:username, username), password = COALESCE(:password, password),
-                nickname = COALESCE(:nickname, nickname), real_name = COALESCE(:realName, real_name),
-                dept_id = COALESCE(:deptId, dept_id), email = COALESCE(:email, email),
-                email_verified = COALESCE(:emailVerified, email_verified), mobile = COALESCE(:mobile, mobile),
-                mobile_verified = COALESCE(:mobileVerified, mobile_verified), avatar = COALESCE(:avatar, avatar),
-                gender = COALESCE(:gender, gender), birthday = COALESCE(:birthday, birthday), status = COALESCE(:status, status),
-                account_non_expired = COALESCE(:accountNonExpired, account_non_expired),
-                account_non_locked = COALESCE(:accountNonLocked, account_non_locked),
-                credentials_non_expired = COALESCE(:credentialsNonExpired, credentials_non_expired),
-                last_login_time = COALESCE(:lastLoginTime, last_login_time), last_login_ip = COALESCE(:lastLoginIp, last_login_ip),
-                login_fail_count = COALESCE(:loginFailCount, login_fail_count), locked_time = COALESCE(:lockedTime, locked_time),
-                password_update_time = COALESCE(:passwordUpdateTime, password_update_time), remark = COALESCE(:remark, remark),
+            UPDATE upms_user SET nickname = COALESCE(:nickname, nickname),
+                real_name = CASE WHEN :realName = '' THEN NULL ELSE COALESCE(:realName, real_name) END,
+                dept_id = COALESCE(:deptId, dept_id),
+                email_verified = CASE WHEN :email = '' OR :email <> COALESCE(email, '') THEN FALSE ELSE email_verified END,
+                email = CASE WHEN :email = '' THEN NULL ELSE COALESCE(:email, email) END,
+                mobile_verified = CASE WHEN :mobile = '' OR :mobile <> COALESCE(mobile, '') THEN FALSE ELSE mobile_verified END,
+                mobile = CASE WHEN :mobile = '' THEN NULL ELSE COALESCE(:mobile, mobile) END,
+                avatar = COALESCE(:avatar, avatar),
+                gender = COALESCE(:gender, gender), birthday = COALESCE(:birthday, birthday),
+                status = COALESCE(:status, status), remark = COALESCE(:remark, remark),
                 updated_by = COALESCE(:updatedBy, updated_by), updated_at = :updatedAt
-            WHERE id = :id
+            WHERE id = :id AND (status <> 2 OR COALESCE(:status, 2) <> 1)
             """, new BeanPropertySqlParameterSource(row));
         if (changed != 1) {
-            throw new IncorrectResultSizeDataAccessException(1, changed);
+            throw new CommonException(UpmsResultCodeEnum.OPERATION_NOT_ALLOWED);
         }
-        return converter.toEntity(row);
+        return findById(row.getId()).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
+    }
+
+    @Override
+    public boolean changePassword(String id, String expectedHash, String newHash) {
+        return jdbc.update(
+                        """
+            UPDATE upms_user SET password = :newHash, password_update_time = :now, updated_at = :now
+            """ + ACTIVE_CREDENTIAL,
+                        params().addValue("id", id)
+                                .addValue("expectedHash", expectedHash)
+                                .addValue("newHash", newHash)
+                                .addValue("now", LocalDateTime.now(clock)))
+                == 1;
+    }
+
+    @Override
+    public boolean recordLoginSuccess(User observed, String ip, LocalDateTime now) {
+        return jdbc.update(
+                        """
+            UPDATE upms_user SET last_login_time = :now, last_login_ip = COALESCE(:ip, last_login_ip),
+                login_fail_count = 0, locked_time = NULL, updated_at = :now
+            """ + ACTIVE_CREDENTIAL + """
+              AND COALESCE(email, '') = COALESCE(:email, '') AND COALESCE(mobile, '') = COALESCE(:mobile, '')
+            """,
+                        params().addValue("id", observed.getId())
+                                .addValue("expectedHash", observed.getPassword())
+                                .addValue("email", observed.getEmail())
+                                .addValue("mobile", observed.getMobile())
+                                .addValue("ip", ip)
+                                .addValue("now", now))
+                == 1;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean recordLoginFailure(String id, String expectedHash, int threshold) {
+        // MySQL evaluates assignments left to right. Test the old count before incrementing it.
+        return jdbc.update(
+                        """
+            UPDATE upms_user SET
+                status = CASE WHEN login_fail_count + 1 >= :threshold THEN 2 ELSE status END,
+                account_non_locked = CASE WHEN login_fail_count + 1 >= :threshold THEN FALSE ELSE TRUE END,
+                locked_time = CASE WHEN login_fail_count + 1 >= :threshold THEN :now ELSE NULL END,
+                login_fail_count = login_fail_count + 1, updated_at = :now
+            """ + ACTIVE_CREDENTIAL,
+                        params().addValue("id", id)
+                                .addValue("expectedHash", expectedHash)
+                                .addValue("threshold", threshold)
+                                .addValue("now", LocalDateTime.now(clock)))
+                == 1;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean releaseExpiredLock(String id, LocalDateTime observedLockTime) {
+        return jdbc.update(
+                        """
+            UPDATE upms_user SET status = 1, account_non_locked = TRUE,
+                login_fail_count = 0, locked_time = NULL, updated_at = :now
+            WHERE id = :id AND status = 2 AND account_non_locked = FALSE AND locked_time = :observed
+            """,
+                        params().addValue("id", id)
+                                .addValue("observed", observedLockTime)
+                                .addValue("now", LocalDateTime.now(clock)))
+                == 1;
+    }
+
+    @Override
+    public boolean lockAccount(String id, LocalDateTime now) {
+        // A manual lock supersedes a temporary lock and must never expire automatically.
+        return jdbc.update("""
+            UPDATE upms_user SET status = CASE WHEN status = 2 THEN 1 ELSE status END,
+                account_non_locked = FALSE, locked_time = :now, updated_at = :now WHERE id = :id
+            """, params().addValue("id", id).addValue("now", now)) == 1;
+    }
+
+    @Override
+    public boolean unlockAccount(String id) {
+        return jdbc.update("""
+            UPDATE upms_user SET status = CASE WHEN status = 2 THEN 1 ELSE status END,
+                account_non_locked = TRUE, login_fail_count = 0, locked_time = NULL, updated_at = :now
+            WHERE id = :id
+            """, params().addValue("id", id).addValue("now", LocalDateTime.now(clock))) == 1;
     }
 
     @Override

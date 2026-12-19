@@ -4,7 +4,7 @@
 `infrastructure` 包边界。
 
 `AccountSecurityService` 提供本人安全概览、按用户 ID 查询登录历史以及使用旧密码修改密码的应用入口。HTTP 适配见
-`loadup-modules-upms-web`。登录失败跟踪和临时锁定由 `loadup.modules.upms.security.login` 控制。管理员手动锁定不会因超时自动解除。新密码强度使用
+`loadup-modules-upms-web`。登录失败跟踪和临时锁定由 `loadup.modules.upms.security.login` 控制。创建用户和修改资料时可设置启用（1）或禁用（0），锁定操作使用专用接口。默认连续失败 5 次后临时锁定 30 分钟，到期后在密码登录时解除。管理员手动锁定不会因超时自动解除，解锁禁用账号后仍需单独启用。新密码强度使用
 `loadup.modules.upms.security.password-strength`，默认 `normal`。宿主配置 ConfigCenter binder 后，该键可动态更新。
 
 ## 引入

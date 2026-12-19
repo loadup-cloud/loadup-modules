@@ -95,40 +95,11 @@ public class User extends BaseEntity {
                 && Boolean.TRUE.equals(credentialsNonExpired);
     }
 
-    /** Increment login fail count */
-    public void incrementLoginFailCount() {
-        if (this.loginFailCount == null) {
-            this.loginFailCount = 0;
-        }
-        this.loginFailCount++;
-    }
-
-    /** Reset login fail count */
-    public void resetLoginFailCount() {
-        this.loginFailCount = 0;
-        this.lockedTime = null;
-    }
-
-    /** Lock user account */
-    public void lockAccount(LocalDateTime now) {
-        this.accountNonLocked = false;
-        this.lockedTime = now;
-        this.status = 2; // Locked status
-    }
-
-    /** Unlock user account */
-    public void unlockAccount() {
-        this.accountNonLocked = true;
-        this.lockedTime = null;
-        this.loginFailCount = 0;
-        this.status = 1; // Normal status
-    }
-
-    /** Update last login info */
-    public void updateLastLogin(String ip, LocalDateTime now) {
-        this.lastLoginTime = now;
-        this.lastLoginIp = ip;
-        this.resetLoginFailCount();
+    public boolean temporaryLockExpired(LocalDateTime now, int durationMinutes) {
+        return Short.valueOf((short) 2).equals(status)
+                && Boolean.FALSE.equals(accountNonLocked)
+                && lockedTime != null
+                && !now.isBefore(lockedTime.plusMinutes(durationMinutes));
     }
 
     public String getUsername() {

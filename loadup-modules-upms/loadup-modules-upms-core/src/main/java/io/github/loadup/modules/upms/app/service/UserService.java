@@ -37,6 +37,7 @@ import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.Department;
 import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.model.User;
+import io.github.loadup.modules.upms.domain.valueobject.UserStatus;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -90,6 +91,7 @@ public class UserService implements UserFacade {
         if (command == null) {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
+        requireProfileStatus(command.getStatus());
         passwordPolicies.currentPolicy().requireValid(command.getPassword());
         rejectMaskedValues(command.getRealName(), command.getEmail(), command.getMobile());
         // Validate username uniqueness
@@ -121,7 +123,7 @@ public class UserService implements UserFacade {
         user.setAvatar(command.getAvatar());
         user.setGender(command.getGender());
         user.setBirthday(command.getBirthday());
-        user.setStatus(command.getStatus() != null ? command.getStatus() : (short) 1);
+        user.setStatus(command.getStatus() != null ? command.getStatus() : UserStatus.NORMAL);
         user.setAccountNonExpired(true);
         user.setAccountNonLocked(true);
         user.setCredentialsNonExpired(true);
@@ -143,6 +145,12 @@ public class UserService implements UserFacade {
         return convertToDetailDTO(user);
     }
 
+    private static void requireProfileStatus(Short status) {
+        if (status != null && status != UserStatus.DISABLED && status != UserStatus.NORMAL) {
+            throw new CommonException(UpmsResultCodeEnum.INVALID_USER_STATUS);
+        }
+    }
+
     /** Update user */
     @Transactional
     public UserDetailDTO updateUser(UserUpdateCommand command) {
@@ -151,62 +159,50 @@ public class UserService implements UserFacade {
                 .findById(command.getId())
                 .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
 
-        // Validate email uniqueness (if changed)
-        if (command.getEmail() != null
-                && !command.getEmail().isBlank()
-                && !command.getEmail().equals(user.getEmail())
-                && userGateway.existsByEmail(command.getEmail())) {
-            throw new CommonException(UpmsResultCodeEnum.EMAIL_IS_ALREADY_REGISTERED);
-        }
-
-        // Validate phone uniqueness (if changed)
-        if (command.getMobile() != null
-                && !command.getMobile().isBlank()
-                && !command.getMobile().equals(user.getMobile())
-                && userGateway.existsByMobile(command.getMobile())) {
-            throw new CommonException(UpmsResultCodeEnum.PHONE_NUMBER_IS_ALREADY_REGISTERED);
-        }
-
-        // Update user fields
-        if (command.getNickname() != null) {
-            user.setNickname(command.getNickname());
-        }
-        if (command.getRealName() != null) {
-            user.setRealName(command.getRealName());
-        }
+        User changes = new User();
+        changes.setId(user.getId());
+        changes.setNickname(command.getNickname());
+        changes.setRealName(
+                command.getRealName() != null && command.getRealName().isBlank() ? "" : command.getRealName());
         if (command.getDeptId() != null) {
-            if (!command.getDeptId().isBlank()) {
-                validateDepartment(command.getDeptId());
+            validateDepartment(command.getDeptId());
+            changes.setDeptId(command.getDeptId());
+        }
+
+        String email = command.getEmail() == null ? null : command.getEmail().strip();
+        if (email != null && (email.isEmpty() || !email.equals(user.getEmail()))) {
+            if (!email.isEmpty() && userGateway.existsByEmail(email)) {
+                throw new CommonException(UpmsResultCodeEnum.EMAIL_IS_ALREADY_REGISTERED);
             }
-            user.setDeptId(command.getDeptId().isBlank() ? null : command.getDeptId());
+            changes.setEmail(email);
         }
-        if (command.getEmail() != null) {
-            user.setEmail(command.getEmail().isBlank() ? null : command.getEmail());
-            user.setEmailVerified(false);
-        }
-        if (command.getMobile() != null) {
-            user.setMobile(command.getMobile().isBlank() ? null : command.getMobile());
-            user.setMobileVerified(false);
+        String mobile = command.getMobile() == null ? null : command.getMobile().strip();
+        if (mobile != null && (mobile.isEmpty() || !mobile.equals(user.getMobile()))) {
+            if (!mobile.isEmpty() && userGateway.existsByMobile(mobile)) {
+                throw new CommonException(UpmsResultCodeEnum.PHONE_NUMBER_IS_ALREADY_REGISTERED);
+            }
+            changes.setMobile(mobile);
         }
         if (command.getAvatar() != null) {
-            user.setAvatar(command.getAvatar());
+            changes.setAvatar(command.getAvatar());
         }
         if (command.getGender() != null) {
-            user.setGender(command.getGender());
+            changes.setGender(command.getGender());
         }
         if (command.getBirthday() != null) {
-            user.setBirthday(command.getBirthday());
+            changes.setBirthday(command.getBirthday());
         }
-        if (command.getStatus() != null) {
-            user.setStatus(command.getStatus());
+        if (command.getStatus() != null && !command.getStatus().equals(user.getStatus())) {
+            requireProfileStatus(command.getStatus());
+            changes.setStatus(command.getStatus());
         }
         if (command.getRemark() != null) {
-            user.setRemark(command.getRemark());
+            changes.setRemark(command.getRemark());
         }
 
-        user.setUpdatedBy(command.getUpdatedBy());
+        changes.setUpdatedBy(command.getUpdatedBy());
 
-        user = userGateway.update(user);
+        user = userGateway.updateProfile(changes);
 
         // Update roles
         if (command.getRoleIds() != null) {
@@ -236,8 +232,9 @@ public class UserService implements UserFacade {
     }
 
     private void validateDepartment(String deptId) {
-        if (deptId != null
-                && departmentGateway
+        if (deptId == null
+                || deptId.isBlank()
+                || departmentGateway
                         .findById(deptId)
                         .filter(Department::isEnabled)
                         .isEmpty()) {
@@ -327,30 +324,26 @@ public class UserService implements UserFacade {
             throw new CommonException(UpmsResultCodeEnum.PASSWORD_REUSE_FORBIDDEN);
         }
 
-        // Update password
-        user.setPassword(passwordEncoder.encode(command.getNewPassword()));
-        user.setPasswordUpdateTime(LocalDateTime.ofInstant(clock.instant(), clock.getZone()));
-
-        userGateway.update(user);
+        if (!userGateway.changePassword(
+                user.getId(), user.getPassword(), passwordEncoder.encode(command.getNewPassword()))) {
+            throw new CommonException(UpmsResultCodeEnum.CURRENT_PASSWORD_IS_INCORRECT);
+        }
     }
 
     /** Lock user account */
     @Transactional
     public void lockUser(String id) {
-        User user = userGateway.findById(id).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
-        user.setAccountNonLocked(false);
-        user.setLockedTime(LocalDateTime.ofInstant(clock.instant(), clock.getZone()));
-        userGateway.update(user);
+        if (!userGateway.lockAccount(id, LocalDateTime.now(clock))) {
+            throw new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND);
+        }
     }
 
     /** Unlock user account */
     @Transactional
     public void unlockUser(String id) {
-        User user = userGateway.findById(id).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
-        user.setAccountNonLocked(true);
-        user.setLoginFailCount(0);
-        user.setLockedTime(null);
-        userGateway.update(user);
+        if (!userGateway.unlockAccount(id)) {
+            throw new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND);
+        }
     }
 
     /** Convert User entity to UserDetailDTO */

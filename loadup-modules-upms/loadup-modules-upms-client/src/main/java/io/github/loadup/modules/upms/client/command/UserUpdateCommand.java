@@ -48,16 +48,16 @@ public class UserUpdateCommand {
     @Schema(description = "Avatar")
     private String avatar;
 
-    @Pattern(regexp = "^$|^1[3-9]\\d{9}$") @Schema(description = "Mobile")
+    @Pattern(regexp = "^$|^1[3-9]\\d{9}$") @Schema(description = "Mobile; omit or send null to keep, send an empty string to clear")
     private String mobile;
 
-    @Email() @Schema(description = "Email")
+    @Email() @Schema(description = "Email; omit or send null to keep, send an empty string to clear")
     private String email;
 
-    @Schema(description = "Dept id")
+    @Schema(description = "Active department ID, omit to keep the current department")
     private String deptId;
 
-    @Size(max = 50) @Schema(description = "Real name")
+    @Size(max = 50) @Schema(description = "Real name; omit or send null to keep, send an empty string to clear")
     private String realName;
 
     @Size(max = 50) @Schema(description = "Nickname")

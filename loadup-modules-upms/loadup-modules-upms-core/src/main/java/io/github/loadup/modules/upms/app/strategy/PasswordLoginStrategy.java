@@ -16,7 +16,6 @@
 package io.github.loadup.modules.upms.app.strategy;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.modules.upms.app.autoconfigure.UpmsSecurityProperties;
 import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
@@ -59,8 +58,15 @@ public class PasswordLoginStrategy implements LoginStrategy {
                 .findByUsername(credentials.getUsername())
                 .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.INVALID_LOGIN_CREDENTIALS));
 
-        // Resolve an expired temporary lock before evaluating account activity.
-        if (isAccountLocked(user)) {
+        if (user.temporaryLockExpired(
+                LocalDateTime.now(clock), securityProperties.getLogin().getLockDuration())) {
+            userGateway.releaseExpiredLock(user.getId(), user.getLockedTime());
+            // A concurrent unlock, disable or manual lock may have won the conditional update.
+            user = userGateway
+                    .findById(user.getId())
+                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.INVALID_LOGIN_CREDENTIALS));
+        }
+        if (!Boolean.TRUE.equals(user.getAccountNonLocked())) {
             throw new CommonException(UpmsResultCodeEnum.ACCOUNT_IS_LOCKED);
         }
         if (!user.isActive()) {
@@ -68,14 +74,16 @@ public class PasswordLoginStrategy implements LoginStrategy {
         }
 
         if (!passwordEncoder.matches(credentials.getPassword(), user.getPassword())) {
-
-            handleLoginFailure(user);
+            var login = securityProperties.getLogin();
+            if (Boolean.TRUE.equals(login.getEnableFailureTracking())) {
+                userGateway.recordLoginFailure(user.getId(), user.getPassword(), login.getMaxFailAttempts());
+            }
             throw new CommonException(UpmsResultCodeEnum.INVALID_LOGIN_CREDENTIALS);
         }
 
-        user.updateLastLogin(credentials.getIpAddress(), LocalDateTime.ofInstant(clock.instant(), clock.getZone()));
-        user.resetLoginFailCount();
-        userGateway.update(user);
+        if (!userGateway.recordLoginSuccess(user, credentials.getIpAddress(), LocalDateTime.now(clock))) {
+            throw new CommonException(UpmsResultCodeEnum.INVALID_LOGIN_CREDENTIALS);
+        }
 
         return AuthenticatedUserDTO.builder()
                 .userId(user.getId())
@@ -86,37 +94,5 @@ public class PasswordLoginStrategy implements LoginStrategy {
                 .mobile(user.getMobile())
                 .newUser(false)
                 .build();
-    }
-
-    private boolean isAccountLocked(User user) {
-        if (!Boolean.TRUE.equals(user.getAccountNonLocked())) {
-            if (Short.valueOf((short) 2).equals(user.getStatus()) && user.getLockedTime() != null) {
-                LocalDateTime unlockTime = user.getLockedTime()
-                        .plusMinutes(securityProperties.getLogin().getLockDuration());
-                if (LocalDateTime.ofInstant(clock.instant(), clock.getZone()).isBefore(unlockTime)) {
-                    return true;
-                } else {
-
-                    user.unlockAccount();
-                    userGateway.update(user);
-                    return false;
-                }
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private void handleLoginFailure(User user) {
-        if (Boolean.TRUE.equals(securityProperties.getLogin().getEnableFailureTracking())) {
-            user.incrementLoginFailCount();
-
-            if (user.getLoginFailCount() >= securityProperties.getLogin().getMaxFailAttempts()) {
-                user.lockAccount(LocalDateTime.ofInstant(clock.instant(), clock.getZone()));
-                LogUtil.warn(PasswordLoginStrategy.class, "用户 {} 因失败次数过多被锁定", user.getUsername());
-            }
-
-            userGateway.update(user);
-        }
     }
 }
