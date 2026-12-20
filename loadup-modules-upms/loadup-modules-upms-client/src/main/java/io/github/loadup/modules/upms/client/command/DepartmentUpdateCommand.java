@@ -28,9 +28,6 @@ public class DepartmentUpdateCommand {
     @NotNull() @Schema(description = "Resource identifier")
     private String id;
 
-    @Schema(description = "Parent id")
-    private String parentId;
-
     @Size(max = 50) @Schema(description = "Dept name")
     private String deptName;
 
@@ -40,10 +37,10 @@ public class DepartmentUpdateCommand {
     @Schema(description = "Leader user id")
     private String leaderUserId;
 
-    @Pattern(regexp = "^$|^1[3-9]\\d{9}$") @Schema(description = "Mobile")
+    @Pattern(regexp = "^$|^1[3-9]\\d{9}$") @Schema(description = "Mobile. Omit or send null to keep, send an empty string to clear")
     private String mobile;
 
-    @Email() @Schema(description = "Email")
+    @Email() @Schema(description = "Email. Omit or send null to keep, send an empty string to clear")
     private String email;
 
     @Schema(description = "Current lifecycle status")
@@ -57,7 +54,6 @@ public class DepartmentUpdateCommand {
 
     public DepartmentUpdateCommand(
             String id,
-            String parentId,
             String deptName,
             Integer sortOrder,
             String leaderUserId,
@@ -67,7 +63,6 @@ public class DepartmentUpdateCommand {
             String remark,
             String updatedBy) {
         this.id = id;
-        this.parentId = parentId;
         this.deptName = deptName;
         this.sortOrder = sortOrder;
         this.leaderUserId = leaderUserId;
@@ -86,14 +81,6 @@ public class DepartmentUpdateCommand {
 
     public void setId(String id) {
         this.id = id;
-    }
-
-    public String getParentId() {
-        return this.parentId;
-    }
-
-    public void setParentId(String parentId) {
-        this.parentId = parentId;
     }
 
     public String getDeptName() {

@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS upms_department
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_department_dept_code ON upms_department (dept_code);
 CREATE INDEX IF NOT EXISTS idx_dept_parent_id ON upms_department (parent_id);
+CREATE INDEX IF NOT EXISTS idx_dept_leader_user_id ON upms_department (leader_user_id);
 
 CREATE INDEX IF NOT EXISTS idx_dept_status ON upms_department (status);
 

@@ -83,6 +83,16 @@ mvnd -B -ntp -T 1 clean verify \
 `test` 阶段只运行 Surefire 单测，`verify` 才会执行和检查 Failsafe 集成测试。报告分别位于 `target/surefire-reports` 与
 `target/failsafe-reports`；Failsafe verify 失败时先查看具体用例异常。
 
+## 用户角色维护
+
+通过 `UserService.updateUser` 在同一事务中更新资料和直接角色。管理端传入 `expectedRoleIds` 防止过期表单覆盖并发授权。`UserRoleMembershipIT` 覆盖角色差量、停用账号及角色、并发授权与冲突回滚。
+
+## 部门维护
+
+通过 `DepartmentFacade.updateDepartment` 修改部门资料。使用 `moveDepartment(deptId, newParentId)` 调整组织结构，顶级用 `"0"` 表示，根层级为 1。目标父部门必须存在且启用。删除负责人账号时，在同一事务中解除该账号的所有负责人关联。
+
+`DepartmentServiceIT` 覆盖移至顶级、后代层级、环路拒绝、并发互移、联系方式清空、删除负责人与并发指派。
+
 ## 部门与用户夹具
 
 - **创建用户**。通过计划 `insert` 一个启用的部门，并 `reserve` 本例专属用户名。框架提交后调用真实的 `UserService.createUser`。断言返回的部门 ID、部门名称，以及实际落库的用户 ID、部门归属、状态和邮箱。

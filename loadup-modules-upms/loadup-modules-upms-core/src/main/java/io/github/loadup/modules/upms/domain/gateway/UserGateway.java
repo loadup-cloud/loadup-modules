@@ -52,7 +52,7 @@ public interface UserGateway {
     /** Applies a reset only while the verified mobile and current password still match. */
     boolean resetPasswordWithVerifiedMobile(String id, String mobile, String expectedHash, String newHash);
 
-    /** Delete user by ID */
+    /** Lock the user and remove memberships, leader references and bindings before deleting. */
     void deleteById(String id);
 
     /** Find user by ID */

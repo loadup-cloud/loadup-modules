@@ -28,7 +28,6 @@ import io.github.loadup.modules.upms.client.query.RolePageQuery;
 import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
-import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.valueobject.DataScope;
@@ -51,19 +50,16 @@ public class RoleService implements RoleFacade {
     private final RoleGateway roleGateway;
     private final PermissionGateway permissionGateway;
     private final DepartmentGateway departmentGateway;
-    private final UserGateway userGateway;
 
     public RoleService(
             RoleGateway roleGateway,
             PermissionGateway permissionGateway,
             DepartmentGateway departmentGateway,
-            UserGateway userGateway,
             UpmsDTOConverter dtoConverter) {
         this.dtoConverter = dtoConverter;
         this.roleGateway = roleGateway;
         this.permissionGateway = permissionGateway;
         this.departmentGateway = departmentGateway;
-        this.userGateway = userGateway;
     }
 
     @Override
@@ -194,20 +190,6 @@ public class RoleService implements RoleFacade {
     /** Delete role */
     @Transactional
     public void deleteRole(String id) {
-        roleGateway.findById(id).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND));
-
-        // Check if role has child roles
-        List<Role> childRoles = roleGateway.findByParentId(id);
-        if (!childRoles.isEmpty()) {
-            throw new CommonException(UpmsResultCodeEnum.ROLE_STILL_HAS_CHILD_ROLES);
-        }
-
-        // Check if role is assigned to users
-        long userCount = roleGateway.countUsersByRoleId(id);
-        if (userCount > 0) {
-            throw new CommonException(UpmsResultCodeEnum.ROLE_IS_STILL_ASSIGNED_TO_USERS);
-        }
-
         roleGateway.deleteById(id);
     }
 
@@ -280,12 +262,6 @@ public class RoleService implements RoleFacade {
     /** Assign role to user */
     @Transactional
     public void assignRoleToUser(String roleId, String userId) {
-        Role role =
-                roleGateway.findById(roleId).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND));
-        if (!role.isEnabled()) {
-            throw new CommonException(UpmsResultCodeEnum.ROLE_IS_DISABLED);
-        }
-        userGateway.findById(userId).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_DOES_NOT_EXIST));
         roleGateway.assignRoleToUser(userId, roleId, "0");
     }
 

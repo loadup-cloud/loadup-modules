@@ -37,6 +37,15 @@ resets.sendSmsVerificationCode(mobile);
 resets.resetPassword(new UserPasswordResetCommand(username, code, password, confirmation, "SMS"));
 ```
 
+## 用户角色更新
+
+`UserUpdateCommand.roleIds` 是目标直接角色集合，省略或为 null 则不改，空集合清空。可选的 `expectedRoleIds` 是编辑前的直接角色集合，提交角色变更时按集合比较，冲突返回 `UPMS_USER_ROLES_CHANGED`。单个角色的增删可调用 `RoleFacade.assignRoleToUser` 和 `removeRoleFromUser`。
+
+## 部门资料与移动
+
+`DepartmentUpdateCommand` 不再接收 `parentId`。调用 `DepartmentFacade.moveDepartment(deptId, "0")` 可将部门移到顶级。
+更新时省略 `mobile`、`email` 或传 `null` 会保留原值，传 `""` 清空对应字段。
+
 ## 展示与明文 DTO
 
 `UserDetailDTO` 的 realName/email/mobile 带 `@Masked`，用于 WebMVC 响应和诊断文本；内部服务返回的对象仍有原值。

@@ -54,7 +54,10 @@ public interface RoleGateway {
     /** Check if role code exists */
     boolean existsByRoleCode(String roleCode);
 
-    /** Assign role to user */
+    /** Replace direct roles under the user lock. A non-null expected set guards against stale editors. */
+    void replaceUserRoles(String userId, List<String> roleIds, List<String> expectedRoleIds, String operatorId);
+
+    /** Grant an enabled role to an active user. Existing memberships are idempotent. */
     void assignRoleToUser(String userId, String roleId, String operatorId);
 
     /** Remove role from user */

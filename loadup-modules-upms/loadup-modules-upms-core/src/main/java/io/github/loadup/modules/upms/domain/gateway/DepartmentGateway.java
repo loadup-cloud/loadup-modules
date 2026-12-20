@@ -22,13 +22,16 @@ import java.util.Optional;
 /** Persistence gateway for departments. */
 public interface DepartmentGateway {
 
-    /** Save department */
+    /** Lock the parent and leader, then derive the hierarchy level and insert. */
     Department save(Department department);
 
-    /** Update department */
+    /** Update profile fields only. Null preserves a value, empty contact fields clear it. */
     Department update(Department department);
 
-    /** Delete department by ID */
+    /** Lock the hierarchy, reject cycles and move the entire subtree atomically. */
+    void move(String id, String parentId);
+
+    /** Lock and delete a department only if it has no users or child departments. */
     void deleteById(String id);
 
     /** Find department by ID */
@@ -57,7 +60,4 @@ public interface DepartmentGateway {
 
     /** Check if department has users */
     boolean hasUsers(String deptId);
-
-    /** Build department tree */
-    List<Department> buildTree();
 }

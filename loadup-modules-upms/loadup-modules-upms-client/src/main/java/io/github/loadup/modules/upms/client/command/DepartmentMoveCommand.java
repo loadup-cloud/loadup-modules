@@ -28,7 +28,7 @@ import jakarta.validation.constraints.NotBlank;
 public record DepartmentMoveCommand(
         @NotBlank @Schema(description = "Department ID") String deptId,
 
-        @NotBlank @Schema(description = "New parent department ID")
+        @NotBlank @Schema(description = "New parent department ID, or 0 for the root")
         String newParentId) {
     @Override
     public String toString() {

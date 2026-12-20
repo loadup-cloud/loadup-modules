@@ -29,6 +29,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
@@ -105,17 +107,26 @@ public class RoleGatewayImpl implements RoleGateway {
     @Transactional
     public void deleteById(String id) {
         var params = params().addValue("id", id);
-        jdbc.queryForList("SELECT id FROM upms_role WHERE id = :id FOR UPDATE", params, String.class);
+        if (jdbc.queryForList("SELECT id FROM upms_role WHERE id = :id FOR UPDATE", params, String.class)
+                .isEmpty()) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND);
+        }
         if (!findByParentId(id).isEmpty()) {
             throw new CommonException(UpmsResultCodeEnum.ROLE_STILL_HAS_CHILD_ROLES);
         }
-        if (countUsersByRoleId(id) > 0) {
+        if (!jdbc.queryForList(
+                        "SELECT user_id FROM upms_user_role WHERE role_id = :id LIMIT 1 FOR UPDATE",
+                        params,
+                        String.class)
+                .isEmpty()) {
             throw new CommonException(UpmsResultCodeEnum.ROLE_IS_STILL_ASSIGNED_TO_USERS);
         }
-        for (String table : List.of("upms_role_permission", "upms_role_department", "upms_user_role")) {
+        for (String table : List.of("upms_role_permission", "upms_role_department")) {
             jdbc.update("DELETE FROM " + table + " WHERE role_id = :id", params);
         }
-        jdbc.update("DELETE FROM upms_role WHERE id = :id", params);
+        if (jdbc.update("DELETE FROM upms_role WHERE id = :id", params) != 1) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND);
+        }
     }
 
     @Override
@@ -183,15 +194,89 @@ public class RoleGatewayImpl implements RoleGateway {
 
     @Override
     @Transactional
-    public void assignRoleToUser(String userId, String roleId, String operatorId) {
-        lockActive("upms_role", roleId);
-        lockActive("upms_user", userId);
-        insertRelation("upms_user_role", "user_id", userId, "role_id", roleId, operatorId);
+    public void replaceUserRoles(String userId, List<String> roleIds, List<String> expectedRoleIds, String operatorId) {
+        var desired = roleSet(roleIds);
+        boolean active = lockUser(userId);
+        var current = new TreeSet<>(jdbc.queryForList("""
+                SELECT role_id FROM upms_user_role WHERE user_id = :id ORDER BY role_id FOR UPDATE
+                """, params().addValue("id", userId), String.class));
+        if (expectedRoleIds != null && !current.equals(roleSet(expectedRoleIds))) {
+            throw new CommonException(UpmsResultCodeEnum.USER_ROLES_CHANGED);
+        }
+        var added = new TreeSet<>(desired);
+        added.removeAll(current);
+        current.removeAll(desired);
+        grant(userId, active, added, operatorId);
+        if (!current.isEmpty()) {
+            int removed = jdbc.update("""
+                    DELETE FROM upms_user_role WHERE user_id = :id AND role_id IN (:removed)
+                    """, params().addValue("id", userId).addValue("removed", current));
+            if (removed != current.size()) {
+                throw new CommonException(UpmsResultCodeEnum.USER_ROLES_CHANGED);
+            }
+        }
     }
 
     @Override
+    @Transactional
+    public void assignRoleToUser(String userId, String roleId, String operatorId) {
+        boolean active = lockUser(userId);
+        if (!jdbc.queryForList("""
+                SELECT role_id FROM upms_user_role WHERE user_id = :user AND role_id = :role FOR UPDATE
+                """, params().addValue("user", userId).addValue("role", roleId), String.class)
+                .isEmpty()) {
+            return;
+        }
+        grant(userId, active, Set.of(roleId), operatorId);
+    }
+
+    @Override
+    @Transactional
     public void removeRoleFromUser(String userId, String roleId) {
+        lockUser(userId);
         removeRelation("upms_user_role", "user_id", userId, "role_id", List.of(roleId));
+    }
+
+    private static Set<String> roleSet(List<String> ids) {
+        if (ids == null || ids.stream().anyMatch(id -> id == null || id.isBlank())) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_DOES_NOT_EXIST_OR_IS_DISABLED);
+        }
+        return new TreeSet<>(ids);
+    }
+
+    // Serialize all direct membership writes on the user, including revocations for inactive accounts.
+    private boolean lockUser(String userId) {
+        var rows = jdbc.queryForList("""
+                SELECT CASE WHEN status = 1 AND account_non_locked = TRUE AND account_non_expired = TRUE
+                    AND credentials_non_expired = TRUE THEN 1 ELSE 0 END
+                FROM upms_user WHERE id = :id FOR UPDATE
+                """, params().addValue("id", userId), Integer.class);
+        if (rows.isEmpty()) {
+            throw new CommonException(UpmsResultCodeEnum.USER_DOES_NOT_EXIST);
+        }
+        return rows.getFirst() == 1;
+    }
+
+    private void grant(String userId, boolean active, Set<String> added, String operatorId) {
+        if (added.isEmpty()) {
+            return;
+        }
+        if (!active) {
+            throw new CommonException(UpmsResultCodeEnum.ACCOUNT_IS_NOT_ACTIVE);
+        }
+        // Shared locks allow different users to receive the same roles while excluding disable/delete.
+        var statuses = jdbc.queryForList("""
+                SELECT status FROM upms_role WHERE id IN (:ids) ORDER BY id FOR SHARE
+                """, params().addValue("ids", added), Integer.class);
+        if (statuses.size() != added.size()) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND);
+        }
+        if (statuses.stream().anyMatch(status -> status != 1)) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_IS_DISABLED);
+        }
+        for (String roleId : added) {
+            insertRelation("upms_user_role", "user_id", userId, "role_id", roleId, operatorId);
+        }
     }
 
     @Override
@@ -222,7 +307,13 @@ public class RoleGatewayImpl implements RoleGateway {
     public void assignDepartmentsToRole(String roleId, List<String> departmentIds) {
         lockActive("upms_role", roleId);
         for (String deptId : departmentIds.stream().distinct().sorted().toList()) {
-            lockActive("upms_department", deptId);
+            if (jdbc.queryForList(
+                            "SELECT id FROM upms_department WHERE id = :id AND status = 1 FOR SHARE",
+                            params().addValue("id", deptId),
+                            String.class)
+                    .isEmpty()) {
+                throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_DOES_NOT_EXIST_OR_IS_DISABLED);
+            }
             insertRelation("upms_role_department", "role_id", roleId, "dept_id", deptId, null);
         }
     }

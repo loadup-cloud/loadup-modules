@@ -33,7 +33,10 @@ public class UserUpdateCommand {
     @Schema(description = "Remark")
     private String remark;
 
-    @Schema(description = "Role ids")
+    @Schema(description = "Optional direct roles observed before editing, checked when replacing roles")
+    private List<String> expectedRoleIds;
+
+    @Schema(description = "Direct roles to keep. Omit to preserve memberships, send an empty list to revoke all")
     private List<String> roleIds;
 
     @Schema(description = "Current lifecycle status")
@@ -70,6 +73,7 @@ public class UserUpdateCommand {
             String updatedBy,
             String remark,
             List<String> roleIds,
+            List<String> expectedRoleIds,
             Short status,
             LocalDate birthday,
             Short gender,
@@ -83,6 +87,7 @@ public class UserUpdateCommand {
         this.updatedBy = updatedBy;
         this.remark = remark;
         this.roleIds = roleIds;
+        this.expectedRoleIds = expectedRoleIds;
         this.status = status;
         this.birthday = birthday;
         this.gender = gender;
@@ -111,6 +116,14 @@ public class UserUpdateCommand {
 
     public void setRemark(String remark) {
         this.remark = remark;
+    }
+
+    public List<String> getExpectedRoleIds() {
+        return expectedRoleIds;
+    }
+
+    public void setExpectedRoleIds(List<String> value) {
+        expectedRoleIds = value;
     }
 
     public List<String> getRoleIds() {

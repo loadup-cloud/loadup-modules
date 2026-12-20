@@ -35,7 +35,6 @@ import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.Department;
-import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.model.User;
 import io.github.loadup.modules.upms.domain.valueobject.UserStatus;
 import java.time.Clock;
@@ -109,7 +108,6 @@ public class UserService implements UserFacade {
             throw new CommonException(UpmsResultCodeEnum.PHONE_NUMBER_IS_ALREADY_REGISTERED);
         }
         validateDepartment(command.getDeptId());
-        validateRoles(command.getRoleIds());
 
         // Create user entity
         User user = new User();
@@ -135,11 +133,8 @@ public class UserService implements UserFacade {
 
         user = userGateway.save(user);
 
-        // Assign roles
         if (command.getRoleIds() != null && !command.getRoleIds().isEmpty()) {
-            for (String roleId : command.getRoleIds()) {
-                roleGateway.assignRoleToUser(user.getId(), roleId, command.getCreatedBy());
-            }
+            roleGateway.replaceUserRoles(user.getId(), command.getRoleIds(), List.of(), command.getCreatedBy());
         }
 
         return convertToDetailDTO(user);
@@ -204,18 +199,9 @@ public class UserService implements UserFacade {
 
         user = userGateway.updateProfile(changes);
 
-        // Update roles
         if (command.getRoleIds() != null) {
-            validateRoles(command.getRoleIds());
-            // Remove old roles
-            List<Role> currentRoles = roleGateway.findByUserId(user.getId());
-            for (Role role : currentRoles) {
-                roleGateway.removeRoleFromUser(user.getId(), role.getId());
-            }
-            // Assign new roles
-            for (String roleId : command.getRoleIds()) {
-                roleGateway.assignRoleToUser(user.getId(), roleId, command.getUpdatedBy());
-            }
+            roleGateway.replaceUserRoles(
+                    user.getId(), command.getRoleIds(), command.getExpectedRoleIds(), command.getUpdatedBy());
         }
 
         return convertToDetailDTO(user);
@@ -224,10 +210,6 @@ public class UserService implements UserFacade {
     /** Delete user */
     @Transactional
     public void deleteUser(String id) {
-        userGateway.findById(id).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
-        for (Role role : roleGateway.findByUserId(id)) {
-            roleGateway.removeRoleFromUser(id, role.getId());
-        }
         userGateway.deleteById(id);
     }
 
@@ -239,17 +221,6 @@ public class UserService implements UserFacade {
                         .filter(Department::isEnabled)
                         .isEmpty()) {
             throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_DOES_NOT_EXIST_OR_IS_DISABLED);
-        }
-    }
-
-    private void validateRoles(List<String> roleIds) {
-        if (roleIds == null) {
-            return;
-        }
-        for (String roleId : roleIds) {
-            if (roleGateway.findById(roleId).filter(Role::isEnabled).isEmpty()) {
-                throw new CommonException(UpmsResultCodeEnum.ROLE_DOES_NOT_EXIST_OR_IS_DISABLED);
-            }
         }
     }
 

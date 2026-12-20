@@ -26,7 +26,10 @@ import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.Department;
 import io.github.loadup.modules.upms.domain.model.User;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,27 +57,10 @@ public class DepartmentService implements DepartmentFacade {
             throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CODE_ALREADY_EXISTS);
         }
 
-        // Validate parent department exists
-        Integer deptLevel = 1;
-        if (command.getParentId() != null && !"0".equals(command.getParentId())) {
-            Department parentDept = departmentGateway
-                    .findById(command.getParentId())
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PARENT_DEPARTMENT_NOT_FOUND));
-            deptLevel = (parentDept.getDeptLevel() != null ? parentDept.getDeptLevel() : 0) + 1;
-        }
-
-        // Validate leader user exists
-        if (command.getLeaderUserId() != null) {
-            userGateway
-                    .findById(command.getLeaderUserId())
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.DEPARTMENT_LEADER_NOT_FOUND));
-        }
         Department department = new Department();
-        // Create department entity
         department.setParentId(command.getParentId());
         department.setDeptName(command.getDeptName());
         department.setDeptCode(command.getDeptCode());
-        department.setDeptLevel(deptLevel);
         department.setSortOrder(command.getSortOrder());
         department.setLeaderUserId(command.getLeaderUserId());
         department.setMobile(command.getMobile());
@@ -91,77 +77,22 @@ public class DepartmentService implements DepartmentFacade {
     /** Update department */
     @Transactional
     public DepartmentDTO updateDepartment(DepartmentUpdateCommand command) {
-        Department department = departmentGateway
-                .findById(command.getId())
-                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.DEPARTMENT_NOT_FOUND));
-
-        // Validate parent department (prevent circular reference)
-        if (command.getParentId() != null && !"0".equals(command.getParentId())) {
-            if (command.getParentId().equals(command.getId())) {
-                throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CANNOT_BE_ITS_OWN_PARENT);
-            }
-            Department parentDept = departmentGateway
-                    .findById(command.getParentId())
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PARENT_DEPARTMENT_NOT_FOUND));
-
-            department.setDeptLevel((parentDept.getDeptLevel() != null ? parentDept.getDeptLevel() : 0) + 1);
-        }
-
-        // Validate leader user exists
-        if (command.getLeaderUserId() != null) {
-            userGateway
-                    .findById(command.getLeaderUserId())
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.DEPARTMENT_LEADER_NOT_FOUND));
-        }
-
-        // Update department fields
-        if (command.getParentId() != null) {
-            department.setParentId(command.getParentId());
-        }
-        if (command.getDeptName() != null) {
-            department.setDeptName(command.getDeptName());
-        }
-        if (command.getSortOrder() != null) {
-            department.setSortOrder(command.getSortOrder());
-        }
-        if (command.getLeaderUserId() != null) {
-            department.setLeaderUserId(command.getLeaderUserId());
-        }
-        if (command.getMobile() != null) {
-            department.setMobile(command.getMobile().isBlank() ? null : command.getMobile());
-        }
-        if (command.getEmail() != null) {
-            department.setEmail(command.getEmail().isBlank() ? null : command.getEmail());
-        }
-        if (command.getStatus() != null) {
-            department.setStatus(command.getStatus());
-        }
-        if (command.getRemark() != null) {
-            department.setRemark(command.getRemark());
-        }
-
-        department.setUpdatedBy(command.getUpdatedBy());
-
-        department = departmentGateway.update(department);
-
-        return convertToDTO(department);
+        var changes = new Department();
+        changes.setId(command.getId());
+        changes.setDeptName(command.getDeptName());
+        changes.setSortOrder(command.getSortOrder());
+        changes.setLeaderUserId(command.getLeaderUserId());
+        changes.setMobile(command.getMobile());
+        changes.setEmail(command.getEmail());
+        changes.setStatus(command.getStatus());
+        changes.setRemark(command.getRemark());
+        changes.setUpdatedBy(command.getUpdatedBy());
+        return convertToDTO(departmentGateway.update(changes));
     }
 
     /** Delete department */
     @Transactional
     public void deleteDepartment(String id) {
-        departmentGateway.findById(id).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.DEPARTMENT_NOT_FOUND));
-
-        // Check if department has children
-        if (departmentGateway.hasChildren(id)) {
-            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CONTAINS_CHILD_DEPARTMENTS);
-        }
-
-        // Check if department has users
-        if (departmentGateway.hasUsers(id)) {
-            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CONTAINS_USERS);
-        }
-
         departmentGateway.deleteById(id);
     }
 
@@ -175,69 +106,22 @@ public class DepartmentService implements DepartmentFacade {
 
     /** Get all departments as tree */
     public List<DepartmentDTO> getDepartmentTree() {
-        List<Department> allDepartments = departmentGateway.findAll();
-        return buildDepartmentTree(allDepartments, null);
+        return buildDepartmentTree(null);
     }
 
-    /** Get department tree (from specific department) */
     public DepartmentDTO getDepartmentTreeById(String id) {
-        Department department = departmentGateway
-                .findById(id)
-                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.DEPARTMENT_NOT_FOUND));
-        List<Department> allDepartments = departmentGateway.findAll();
-
-        DepartmentDTO dto = convertToDTO(department);
-        List<DepartmentDTO> children = buildDepartmentTree(allDepartments, id);
-        if (!children.isEmpty()) {
-            dto.setChildren(children);
+        if (id == null) {
+            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_NOT_FOUND);
         }
-        return dto;
+        return buildDepartmentTree(id).getFirst();
     }
 
-    /** Move department to another parent */
     @Transactional
     public void moveDepartment(String deptId, String newParentId) {
-        Department department = departmentGateway
-                .findById(deptId)
-                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.DEPARTMENT_NOT_FOUND));
-
-        // Validate new parent exists
-        if (newParentId != null && !"0".equals(newParentId)) {
-            if (newParentId.equals(deptId)) {
-                throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CANNOT_BE_ITS_OWN_PARENT);
-            }
-            Department newParent = departmentGateway
-                    .findById(newParentId)
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.NEW_PARENT_DEPARTMENT_NOT_FOUND));
-
-            // Check if new parent is a child of current department (prevent circular)
-            if (isDescendant(deptId, newParentId)) {
-                throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CYCLE);
-            }
-
-            department.setParentId(newParentId);
-            department.setDeptLevel((newParent.getDeptLevel() != null ? newParent.getDeptLevel() : 0) + 1);
-        } else {
-            department.setParentId(null);
-            department.setDeptLevel(1);
+        if (deptId.equals(newParentId)) {
+            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CANNOT_BE_ITS_OWN_PARENT);
         }
-
-        departmentGateway.update(department);
-    }
-
-    /** Check if targetId is a descendant of ancestorId */
-    private boolean isDescendant(String ancestorId, String targetId) {
-        Department target = departmentGateway.findById(targetId).orElse(null);
-        if (target == null) {
-            return false;
-        }
-        if (target.getParentId() == null) {
-            return false;
-        }
-        if (target.getParentId().equals(ancestorId)) {
-            return true;
-        }
-        return isDescendant(ancestorId, target.getParentId());
+        departmentGateway.move(deptId, newParentId == null ? "0" : newParentId);
     }
 
     /** Convert Department entity to DepartmentDTO */
@@ -251,22 +135,45 @@ public class DepartmentService implements DepartmentFacade {
         return dtoConverter.toDepartment(department, leaderName);
     }
 
-    /** Build department tree recursively */
-    private List<DepartmentDTO> buildDepartmentTree(List<Department> allDepartments, String parentId) {
-        List<DepartmentDTO> tree = new ArrayList<>();
-        for (Department department : allDepartments) {
-            if (parentId == null
-                            && (department.getParentId() == null
-                                    || department.getParentId().equals("0"))
-                    || parentId != null && parentId.equals(department.getParentId())) {
-                DepartmentDTO dto = convertToDTO(department);
-                List<DepartmentDTO> children = buildDepartmentTree(allDepartments, department.getId());
-                if (!children.isEmpty()) {
-                    dto.setChildren(children);
-                }
-                tree.add(dto);
+    // Use one snapshot and traverse iteratively, including when a subtree is requested directly.
+    private List<DepartmentDTO> buildDepartmentTree(String id) {
+        var all = departmentGateway.findAll();
+        var children = new HashMap<String, List<Department>>();
+        var roots = new ArrayList<DepartmentDTO>();
+        for (var department : all) {
+            if (id == null ? department.isRoot() : id.equals(department.getId())) {
+                roots.add(convertToDTO(department));
+            }
+            if (!department.isRoot()) {
+                children.computeIfAbsent(department.getParentId(), ignored -> new ArrayList<>())
+                        .add(department);
             }
         }
-        return tree;
+        if (id != null && roots.isEmpty()) {
+            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_NOT_FOUND);
+        }
+        var queue = new ArrayDeque<>(roots);
+        var visited = new HashSet<String>();
+        while (!queue.isEmpty()) {
+            var parent = queue.removeFirst();
+            if (!visited.add(parent.getId())) {
+                throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CYCLE);
+            }
+            var entries = children.get(parent.getId());
+            if (entries != null) {
+                var nested = entries.stream().map(this::convertToDTO).toList();
+                parent.setChildren(nested);
+                queue.addAll(nested);
+            }
+        }
+        if (id == null && visited.size() != all.size()) {
+            var ids = new HashSet<String>();
+            all.forEach(department -> ids.add(department.getId()));
+            if (!ids.containsAll(children.keySet())) {
+                throw new CommonException(UpmsResultCodeEnum.PARENT_DEPARTMENT_NOT_FOUND);
+            }
+            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_CYCLE);
+        }
+        return roots;
     }
 }

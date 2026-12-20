@@ -64,7 +64,7 @@ public class UserCreateCommand {
     @Schema(description = "Current lifecycle status")
     private Short status; // 1-Normal, 0-Disabled
 
-    @Schema(description = "Role ids")
+    @Schema(description = "Enabled roles to assign to an active account")
     private List<String> roleIds;
 
     @Schema(description = "Remark")

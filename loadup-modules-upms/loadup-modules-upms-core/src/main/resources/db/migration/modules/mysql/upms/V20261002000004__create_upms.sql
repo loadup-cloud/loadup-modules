@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS upms_department
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE UNIQUE INDEX uk_upms_department_dept_code ON upms_department (dept_code);
 CREATE INDEX idx_dept_parent_id ON upms_department (parent_id);
+CREATE INDEX idx_dept_leader_user_id ON upms_department (leader_user_id);
 
 CREATE INDEX idx_dept_status ON upms_department (status);
 

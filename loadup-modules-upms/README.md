@@ -125,6 +125,18 @@ loadup:
 通过密钥管理服务注入至少 32 字节的随机密钥。Redis 模式需要 `StringRedisTemplate` 和执行单键 Lua 脚本的权限。缺少必要配置时启动失败，运行时 Redis 故障不会切换到本地。
 切换存储或轮换密钥会使已有验证码不可用，应协调所有副本同步切换并提示用户重新申请。
 
+## 部门管理
+
+`POST /upms/department/update` 仅更新资料，已移除 `DepartmentUpdateCommand.parentId`。手机号和邮箱未传或为 `null` 时保留，传空字符串清空。
+移动请调用 `POST /upms/department/move`，传入 `deptId` 和 `newParentId`。移至顶级时传字符串 `"0"`。移动同步更新所有后代的层级。
+删除用户时会清空该用户负责的所有部门的负责人字段。部门和其他成员保留。
+
+## 用户角色分配
+
+只有可用账号才能新增启用的角色。停用、锁定或过期的账号可保留和移除已有角色。停用的角色可以保留，移除后不能重新授予，直至角色启用。
+
+编辑用户时，省略 `roleIds` 保留原关联，传空数组撤销全部直接角色。建议同时传入打开表单时读取的 `expectedRoleIds`。例如将 A 替换为 B 时提交 `{"id":"user1","roleIds":["B"],"expectedRoleIds":["A"]}`。如果直接角色已变化，接口返回 `UPMS_USER_ROLES_CHANGED` 并回滚本次资料更新。重新读取后再决定是否保存。未传预期集合时按目标集合覆盖。
+
 ## 角色菜单
 
 登录后以当前账号调用 `POST /api/upms/permission/user-menu`，请求体为 `{}`

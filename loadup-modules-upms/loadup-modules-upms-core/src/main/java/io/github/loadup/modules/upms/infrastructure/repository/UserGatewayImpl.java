@@ -98,6 +98,8 @@ public class UserGatewayImpl implements UserGateway {
     public User updateProfile(User changes) {
         UserDO row = converter.toDataObject(changes);
         if (row.getDeptId() != null) {
+            // Match leader assignment and user deletion: lock the user before the department.
+            lockUser(row.getId());
             lockDepartment(row.getDeptId());
         }
         row.setUpdatedAt(LocalDateTime.now(clock));
@@ -239,10 +241,16 @@ public class UserGatewayImpl implements UserGateway {
     @Transactional
     public void deleteById(String id) {
         var params = params().addValue("id", id);
-        jdbc.queryForList("SELECT id FROM upms_user WHERE id = :id FOR UPDATE", params, String.class);
+        lockUser(id);
+        // Leader assignment holds the same user lock until the department write commits.
+        jdbc.update("""
+                UPDATE upms_department SET leader_user_id = NULL, updated_at = :now WHERE leader_user_id = :id
+                """, params.addValue("now", LocalDateTime.now(clock)));
         jdbc.update("DELETE FROM upms_user_role WHERE user_id = :id", params);
         jdbc.update("DELETE FROM upms_user_oauth_binding WHERE user_id = :id", params);
-        jdbc.update("DELETE FROM upms_user WHERE id = :id", params);
+        if (jdbc.update("DELETE FROM upms_user WHERE id = :id", params) != 1) {
+            throw new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND);
+        }
     }
 
     @Override
@@ -343,10 +351,18 @@ public class UserGatewayImpl implements UserGateway {
                 .single();
     }
 
+    private void lockUser(String id) {
+        if (jdbc.queryForList(
+                        "SELECT id FROM upms_user WHERE id = :id FOR UPDATE", params().addValue("id", id), String.class)
+                .isEmpty()) {
+            throw new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND);
+        }
+    }
+
     private void lockDepartment(String id) {
         if (id == null
                 || jdbc.queryForList(
-                                "SELECT id FROM upms_department WHERE id = :id AND status = 1 FOR UPDATE",
+                                "SELECT id FROM upms_department WHERE id = :id AND status = 1 FOR SHARE",
                                 params().addValue("id", id),
                                 String.class)
                         .isEmpty()) {
