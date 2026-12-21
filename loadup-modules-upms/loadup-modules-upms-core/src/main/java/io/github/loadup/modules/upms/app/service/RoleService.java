@@ -32,19 +32,23 @@ import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.valueobject.DataScope;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Role management facade backed by upms domain services. */
 @Service
 public class RoleService implements RoleFacade {
+    private static final int READ_BATCH_SIZE = 256;
     private final UpmsDTOConverter dtoConverter;
 
     private final RoleGateway roleGateway;
@@ -81,15 +85,19 @@ public class RoleService implements RoleFacade {
             throw new CommonException(UpmsResultCodeEnum.ROLE_CODE_ALREADY_EXISTS);
         }
 
-        validateParent(null, command.getParentId());
+        validateStatus(command.getStatus());
         validateScope(command.getDataScope());
+        if (command.getDataScope() != DataScope.CUSTOM_DEPARTMENTS.code()
+                && command.getDepartmentIds() != null
+                && !command.getDepartmentIds().isEmpty()) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
+        }
 
         // Create role entity
         Role role = new Role();
         role.setRoleName(command.getRoleName());
         role.setRoleCode(command.getRoleCode());
         role.setParentId(command.getParentId());
-        role.setRoleLevel(resolveRoleLevel(command.getParentId()));
         role.setDataScope(command.getDataScope());
         role.setSortOrder(command.getSortOrder());
         role.setStatus(command.getStatus() != null ? command.getStatus() : (short) 1);
@@ -105,7 +113,7 @@ public class RoleService implements RoleFacade {
         }
 
         // Assign departments (for custom data scope)
-        if (command.getDataScope() == 2
+        if (command.getDataScope() == DataScope.CUSTOM_DEPARTMENTS.code()
                 && command.getDepartmentIds() != null
                 && !command.getDepartmentIds().isEmpty()) {
             validateDepartments(command.getDepartmentIds());
@@ -118,72 +126,44 @@ public class RoleService implements RoleFacade {
     /** Update role */
     @Transactional
     public RoleDTO updateRole(RoleUpdateCommand command) {
-        Role role = roleGateway
-                .findById(command.getId())
-                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND));
-        boolean parentChanged =
-                command.getParentId() != null && !command.getParentId().equals(role.getParentId());
-
-        if (command.getParentId() != null) {
-            validateParent(command.getId(), command.getParentId());
+        if (command.getId() == null || command.getId().isBlank()) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
+        }
+        var current = roleGateway.lockForUpdate(command.getId(), command.getParentId());
+        validateStatus(command.getStatus());
+        if (command.getStatus() != null && !current.getStatus().equals(command.getExpectedStatus())) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_CHANGED);
+        }
+        var changes = new Role();
+        changes.setId(current.getId());
+        changes.setRoleName(command.getRoleName());
+        changes.setSortOrder(command.getSortOrder());
+        changes.setRemark(command.getRemark());
+        changes.setStatus(command.getStatus());
+        changes.setUpdatedBy(command.getUpdatedBy());
+        if (command.getParentId() != null && !command.getParentId().equals(current.getParentId())) {
+            changes.setParentId(command.getParentId());
         }
         if (command.getDataScope() != null) {
             validateScope(command.getDataScope());
+            changes.setDataScope(command.getDataScope());
         }
-
-        // Update role fields
-        if (command.getRoleName() != null) {
-            role.setRoleName(command.getRoleName());
-        }
-        if (command.getParentId() != null) {
-            role.setParentId(command.getParentId());
-            role.setRoleLevel(resolveRoleLevel(command.getParentId()));
-        }
-        if (command.getDataScope() != null) {
-            role.setDataScope(command.getDataScope());
-        }
-        if (command.getSortOrder() != null) {
-            role.setSortOrder(command.getSortOrder());
-        }
-        if (command.getStatus() != null) {
-            role.setStatus(command.getStatus());
-        }
-        if (command.getRemark() != null) {
-            role.setRemark(command.getRemark());
-        }
-
-        role.setUpdatedBy(command.getUpdatedBy());
-
-        role = roleGateway.update(role);
-        if (parentChanged) {
-            updateDescendantLevels(role, new HashSet<>());
-        }
-
-        // Update permissions
+        var role = roleGateway.updateProfile(changes);
         if (command.getPermissionIds() != null) {
-            List<Permission> currentPermissions = permissionGateway.findByRoleId(role.getId());
-            List<String> currentPermissionIds =
-                    currentPermissions.stream().map(Permission::getId).collect(Collectors.toList());
-            if (!currentPermissionIds.isEmpty()) {
-                roleGateway.removePermissionsFromRole(role.getId(), currentPermissionIds);
+            var delta = difference(
+                    roleGateway.lockPermissionIds(role.getId()),
+                    command.getExpectedPermissionIds(),
+                    command.getPermissionIds());
+            if (!delta.added().isEmpty()) {
+                roleGateway.assignPermissionsToRole(role.getId(), delta.added());
             }
-            if (!command.getPermissionIds().isEmpty()) {
-                validatePermissions(command.getPermissionIds());
-                roleGateway.assignPermissionsToRole(role.getId(), command.getPermissionIds());
+            if (!delta.removed().isEmpty()) {
+                roleGateway.removePermissionsFromRole(role.getId(), delta.removed());
             }
         }
-
         if (command.getDataScope() != null || command.getDepartmentIds() != null) {
-            if (role.getDataScope() != 2 || command.getDepartmentIds() != null) {
-                List<String> currentDeptIds = roleGateway.findDepartmentIdsByRoleId(role.getId());
-                roleGateway.removeDepartmentsFromRole(role.getId(), currentDeptIds);
-            }
-            if (role.getDataScope() == 2 && command.getDepartmentIds() != null) {
-                validateDepartments(command.getDepartmentIds());
-                roleGateway.assignDepartmentsToRole(role.getId(), command.getDepartmentIds());
-            }
+            updateDepartments(current, role, command);
         }
-
         return convertToDTO(role);
     }
 
@@ -200,6 +180,7 @@ public class RoleService implements RoleFacade {
     }
 
     /** Query roles with pagination */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageDTO<RoleDTO> queryRoles(RolePageQuery query) {
         if (query.getSortOrder() != null
                 && !query.getSortOrder().equalsIgnoreCase("ASC")
@@ -207,45 +188,30 @@ public class RoleService implements RoleFacade {
             throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_SORT_DIRECTION);
         }
         var pagination = query.pagination();
-        int page = pagination.page();
-        int size = pagination.size();
-        Comparator<Role> order = switch (query.getSortBy() == null ? "sortOrder" : query.getSortBy()) {
-            case "roleName" -> Comparator.comparing(Role::getRoleName, Comparator.nullsLast(String::compareTo));
-            case "roleCode" -> Comparator.comparing(Role::getRoleCode, Comparator.nullsLast(String::compareTo));
-            case "sortOrder" ->
-                Comparator.comparing(Role::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder()));
+        var sort = switch (query.getSortBy() == null ? "sortOrder" : query.getSortBy()) {
+            case "roleName" -> RoleGateway.SortField.NAME;
+            case "roleCode" -> RoleGateway.SortField.CODE;
+            case "sortOrder" -> RoleGateway.SortField.DISPLAY_ORDER;
             default -> throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_ROLE_SORT_FIELD);
         };
-        if ("DESC".equalsIgnoreCase(query.getSortOrder())) {
-            order = order.reversed();
-        }
-        List<Role> matches = roleGateway.findAll().stream()
-                .filter(role -> query.getRoleName() == null
-                        || role.getRoleName() != null && role.getRoleName().contains(query.getRoleName()))
-                .filter(role ->
-                        query.getRoleCode() == null || role.getRoleCode().equals(query.getRoleCode()))
-                .filter(role ->
-                        query.getParentId() == null || query.getParentId().equals(role.getParentId()))
-                .filter(role -> query.getStatus() == null || query.getStatus().equals(role.getStatus()))
-                .sorted(order.thenComparing(Role::getId))
-                .toList();
-        long offset = (long) (page - 1) * size;
-        List<RoleDTO> result = offset >= matches.size()
-                ? List.of()
-                : matches.subList((int) offset, (int) Math.min(matches.size(), offset + size)).stream()
-                        .map(this::convertToDTO)
-                        .toList();
-        return PageDTO.of(result, (long) matches.size(), page, size);
+        var filter = new RoleGateway.Filter(
+                query.getRoleName(),
+                query.getRoleCode(),
+                query.getParentId(),
+                query.getStatus(),
+                sort,
+                "DESC".equalsIgnoreCase(query.getSortOrder()));
+        var page = roleGateway.search(pagination, filter);
+        return PageDTO.of(assemble(page.records()), page.total(), page.page(), page.size());
     }
 
     /** Get role tree (hierarchy) */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<RoleDTO> getRoleTree() {
-        List<Role> allRoles = roleGateway.findAll();
-        Map<String, RoleDTO> byId = allRoles.stream()
-                .map(this::convertToDTO)
-                .collect(Collectors.toMap(RoleDTO::getId, Function.identity()));
+        var roles = assemble(roleGateway.findAll());
+        var byId = roles.stream().collect(Collectors.toMap(RoleDTO::getId, Function.identity()));
         List<RoleDTO> roots = new ArrayList<>();
-        for (RoleDTO role : byId.values()) {
+        for (RoleDTO role : roles) {
             RoleDTO parent = byId.get(role.getParentId());
             if (parent == null) {
                 roots.add(role);
@@ -283,6 +249,56 @@ public class RoleService implements RoleFacade {
         }
 
         roleGateway.assignPermissionsToRole(roleId, permissionIds);
+    }
+
+    private List<RoleDTO> assemble(List<Role> roles) {
+        if (roles.isEmpty()) {
+            return List.of();
+        }
+        var names = roles.stream().collect(Collectors.toMap(Role::getId, Role::getRoleName));
+        var missingParents = roles.stream()
+                .map(Role::getParentId)
+                .filter(Objects::nonNull)
+                .filter(id -> !names.containsKey(id))
+                .distinct()
+                .toList();
+        batches(missingParents, ids -> names.putAll(roleGateway.findNamesByIds(ids)));
+
+        Map<String, List<String>> grants = new HashMap<>();
+        Map<String, List<String>> departments = new HashMap<>();
+        batches(roles.stream().map(Role::getId).toList(), ids -> {
+            grants.putAll(roleGateway.findPermissionIdsByRoleIds(ids));
+            departments.putAll(roleGateway.findDepartmentIdsByRoleIds(ids));
+        });
+
+        var permissionIds =
+                grants.values().stream().flatMap(List::stream).distinct().toList();
+        Map<String, Permission> permissions = new HashMap<>();
+        batches(permissionIds, ids -> {
+            for (var permission : permissionGateway.findSummariesByIds(ids)) {
+                permissions.put(permission.getId(), permission);
+            }
+        });
+        return roles.stream()
+                .map(role -> {
+                    var summaries = grants.getOrDefault(role.getId(), List.of()).stream()
+                            .map(permissions::get)
+                            .filter(Objects::nonNull)
+                            .map(dtoConverter::toPermissionSummary)
+                            .toList();
+                    return dtoConverter.toRole(
+                            role,
+                            names.get(role.getParentId()),
+                            summaries,
+                            departments.getOrDefault(role.getId(), List.of()));
+                })
+                .toList();
+    }
+
+    private static void batches(List<String> ids, Consumer<List<String>> action) {
+        for (int start = 0; start < ids.size(); start += READ_BATCH_SIZE) {
+            action.accept(ids.subList(start, Math.min(start + READ_BATCH_SIZE, ids.size())));
+        }
     }
 
     /** Convert Role entity to RoleDTO */
@@ -328,39 +344,54 @@ public class RoleService implements RoleFacade {
         }
     }
 
-    private void validateParent(String roleId, String parentId) {
-        Set<String> visited = new HashSet<>();
-        String current = parentId;
-        while (current != null) {
-            if (current.equals(roleId) || !visited.add(current)) {
-                throw new CommonException(UpmsResultCodeEnum.ROLE_HIERARCHY_CONTAINS_A_CYCLE);
-            }
-            String parentRoleId = current;
-            Role parent = roleGateway
-                    .findById(parentRoleId)
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PARENT_ROLE_DOES_NOT_EXIST));
-            current = parent.getParentId();
+    private void updateDepartments(Role current, Role role, RoleUpdateCommand command) {
+        if (!current.getDataScope().equals(command.getExpectedDataScope())) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_CHANGED);
         }
-    }
-
-    private int resolveRoleLevel(String parentId) {
-        if (parentId == null) {
-            return 1;
+        boolean custom = role.getDataScope() == DataScope.CUSTOM_DEPARTMENTS.code();
+        var target = command.getDepartmentIds();
+        if (!custom && target != null && !target.isEmpty()) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
-        Role parent = roleGateway
-                .findById(parentId)
-                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PARENT_ROLE_DOES_NOT_EXIST));
-        return parent.getRoleLevel() == null ? 2 : parent.getRoleLevel() + 1;
-    }
-
-    private void updateDescendantLevels(Role parent, Set<String> visited) {
-        if (!visited.add(parent.getId())) {
+        if (custom && target == null && current.getDataScope().equals(role.getDataScope())) {
             return;
         }
-        for (Role child : roleGateway.findByParentId(parent.getId())) {
-            child.setRoleLevel(parent.getRoleLevel() + 1);
-            roleGateway.update(child);
-            updateDescendantLevels(child, visited);
+        var delta = difference(
+                roleGateway.lockDepartmentIds(role.getId()),
+                command.getExpectedDepartmentIds(),
+                target == null ? List.of() : target);
+        if (!delta.added().isEmpty()) {
+            roleGateway.assignDepartmentsToRole(role.getId(), delta.added());
+        }
+        if (!delta.removed().isEmpty()) {
+            roleGateway.removeDepartmentsFromRole(role.getId(), delta.removed());
+        }
+    }
+
+    private record Difference(List<String> added, List<String> removed) {}
+
+    private static Difference difference(List<String> current, List<String> expected, List<String> target) {
+        var previous = new TreeSet<>(current);
+        if (expected == null || !previous.equals(idSet(expected))) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_CHANGED);
+        }
+        var added = idSet(target);
+        var removed = new TreeSet<>(previous);
+        removed.removeAll(added);
+        added.removeAll(previous);
+        return new Difference(List.copyOf(added), List.copyOf(removed));
+    }
+
+    private static Set<String> idSet(List<String> ids) {
+        if (ids == null || ids.stream().anyMatch(id -> id == null || id.isBlank())) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
+        }
+        return new TreeSet<>(ids);
+    }
+
+    private static void validateStatus(Short status) {
+        if (status != null && status != 0 && status != 1) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
     }
 }

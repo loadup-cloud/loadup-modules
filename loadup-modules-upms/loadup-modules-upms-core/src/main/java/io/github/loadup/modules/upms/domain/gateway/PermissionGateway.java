@@ -25,10 +25,13 @@ public interface PermissionGateway {
     /** Save permission */
     Permission save(Permission permission);
 
-    /** Update permission */
+    /** Lock the current row and optional move target in ID order until the edit commits. */
+    Permission lockForUpdate(String id, String parentId);
+
+    /** Persist the merged locked row, including deliberately cleared nullable fields. Validate ancestry under lock. */
     Permission update(Permission permission);
 
-    /** Delete permission by ID */
+    /** Lock the target and check for children with a current read before deleting. */
     void deleteById(String id);
 
     /** Find permission by ID */
@@ -39,6 +42,9 @@ public interface PermissionGateway {
 
     /** Find permissions by role ID */
     List<Permission> findByRoleId(String roleId);
+
+    /** Only the id, name, code and type used by a direct role grant. */
+    List<Permission> findSummariesByIds(List<String> ids);
 
     /** Find permissions by parent ID */
     List<Permission> findByParentId(String parentId);

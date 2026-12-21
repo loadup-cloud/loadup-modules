@@ -55,7 +55,7 @@ web 适配提供；配置与授权示例见 [UPMS README](../README.md)。
 ## 测试
 
 需要 Java 25、Maven Daemon（`mvnd`）和可用的 Docker。测试源码位于本模块 `src/test`，数据库集成测试使用 Testify 和
-Testcontainers 启动 PostgreSQL，执行 UPMS 正式建表脚本。`application.yml` 默认激活 `test` profile，`application-test.yml` 与
+Testcontainers 默认启动 PostgreSQL，权限层级用例还覆盖 MySQL，各自使用对应方言的正式建表脚本。`application.yml` 默认激活 `test` profile，`application-test.yml` 与
 `application-ci.yml` 分别配置本地和 CI 环境。
 
 在 `loadup-modules` 仓库根目录运行单元测试与集成测试：
@@ -103,7 +103,13 @@ mvnd -B -ntp -T 1 clean verify \
 
 - `TestApplication` 使用 `@SpringBootConfiguration` + `@EnableAutoConfiguration`，由正式自动配置提供服务、Gateway、Converter、Mapper
   和 Database 能力。
-- 公共 `application.yml` 先执行 `schema-test.sql`，再执行 UPMS 初始迁移和 Database 组件提供的 Sequence 建表 SQL。本地及 CI 共用初始化顺序。
+- PostgreSQL 先运行 `schema-test-postgresql.sql` 创建测试 schema。两种数据库随后执行 `schema-test.sql` 清理测试表，再执行对应方言的 UPMS 初始迁移和 Sequence 建表 SQL。本地及 CI 共用初始化顺序。
 - `schema-test.sql` 仅重置测试数据库，包含清理旧 Sequence 表；真实消费工程仍应通过迁移管理 Sequence。
+
+角色修改使用 `RoleService.updateRole`。通过 `RoleConsistencyIT` 核对同一权限快照的并发编辑、冲突回滚、停用时保留或撤销关联、切换数据范围和移动角色层级。请求示例见[角色更新契约](../loadup-modules-upms-client/README.md#角色更新)。
+
+`PermissionHierarchyPostgresIT` 和 `PermissionHierarchyMySqlIT` 复用相同的删除与移动用例。先在一个事务读取子权限数量，再由另一事务移入子权限并提交，原事务必须拒绝删除。MySQL 用例显式使用 REPEATABLE READ，PostgreSQL 使用 READ COMMITTED。`UpmsAutoConfigurationTest` 覆盖完整树、深层链路与菜单过滤。
+
+角色查询由 `RoleQueryPostgresIT` 和 `RoleQueryMySqlIT` 复用同组用例，覆盖字面子串、组合条件、排序并列、越界分页和直接授权。 `UpmsAutoConfigurationTest` 检查空页跳过关联、跨批共享权限去重及大权限集合分批读取。
 
 分层与用例边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。

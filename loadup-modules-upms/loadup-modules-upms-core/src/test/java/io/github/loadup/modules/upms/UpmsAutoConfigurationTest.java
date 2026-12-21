@@ -17,12 +17,17 @@ package io.github.loadup.modules.upms;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyList;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.configcenter.ConfigCenterProvider;
 import io.github.loadup.components.configcenter.autoconfigure.ConfigCenterAutoConfiguration;
@@ -30,9 +35,12 @@ import io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration;
 import io.github.loadup.modules.upms.app.security.PasswordPolicySettings;
 import io.github.loadup.modules.upms.app.service.AuthenticationService;
 import io.github.loadup.modules.upms.app.service.PermissionService;
+import io.github.loadup.modules.upms.app.service.RoleService;
 import io.github.loadup.modules.upms.app.service.UserService;
 import io.github.loadup.modules.upms.app.strategy.LoginStrategyManager;
 import io.github.loadup.modules.upms.client.dto.PermissionDTO;
+import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
+import io.github.loadup.modules.upms.client.query.RolePageQuery;
 import io.github.loadup.modules.upms.client.validation.PasswordPolicy.CharacterClass;
 import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.gateway.LoginLogGateway;
@@ -46,9 +54,13 @@ import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.service.AccessDecisionService;
 import io.github.loadup.modules.upms.domain.service.UserPermissionService;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
@@ -159,8 +171,157 @@ class UpmsAutoConfigurationTest {
                 assertThat(root.getChildren()).extracting(PermissionDTO::getId).containsExactly("files", "transfer");
             });
             assertThat(service.getUserMenuTree("unassigned-user")).isEmpty();
+            group.setResourcePath("/private");
+            assertThat(service.getUserMenuTree("operator-user")).isEmpty();
+            group.setResourcePath(null);
             group.setStatus((short) 0);
             assertThat(service.getUserMenuTree("operator-user")).isEmpty();
+        });
+    }
+
+    @Test
+    void completePermissionTreeRejectsUnreachableBranchesAndOrdersSiblings() {
+        runner.run(context -> {
+            var gateway = context.getBean(PermissionGateway.class);
+            var service = context.getBean(PermissionService.class);
+            var root = menu("root", "0", null, 1);
+            var a = menu("a", "root", null, 1);
+            var b = menu("b", "root", null, 1);
+            var first = menu("first", null, null, 0);
+            when(gateway.findAll()).thenReturn(List.of(b, root, a, first));
+            var tree = service.getPermissionTree();
+            assertThat(tree).extracting(PermissionDTO::getId).containsExactly("first", "root");
+            assertThat(tree.getLast().getChildren())
+                    .extracting(PermissionDTO::getId)
+                    .containsExactly("a", "b");
+            a.setParentId("missing");
+            assertThatThrownBy(service::getPermissionTree)
+                    .isInstanceOfSatisfying(
+                            CommonException.class,
+                            e -> assertThat(e.getResultCode())
+                                    .isEqualTo(UpmsResultCodeEnum.PARENT_PERMISSION_DOES_NOT_EXIST));
+            a.setParentId("b");
+            b.setParentId("a");
+            assertThatThrownBy(service::getPermissionTree)
+                    .isInstanceOfSatisfying(
+                            CommonException.class,
+                            e -> assertThat(e.getResultCode())
+                                    .isEqualTo(UpmsResultCodeEnum.PERMISSION_HIERARCHY_CONTAINS_A_CYCLE));
+        });
+    }
+
+    @Test
+    void buildsDeepPermissionChainWithoutRecursiveTraversal() {
+        runner.run(context -> {
+            var nodes = new ArrayList<Permission>();
+            for (int i = 1; i <= 10000; i++) {
+                nodes.add(menu("p" + i, i == 1 ? null : "p" + (i - 1), null, i));
+            }
+            when(context.getBean(PermissionGateway.class).findAll()).thenReturn(nodes);
+            var item =
+                    context.getBean(PermissionService.class).getPermissionTree().getFirst();
+            for (int i = 1; i < nodes.size(); i++) {
+                item = item.getChildren().getFirst();
+            }
+            assertThat(item.getId()).isEqualTo("p10000");
+        });
+    }
+
+    @Test
+    void roleTreeBatchesRelationsAndDeduplicatesSharedPermissionsAcrossBatches() {
+        runner.run(context -> {
+            var roles = context.getBean(RoleGateway.class);
+            var permissions = context.getBean(PermissionGateway.class);
+            var rows = IntStream.range(0, 257)
+                    .mapToObj(i -> {
+                        var role = new Role();
+                        role.setId("r" + i);
+                        role.setRoleName("Role " + i);
+                        if (i > 0) {
+                            role.setParentId("r0");
+                        }
+                        return role;
+                    })
+                    .toList();
+            when(roles.findAll()).thenReturn(rows);
+            when(roles.findPermissionIdsByRoleIds(anyList()))
+                    .thenAnswer(call -> call.<List<String>>getArgument(0).stream()
+                            .collect(Collectors.toMap(id -> id, id -> List.of("shared"))));
+            when(permissions.findSummariesByIds(List.of("shared"))).thenReturn(List.of(menu("shared", null, null, 1)));
+            var tree = context.getBean(RoleService.class).getRoleTree();
+            assertThat(tree).hasSize(1);
+            assertThat(tree.getFirst().getChildren()).hasSize(256).allSatisfy(child -> {
+                assertThat(child.getParentRoleName()).isEqualTo("Role 0");
+                assertThat(child.getPermissions())
+                        .extracting(PermissionDTO::getId)
+                        .containsExactly("shared");
+                assertThat(child.getDepartmentIds()).isEmpty();
+            });
+            verify(roles, times(2)).findPermissionIdsByRoleIds(anyList());
+            verify(roles, times(2)).findDepartmentIdsByRoleIds(anyList());
+            verify(permissions).findSummariesByIds(List.of("shared"));
+            verify(roles, never()).findNamesByIds(anyList());
+            verify(roles, never()).findById(any());
+            verify(roles, never()).findDepartmentIdsByRoleId(any());
+            verify(permissions, never()).findByRoleId(any());
+        });
+    }
+
+    @Test
+    void rolePageUsesOnlyPageIdsAndSkipsAssemblyOnEmptyPage() {
+        runner.run(context -> {
+            var roles = context.getBean(RoleGateway.class);
+            var permissions = context.getBean(PermissionGateway.class);
+            var service = context.getBean(RoleService.class);
+            var query = RolePageQuery.builder().size(1).page(2).build();
+            var role = new Role();
+            role.setId("child");
+            role.setRoleName("Child");
+            role.setParentId("parent");
+            when(roles.search(any(), any()))
+                    .thenReturn(PageResult.of(List.of(role), 2L, 2, 1))
+                    .thenReturn(PageResult.of(List.of(), 2L, 3, 1));
+            when(roles.findNamesByIds(List.of("parent"))).thenReturn(Map.of("parent", "Parent"));
+            when(roles.findDepartmentIdsByRoleIds(List.of("child"))).thenReturn(Map.of("child", List.of("dept")));
+            assertThat(service.queryRoles(query).getData()).singleElement().satisfies(item -> {
+                assertThat(item.getParentRoleName()).isEqualTo("Parent");
+                assertThat(item.getDepartmentIds()).containsExactly("dept");
+                assertThat(item.getPermissions()).isEmpty();
+            });
+            query.setPage(3);
+            var empty = service.queryRoles(query);
+            assertThat(empty.getData()).isEmpty();
+            assertThat(empty.getPageInfo().totalCount()).isEqualTo(2L);
+            verify(roles, never()).findAll();
+            verify(roles).findNamesByIds(List.of("parent"));
+            verify(roles).findPermissionIdsByRoleIds(List.of("child"));
+            verify(roles).findDepartmentIdsByRoleIds(List.of("child"));
+            verify(permissions, never()).findSummariesByIds(anyList());
+            verify(permissions, never()).findByRoleId(any());
+        });
+    }
+
+    @Test
+    void largeGrantSetIsSplitEvenWhenOnlyOneRoleIsReturned() {
+        runner.run(context -> {
+            var roles = context.getBean(RoleGateway.class);
+            var permissions = context.getBean(PermissionGateway.class);
+            var role = new Role();
+            role.setId("role");
+            role.setRoleName("Role");
+            var ids = IntStream.range(0, 513).mapToObj(i -> "p" + i).toList();
+            when(roles.findAll()).thenReturn(List.of(role));
+            when(roles.findPermissionIdsByRoleIds(List.of("role"))).thenReturn(Map.of("role", ids));
+            when(permissions.findSummariesByIds(anyList())).thenAnswer(call -> {
+                var batch = call.<List<String>>getArgument(0);
+                assertThat(batch.size()).isBetween(1, 256);
+                return batch.stream().map(id -> menu(id, null, null, 0)).toList();
+            });
+            var tree = context.getBean(RoleService.class).getRoleTree();
+            assertThat(tree.getFirst().getPermissions())
+                    .extracting(PermissionDTO::getId)
+                    .containsExactlyElementsOf(ids);
+            verify(permissions, times(3)).findSummariesByIds(anyList());
         });
     }
 

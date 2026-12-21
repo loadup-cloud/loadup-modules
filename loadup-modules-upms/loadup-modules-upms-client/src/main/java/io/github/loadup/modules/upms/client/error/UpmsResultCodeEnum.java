@@ -46,6 +46,7 @@ public enum UpmsResultCodeEnum implements ResultCode {
     INVALID_PAGE("UPMS_INVALID_PAGE", "Page must be positive and size must be between 1 and 100"),
     UNSUPPORTED_ROLE_SORT_FIELD("UPMS_UNSUPPORTED_ROLE_SORT_FIELD", "Unsupported role sort field"),
     USER_ROLES_CHANGED("UPMS_USER_ROLES_CHANGED", "User roles changed. Reload the user before saving"),
+    ROLE_CHANGED("UPMS_ROLE_CHANGED", "Role changed. Reload the role before saving"),
     ROLE_IS_DISABLED("UPMS_ROLE_IS_DISABLED", "Role is disabled"),
     USER_DOES_NOT_EXIST("UPMS_USER_DOES_NOT_EXIST", "User does not exist"),
     PERMISSION_NOT_FOUND("UPMS_PERMISSION_NOT_FOUND", "Permission not found"),

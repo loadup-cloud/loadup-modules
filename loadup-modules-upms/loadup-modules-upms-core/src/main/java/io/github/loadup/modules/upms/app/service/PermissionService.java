@@ -25,10 +25,12 @@ import io.github.loadup.modules.upms.client.facade.PermissionFacade;
 import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
 import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.service.UserPermissionService;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -57,8 +59,6 @@ public class PermissionService implements PermissionFacade {
             throw new CommonException(UpmsResultCodeEnum.PERMISSION_CODE_ALREADY_EXISTS);
         }
 
-        validateParent(null, command.getParentId());
-
         Permission permission = new Permission();
         permission.setParentId(command.getParentId());
         permission.setPermissionName(command.getPermissionName());
@@ -80,13 +80,7 @@ public class PermissionService implements PermissionFacade {
 
     @Transactional
     public PermissionDTO updatePermission(PermissionUpdateCommand command) {
-        Permission permission = permissionGateway
-                .findById(command.getId())
-                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PERMISSION_NOT_FOUND));
-
-        if (command.getParentId() != null) {
-            validateParent(command.getId(), command.getParentId());
-        }
+        Permission permission = permissionGateway.lockForUpdate(command.getId(), command.getParentId());
 
         if (command.getParentId() != null) {
             permission.setParentId(command.getParentId());
@@ -130,13 +124,6 @@ public class PermissionService implements PermissionFacade {
 
     @Transactional
     public void deletePermission(String id) {
-        permissionGateway.findById(id).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PERMISSION_NOT_FOUND));
-
-        List<Permission> children = permissionGateway.findByParentId(id);
-        if (!children.isEmpty()) {
-            throw new CommonException(UpmsResultCodeEnum.PERMISSION_CONTAINS_CHILD_PERMISSIONS);
-        }
-
         permissionGateway.deleteById(id);
     }
 
@@ -149,7 +136,7 @@ public class PermissionService implements PermissionFacade {
 
     public List<PermissionDTO> getPermissionTree() {
         List<Permission> allPermissions = permissionGateway.findAll();
-        return buildPermissionTree(allPermissions, null);
+        return buildPermissionTree(allPermissions, true);
     }
 
     public List<PermissionDTO> getPermissionsByType(Short permissionType) {
@@ -187,46 +174,48 @@ public class PermissionService implements PermissionFacade {
         List<Permission> menuPermissions = visible.values().stream()
                 .filter(permission -> included.contains(permission.getId()))
                 .toList();
-        return buildPermissionTree(menuPermissions, null);
+        return buildPermissionTree(menuPermissions, false);
     }
 
     private PermissionDTO convertToDTO(Permission permission) {
         return dtoConverter.toPermission(permission);
     }
 
-    private List<PermissionDTO> buildPermissionTree(List<Permission> allPermissions, String parentId) {
-        List<PermissionDTO> tree = new ArrayList<>();
-        for (Permission permission : allPermissions) {
-            if (parentId == null
-                            && (permission.getParentId() == null
-                                    || permission.getParentId().equals("0"))
-                    || parentId != null && parentId.equals(permission.getParentId())) {
-                PermissionDTO dto = convertToDTO(permission);
-                List<PermissionDTO> children = buildPermissionTree(allPermissions, permission.getId());
-                if (!children.isEmpty()) {
-                    dto.setChildren(children);
-                }
-                tree.add(dto);
-            }
-        }
-        tree.sort(Comparator.comparingInt(
-                        (PermissionDTO permission) -> permission.getSortOrder() == null ? 0 : permission.getSortOrder())
-                .thenComparing(PermissionDTO::getPermissionCode));
-        return tree;
-    }
+    private static final Comparator<PermissionDTO> DISPLAY_ORDER = Comparator.comparingInt(
+                    (PermissionDTO item) -> item.getSortOrder() == null ? 0 : item.getSortOrder())
+            .thenComparing(PermissionDTO::getPermissionCode);
 
-    private void validateParent(String permissionId, String parentId) {
-        Set<String> visited = new HashSet<>();
-        String current = parentId;
-        while (current != null && !"0".equals(current)) {
-            if (current.equals(permissionId) || !visited.add(current)) {
-                throw new CommonException(UpmsResultCodeEnum.PERMISSION_HIERARCHY_CONTAINS_A_CYCLE);
+    // Filtered menus may omit a parent. Only attach nodes reachable from real roots.
+    private List<PermissionDTO> buildPermissionTree(List<Permission> permissions, boolean complete) {
+        var roots = new ArrayList<PermissionDTO>();
+        Map<String, List<PermissionDTO>> children = new HashMap<>();
+        for (var permission : permissions) {
+            var dto = convertToDTO(permission);
+            if (permission.isRoot()) {
+                roots.add(dto);
+            } else {
+                children.computeIfAbsent(permission.getParentId(), ignored -> new ArrayList<>())
+                        .add(dto);
             }
-            String parentPermissionId = current;
-            Permission parent = permissionGateway
-                    .findById(parentPermissionId)
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PARENT_PERMISSION_DOES_NOT_EXIST));
-            current = parent.getParentId();
         }
+        roots.sort(DISPLAY_ORDER);
+        var queue = new ArrayDeque<>(roots);
+        while (!queue.isEmpty()) {
+            var parent = queue.removeFirst();
+            var nested = children.remove(parent.getId());
+            if (nested != null) {
+                nested.sort(DISPLAY_ORDER);
+                parent.setChildren(nested);
+                queue.addAll(nested);
+            }
+        }
+        if (complete && !children.isEmpty()) {
+            var ids = permissions.stream().map(Permission::getId).collect(Collectors.toSet());
+            if (!ids.containsAll(children.keySet())) {
+                throw new CommonException(UpmsResultCodeEnum.PARENT_PERMISSION_DOES_NOT_EXIST);
+            }
+            throw new CommonException(UpmsResultCodeEnum.PERMISSION_HIERARCHY_CONTAINS_A_CYCLE);
+        }
+        return roots;
     }
 }

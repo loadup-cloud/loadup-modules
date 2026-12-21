@@ -37,6 +37,23 @@ resets.sendSmsVerificationCode(mobile);
 resets.resetPassword(new UserPasswordResetCommand(username, code, password, confirmation, "SMS"));
 ```
 
+## 角色分页
+
+`RoleFacade.queryRoles` 支持按 `sortOrder`、`roleName`、`roleCode` 升序或降序排列，默认按排序值升序，同值时始终按角色 ID 升序。字符串使用数据库排序规则，名称中的 `%` 和 `_` 按字面匹配。超过末页返回空集合及筛选后的总数。列表和树沿用 `RoleDTO`，其中 `permissions` 表示直接分配的权限摘要。
+
+## 角色更新
+
+`RoleUpdateCommand` 仅提交有变化的字段。原值来自角色详情，集合按 ID 去重比较，顺序不影响结果。冲突返回 `UPMS_ROLE_CHANGED`，整次更新回滚。
+
+| 操作 | 提交字段 | 必需的原值 |
+| --- | --- | --- |
+| 启用或停用 | `status` | `expectedStatus` |
+| 替换直接权限 | `permissionIds` | `expectedPermissionIds` |
+| 切换数据范围 | `dataScope` | `expectedDataScope`、`expectedDepartmentIds` |
+| 调整自定义部门 | `departmentIds` | `expectedDataScope`、`expectedDepartmentIds` |
+
+例如撤销权限 B 并保留 A，提交 `{"id":"role1","expectedPermissionIds":["A","B"],"permissionIds":["A"]}`。省略授权集合保留原关联，空数组清空。离开自定义范围会清空原部门。只有自定义范围可提交非空部门集合。单独追加权限使用 `RoleFacade.assignPermissionsToRole`。
+
 ## 用户角色更新
 
 `UserUpdateCommand.roleIds` 是目标直接角色集合，省略或为 null 则不改，空集合清空。可选的 `expectedRoleIds` 是编辑前的直接角色集合，提交角色变更时按集合比较，冲突返回 `UPMS_USER_ROLES_CHANGED`。单个角色的增删可调用 `RoleFacade.assignRoleToUser` 和 `removeRoleFromUser`。

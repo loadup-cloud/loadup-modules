@@ -19,6 +19,7 @@ import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.modules.upms.domain.model.Role;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Persistence gateway for roles. */
@@ -27,8 +28,15 @@ public interface RoleGateway {
     /** Save role */
     Role save(Role role);
 
-    /** Update role */
-    Role update(Role role);
+    /** Lock the current role and optional move target before checking edit preconditions. */
+    Role lockForUpdate(String id, String parentId);
+
+    /** Apply only supplied profile fields and maintain descendant levels on a move. */
+    Role updateProfile(Role changes);
+
+    List<String> lockPermissionIds(String roleId);
+
+    List<String> lockDepartmentIds(String roleId);
 
     /** Delete role by ID */
     void deleteById(String id);
@@ -81,7 +89,21 @@ public interface RoleGateway {
     /** Get department IDs by role ID (for custom data scope) */
     List<String> findDepartmentIdsByRoleId(String roleId);
 
-    PageResult<Role> findAll(PageQuery query);
+    enum SortField {
+        NAME,
+        CODE,
+        DISPLAY_ORDER
+    }
+
+    record Filter(String name, String code, String parentId, Short status, SortField sort, boolean descending) {}
+
+    PageResult<Role> search(PageQuery page, Filter filter);
+
+    Map<String, String> findNamesByIds(List<String> roleIds);
+
+    Map<String, List<String>> findPermissionIdsByRoleIds(List<String> roleIds);
+
+    Map<String, List<String>> findDepartmentIdsByRoleIds(List<String> roleIds);
 
     /** Count users by role ID */
     long countUsersByRoleId(String roleId);

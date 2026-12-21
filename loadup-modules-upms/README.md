@@ -137,6 +137,20 @@ loadup:
 
 编辑用户时，省略 `roleIds` 保留原关联，传空数组撤销全部直接角色。建议同时传入打开表单时读取的 `expectedRoleIds`。例如将 A 替换为 B 时提交 `{"id":"user1","roleIds":["B"],"expectedRoleIds":["A"]}`。如果直接角色已变化，接口返回 `UPMS_USER_ROLES_CHANGED` 并回滚本次资料更新。重新读取后再决定是否保存。未传预期集合时按目标集合覆盖。
 
+## 角色查询
+
+角色列表按数据库条件分页，每页最多 100 个角色。示例请求 `{"roleName":"运营","status":1,"page":1,"size":20,"sortBy":"sortOrder","sortOrder":"ASC"}`。名称为字面子串，编码、上级 ID 和状态精确匹配。列表与角色树批量读取直接权限摘要、授权部门和上级名称，保留停用权限以便核对和撤销。有效授权仍按启用状态和继承规则判断。
+
+## 角色编辑与授权
+
+管理端按改动字段调用 `/upms/role/update`。例如停用启用中的角色可提交 `{"id":"role1","status":0,"expectedStatus":1}`。停用保留原权限和自定义部门，可继续撤销，重新启用后才可新增。仅修改备注不改变角色层级、状态和授权。
+
+替换直接权限、切换数据范围或调整授权部门时，调用方必须提供编辑前的对应值。若返回 `UPMS_ROLE_CHANGED`，重新读取角色并核对差异后再保存。详见[角色更新契约](loadup-modules-upms-client/README.md#角色更新)。
+
+## 权限层级
+
+管理端完整权限树以 `null` 或 `"0"` 为根标记。上级缺失时返回 `UPMS_PARENT_PERMISSION_DOES_NOT_EXIST`，层级成环时返回 `UPMS_PERMISSION_HIERARCHY_CONTAINS_A_CYCLE`。更新时省略 `parentId` 保留当前上级，提交 `"0"` 移到根。删除前须先移走或删除全部直接子权限。用户菜单仅展示从可见根节点可达的授权分支，不把过滤后缺少上级的节点提升为根。
+
 ## 角色菜单
 
 登录后以当前账号调用 `POST /api/upms/permission/user-menu`，请求体为 `{}`

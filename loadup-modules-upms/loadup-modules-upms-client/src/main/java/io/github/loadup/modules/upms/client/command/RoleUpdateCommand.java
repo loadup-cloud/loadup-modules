@@ -55,6 +55,18 @@ public class RoleUpdateCommand {
     @Schema(description = "Updated by")
     private String updatedBy;
 
+    @Schema(description = "Original Status from the role being edited")
+    private Short expectedStatus;
+
+    @Schema(description = "Original DataScope from the role being edited")
+    private Short expectedDataScope;
+
+    @Schema(description = "Original PermissionIds from the role being edited")
+    private List<String> expectedPermissionIds;
+
+    @Schema(description = "Original DepartmentIds from the role being edited")
+    private List<String> expectedDepartmentIds;
+
     public RoleUpdateCommand(
             String id,
             String roleName,
@@ -64,6 +76,10 @@ public class RoleUpdateCommand {
             Short status,
             List<String> permissionIds,
             List<String> departmentIds,
+            Short expectedStatus,
+            Short expectedDataScope,
+            List<String> expectedPermissionIds,
+            List<String> expectedDepartmentIds,
             String remark,
             String updatedBy) {
         this.id = id;
@@ -74,6 +90,10 @@ public class RoleUpdateCommand {
         this.status = status;
         this.permissionIds = permissionIds;
         this.departmentIds = departmentIds;
+        this.expectedStatus = expectedStatus;
+        this.expectedDataScope = expectedDataScope;
+        this.expectedPermissionIds = expectedPermissionIds;
+        this.expectedDepartmentIds = expectedDepartmentIds;
         this.remark = remark;
         this.updatedBy = updatedBy;
     }
@@ -158,6 +178,38 @@ public class RoleUpdateCommand {
 
     public void setUpdatedBy(String updatedBy) {
         this.updatedBy = updatedBy;
+    }
+
+    public Short getExpectedStatus() {
+        return expectedStatus;
+    }
+
+    public void setExpectedStatus(Short value) {
+        this.expectedStatus = value;
+    }
+
+    public Short getExpectedDataScope() {
+        return expectedDataScope;
+    }
+
+    public void setExpectedDataScope(Short value) {
+        this.expectedDataScope = value;
+    }
+
+    public List<String> getExpectedPermissionIds() {
+        return expectedPermissionIds;
+    }
+
+    public void setExpectedPermissionIds(List<String> value) {
+        this.expectedPermissionIds = value;
+    }
+
+    public List<String> getExpectedDepartmentIds() {
+        return expectedDepartmentIds;
+    }
+
+    public void setExpectedDepartmentIds(List<String> value) {
+        this.expectedDepartmentIds = value;
     }
 
     @Override

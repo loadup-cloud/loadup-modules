@@ -27,11 +27,14 @@ import io.github.loadup.modules.upms.infrastructure.converter.RoleConverter;
 import io.github.loadup.modules.upms.infrastructure.dataobject.RoleDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -43,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Role gateway backed by JDBC. */
 @Repository
 public class RoleGatewayImpl implements RoleGateway {
+    private static final int LEVEL_BATCH_SIZE = 256;
     private static final String FROM = " FROM upms_role r WHERE ";
     private static final String COLUMNS =
             "r.id, r.role_name, r.role_code, r.parent_role_id AS parent_id, r.role_level, r.data_scope, r.sort_order,"
@@ -65,10 +69,10 @@ public class RoleGatewayImpl implements RoleGateway {
     @Transactional
     public Role save(Role role) {
         RoleDO row = converter.toDataObject(role);
-        lockParent(row.getParentId());
         if (row.getId() == null) {
             row.setId(ids.generate());
         }
+        row.setRoleLevel(levelUnder(row.getId(), row.getParentId()));
         var now = LocalDateTime.now(clock);
         if (row.getCreatedAt() == null) {
             row.setCreatedAt(now);
@@ -84,13 +88,24 @@ public class RoleGatewayImpl implements RoleGateway {
     }
 
     @Override
+    public Role lockForUpdate(String id, String parentId) {
+        var ids = parentId == null ? List.of(id) : List.of(id, parentId);
+        var locked = select("r.id IN (:ids)", params().addValue("ids", ids), " ORDER BY r.id FOR UPDATE");
+        return locked.stream()
+                .filter(role -> role.getId().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND));
+    }
+
+    @Override
     @Transactional
-    public Role update(Role role) {
-        RoleDO row = converter.toDataObject(role);
-        lockParent(row.getParentId());
+    public Role updateProfile(Role changes) {
+        RoleDO row = converter.toDataObject(changes);
+        boolean moving = row.getParentId() != null;
+        row.setRoleLevel(moving ? levelUnder(row.getId(), row.getParentId()) : null);
         row.setUpdatedAt(LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE upms_role SET role_name = COALESCE(:roleName, role_name), role_code = COALESCE(:roleCode, role_code),
+            UPDATE upms_role SET role_name = COALESCE(:roleName, role_name),
                 parent_role_id = COALESCE(:parentId, parent_role_id), role_level = COALESCE(:roleLevel, role_level),
                 data_scope = COALESCE(:dataScope, data_scope), sort_order = COALESCE(:sortOrder, sort_order),
                 status = COALESCE(:status, status), remark = COALESCE(:remark, remark),
@@ -98,9 +113,80 @@ public class RoleGatewayImpl implements RoleGateway {
             WHERE id = :id
             """, new BeanPropertySqlParameterSource(row));
         if (changed != 1) {
-            throw new IncorrectResultSizeDataAccessException(1, changed);
+            throw new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND);
         }
-        return converter.toEntity(row);
+        if (moving) {
+            updateDescendantLevels(row.getId(), row.getRoleLevel(), row.getUpdatedAt());
+        }
+        return lockForUpdate(row.getId(), null);
+    }
+
+    private int levelUnder(String id, String parentId) {
+        var visited = new HashSet<String>();
+        visited.add(id);
+        int level = 1;
+        String next = parentId;
+        while (next != null) {
+            if (!visited.add(next)) {
+                throw new CommonException(UpmsResultCodeEnum.ROLE_HIERARCHY_CONTAINS_A_CYCLE);
+            }
+            var parent = select("r.id = :id", params().addValue("id", next), " FOR UPDATE").stream()
+                    .findFirst()
+                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PARENT_ROLE_DOES_NOT_EXIST));
+            if (next.equals(parentId)) {
+                level = Math.incrementExact(parent.getRoleLevel());
+            }
+            next = parent.getParentId();
+        }
+        return level;
+    }
+
+    private void updateDescendantLevels(String root, int level, LocalDateTime now) {
+        var visited = new HashSet<String>();
+        visited.add(root);
+        List<String> parents = List.of(root);
+        while (!parents.isEmpty()) {
+            level = Math.incrementExact(level);
+            var next = new ArrayList<String>();
+            for (int start = 0; start < parents.size(); start += LEVEL_BATCH_SIZE) {
+                var batch = parents.subList(start, Math.min(parents.size(), start + LEVEL_BATCH_SIZE));
+                var children = jdbc.queryForList("""
+                        SELECT id FROM upms_role WHERE parent_role_id IN (:parents) ORDER BY id FOR UPDATE
+                        """, params().addValue("parents", batch), String.class);
+                for (String child : children) {
+                    if (!visited.add(child)) {
+                        throw new CommonException(UpmsResultCodeEnum.ROLE_HIERARCHY_CONTAINS_A_CYCLE);
+                    }
+                }
+                next.addAll(children);
+            }
+            for (int start = 0; start < next.size(); start += LEVEL_BATCH_SIZE) {
+                var batch = next.subList(start, Math.min(next.size(), start + LEVEL_BATCH_SIZE));
+                int count = jdbc.update(
+                        "UPDATE upms_role SET role_level = :level, updated_at = :now WHERE id IN (:ids)",
+                        params().addValue("level", level).addValue("now", now).addValue("ids", batch));
+                if (count != batch.size()) {
+                    throw new CommonException(UpmsResultCodeEnum.ROLE_CHANGED);
+                }
+            }
+            parents = next;
+        }
+    }
+
+    @Override
+    public List<String> lockPermissionIds(String roleId) {
+        return jdbc.queryForList(
+                "SELECT permission_id FROM upms_role_permission WHERE role_id = :role ORDER BY permission_id FOR UPDATE",
+                params().addValue("role", roleId),
+                String.class);
+    }
+
+    @Override
+    public List<String> lockDepartmentIds(String roleId) {
+        return jdbc.queryForList(
+                "SELECT dept_id FROM upms_role_department WHERE role_id = :role ORDER BY dept_id FOR UPDATE",
+                params().addValue("role", roleId),
+                String.class);
     }
 
     @Override
@@ -166,7 +252,11 @@ public class RoleGatewayImpl implements RoleGateway {
 
     @Override
     public List<Role> findAll() {
-        return queries.sql("SELECT " + COLUMNS + FROM + "TRUE").query(RoleDO.class).list().stream()
+        return queries
+                .sql("SELECT " + COLUMNS + FROM + "TRUE ORDER BY r.sort_order, r.id")
+                .query(RoleDO.class)
+                .list()
+                .stream()
                 .map(converter::toEntity)
                 .toList();
     }
@@ -234,7 +324,9 @@ public class RoleGatewayImpl implements RoleGateway {
     @Transactional
     public void removeRoleFromUser(String userId, String roleId) {
         lockUser(userId);
-        removeRelation("upms_user_role", "user_id", userId, "role_id", List.of(roleId));
+        jdbc.update(
+                "DELETE FROM upms_user_role WHERE user_id = :user AND role_id = :role",
+                params().addValue("user", userId).addValue("role", roleId));
     }
 
     private static Set<String> roleSet(List<String> ids) {
@@ -290,9 +382,18 @@ public class RoleGatewayImpl implements RoleGateway {
     @Override
     @Transactional
     public void assignPermissionsToRole(String roleId, List<String> permissionIds) {
-        lockActive("upms_role", roleId);
+        requireActiveRole(roleId);
         for (String permissionId : permissionIds.stream().distinct().sorted().toList()) {
-            lockActive("upms_permission", permissionId);
+            var statuses = jdbc.queryForList(
+                    "SELECT status FROM upms_permission WHERE id = :id FOR SHARE",
+                    params().addValue("id", permissionId),
+                    Short.class);
+            if (statuses.isEmpty()) {
+                throw new CommonException(UpmsResultCodeEnum.PERMISSION_NOT_FOUND);
+            }
+            if (statuses.getFirst() != 1) {
+                throw new CommonException(UpmsResultCodeEnum.PERMISSION_IS_DISABLED);
+            }
             insertRelation("upms_role_permission", "role_id", roleId, "permission_id", permissionId, null);
         }
     }
@@ -305,7 +406,7 @@ public class RoleGatewayImpl implements RoleGateway {
     @Override
     @Transactional
     public void assignDepartmentsToRole(String roleId, List<String> departmentIds) {
-        lockActive("upms_role", roleId);
+        requireActiveRole(roleId);
         for (String deptId : departmentIds.stream().distinct().sorted().toList()) {
             if (jdbc.queryForList(
                             "SELECT id FROM upms_department WHERE id = :id AND status = 1 FOR SHARE",
@@ -329,13 +430,78 @@ public class RoleGatewayImpl implements RoleGateway {
     }
 
     @Override
-    public PageResult<Role> findAll(PageQuery query) {
-        long total =
-                queries.sql("SELECT COUNT(*) FROM upms_role").query(Long.class).single();
-        var args = params().addValue("limit", query.pageSize())
-                .addValue("offset", (query.pageNum() - 1L) * query.pageSize());
-        var roles = select("TRUE", args, " ORDER BY r.id LIMIT :limit OFFSET :offset");
-        return PageResult.of(roles, total, query.pageNum(), query.pageSize());
+    public PageResult<Role> search(PageQuery page, Filter filter) {
+        var args = params();
+        var conditions = new ArrayList<String>();
+        if (filter.name() != null && !filter.name().isEmpty()) {
+            // POSITION is literal on PostgreSQL and MySQL, including '%' and '_'.
+            conditions.add("POSITION(:name IN r.role_name) > 0");
+            args.addValue("name", filter.name());
+        }
+        if (filter.code() != null) {
+            conditions.add("r.role_code = :code");
+            args.addValue("code", filter.code());
+        }
+        if (filter.parentId() != null) {
+            conditions.add("r.parent_role_id = :parent");
+            args.addValue("parent", filter.parentId());
+        }
+        if (filter.status() != null) {
+            conditions.add("r.status = :status");
+            args.addValue("status", filter.status());
+        }
+        String predicate = conditions.isEmpty() ? "TRUE" : String.join(" AND ", conditions);
+        long total = jdbc.queryForObject("SELECT COUNT(*)" + FROM + predicate, args, Long.class);
+        long offset = (page.page() - 1L) * page.size();
+        if (offset >= total) {
+            return PageResult.of(List.of(), total, page.page(), page.size());
+        }
+        String column = switch (filter.sort()) {
+            case NAME -> "r.role_name";
+            case CODE -> "r.role_code";
+            case DISPLAY_ORDER -> "r.sort_order";
+        };
+        String order = " ORDER BY " + column + (filter.descending() ? " DESC" : " ASC")
+                + ", r.id ASC LIMIT :limit OFFSET :offset";
+        args.addValue("limit", page.size()).addValue("offset", offset);
+        return PageResult.of(select(predicate, args, order), total, page.page(), page.size());
+    }
+
+    @Override
+    public Map<String, String> findNamesByIds(List<String> roleIds) {
+        Map<String, String> names = new HashMap<>();
+        if (!roleIds.isEmpty()) {
+            jdbc.query(
+                    "SELECT id, role_name FROM upms_role WHERE id IN (:ids)", params().addValue("ids", roleIds), rs -> {
+                        names.put(rs.getString("id"), rs.getString("role_name"));
+                    });
+        }
+        return names;
+    }
+
+    @Override
+    public Map<String, List<String>> findPermissionIdsByRoleIds(List<String> roleIds) {
+        return relationsByRole(
+                "SELECT role_id, permission_id FROM upms_role_permission WHERE role_id IN (:ids) ORDER BY role_id, permission_id",
+                roleIds);
+    }
+
+    @Override
+    public Map<String, List<String>> findDepartmentIdsByRoleIds(List<String> roleIds) {
+        return relationsByRole(
+                "SELECT role_id, dept_id FROM upms_role_department WHERE role_id IN (:ids) ORDER BY role_id, dept_id",
+                roleIds);
+    }
+
+    private Map<String, List<String>> relationsByRole(String sql, List<String> roleIds) {
+        Map<String, List<String>> result = new HashMap<>();
+        if (!roleIds.isEmpty()) {
+            jdbc.query(sql, params().addValue("ids", roleIds), rs -> {
+                result.computeIfAbsent(rs.getString("role_id"), ignored -> new ArrayList<>())
+                        .add(rs.getString(2));
+            });
+        }
+        return result;
     }
 
     @Override
@@ -360,24 +526,9 @@ public class RoleGatewayImpl implements RoleGateway {
         return query.query(String.class).list();
     }
 
-    private void lockParent(String id) {
-        if (id == null) {
-            return;
-        }
-        if (jdbc.queryForList(
-                        "SELECT id FROM upms_role WHERE id = :id FOR UPDATE", params().addValue("id", id), String.class)
-                .isEmpty()) {
-            throw new CommonException(UpmsResultCodeEnum.PARENT_ROLE_DOES_NOT_EXIST);
-        }
-    }
-
-    private void lockActive(String table, String id) {
-        var rows = jdbc.queryForList(
-                "SELECT id FROM " + table + " WHERE id = :id AND status = 1 FOR UPDATE",
-                params().addValue("id", id),
-                String.class);
-        if (rows.isEmpty()) {
-            throw new IllegalArgumentException("Active related entity not found: " + table);
+    private void requireActiveRole(String roleId) {
+        if (!lockForUpdate(roleId, null).isEnabled()) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_IS_DISABLED);
         }
     }
 
@@ -402,9 +553,12 @@ public class RoleGatewayImpl implements RoleGateway {
         if (seconds.isEmpty()) {
             return;
         }
-        jdbc.update(
+        int removed = jdbc.update(
                 "DELETE FROM " + table + " WHERE " + firstColumn + " = :first AND " + secondColumn + " IN (:seconds)",
                 params().addValue("first", first).addValue("seconds", seconds));
+        if (removed != seconds.size()) {
+            throw new CommonException(UpmsResultCodeEnum.ROLE_CHANGED);
+        }
     }
 
     private List<String> ids(String table, String resultColumn, String keyColumn, String key) {

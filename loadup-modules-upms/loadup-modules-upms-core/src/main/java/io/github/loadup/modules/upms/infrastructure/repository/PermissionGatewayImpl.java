@@ -24,6 +24,7 @@ import io.github.loadup.modules.upms.infrastructure.converter.PermissionConverte
 import io.github.loadup.modules.upms.infrastructure.dataobject.PermissionDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
@@ -57,16 +58,16 @@ public class PermissionGatewayImpl implements PermissionGateway {
     @Transactional
     public Permission save(Permission permission) {
         PermissionDO row = converter.toDataObject(permission);
-        lockParent(row.getParentId());
         if (row.getId() == null) {
             row.setId(ids.generate());
         }
+        lockAncestors(row.getId(), row.getParentId());
         var now = LocalDateTime.now(clock);
         if (row.getCreatedAt() == null) {
             row.setCreatedAt(now);
         }
         row.setUpdatedAt(now);
-        jdbc.update("""
+        int inserted = jdbc.update("""
             INSERT INTO upms_permission (id, parent_id, permission_name, permission_code,
                 permission_type, resource_path, http_method, icon, component_path, sort_order, visible,
                 status, remark, created_by, updated_by, created_at, updated_at)
@@ -75,6 +76,9 @@ public class PermissionGatewayImpl implements PermissionGateway {
                 COALESCE(:visible, TRUE), COALESCE(:status, 1), :remark, :createdBy, :updatedBy,
                 :createdAt, :updatedAt)
             """, new BeanPropertySqlParameterSource(row));
+        if (inserted != 1) {
+            throw new IncorrectResultSizeDataAccessException(1, inserted);
+        }
         return converter.toEntity(row);
     }
 
@@ -82,15 +86,15 @@ public class PermissionGatewayImpl implements PermissionGateway {
     @Transactional
     public Permission update(Permission permission) {
         PermissionDO row = converter.toDataObject(permission);
-        lockParent(row.getParentId());
+        lockAncestors(row.getId(), row.getParentId());
         row.setUpdatedAt(LocalDateTime.now(clock));
         int changed = jdbc.update("""
             UPDATE upms_permission SET parent_id = COALESCE(:parentId, parent_id),
                 permission_name = COALESCE(:permissionName, permission_name),
                 permission_code = COALESCE(:permissionCode, permission_code),
                 permission_type = COALESCE(:permissionType, permission_type),
-                resource_path = COALESCE(:resourcePath, resource_path), http_method = COALESCE(:httpMethod, http_method),
-                icon = COALESCE(:icon, icon), component_path = COALESCE(:componentPath, component_path),
+                resource_path = :resourcePath, http_method = :httpMethod,
+                icon = :icon, component_path = :componentPath,
                 sort_order = COALESCE(:sortOrder, sort_order), visible = COALESCE(:visible, visible),
                 status = COALESCE(:status, status), remark = COALESCE(:remark, remark),
                 updated_by = COALESCE(:updatedBy, updated_by), updated_at = :updatedAt
@@ -99,19 +103,42 @@ public class PermissionGatewayImpl implements PermissionGateway {
         if (changed != 1) {
             throw new IncorrectResultSizeDataAccessException(1, changed);
         }
-        return converter.toEntity(row);
+        return lockForUpdate(row.getId(), null);
+    }
+
+    @Override
+    public Permission lockForUpdate(String id, String parentId) {
+        if (id == null || id.isBlank()) {
+            throw new CommonException(UpmsResultCodeEnum.PERMISSION_NOT_FOUND);
+        }
+        var endpoints = parentId == null || "0".equals(parentId) ? List.of(id) : List.of(id, parentId);
+        return jdbc
+                .query(
+                        "SELECT * FROM upms_permission WHERE id IN (:ids) ORDER BY id FOR UPDATE",
+                        params().addValue("ids", endpoints),
+                        BeanPropertyRowMapper.newInstance(PermissionDO.class))
+                .stream()
+                .filter(row -> id.equals(row.getId()))
+                .findFirst()
+                .map(converter::toEntity)
+                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.PERMISSION_NOT_FOUND));
     }
 
     @Override
     @Transactional
     public void deleteById(String id) {
         var params = params().addValue("id", id);
-        jdbc.queryForList("SELECT id FROM upms_permission WHERE id = :id FOR UPDATE", params, String.class);
-        if (!findByParentId(id).isEmpty()) {
+        lockForUpdate(id, null);
+        // A plain SELECT may still see an older MySQL REPEATABLE READ snapshot.
+        if (!jdbc.queryForList(
+                        "SELECT id FROM upms_permission WHERE parent_id = :id LIMIT 1 FOR UPDATE", params, String.class)
+                .isEmpty()) {
             throw new CommonException(UpmsResultCodeEnum.PERMISSION_CONTAINS_CHILD_PERMISSIONS);
         }
         jdbc.update("DELETE FROM upms_role_permission WHERE permission_id = :id", params);
-        jdbc.update("DELETE FROM upms_permission WHERE id = :id", params);
+        if (jdbc.update("DELETE FROM upms_permission WHERE id = :id", params) != 1) {
+            throw new CommonException(UpmsResultCodeEnum.PERMISSION_NOT_FOUND);
+        }
     }
 
     @Override
@@ -137,6 +164,18 @@ public class PermissionGatewayImpl implements PermissionGateway {
         return find(
                 "EXISTS (SELECT 1 FROM upms_role_permission rp WHERE rp.permission_id = p.id AND rp.role_id = :value)",
                 roleId);
+    }
+
+    @Override
+    public List<Permission> findSummariesByIds(List<String> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return queries.sql("""
+                SELECT id, permission_name, permission_code, permission_type FROM upms_permission WHERE id IN (:ids)
+                """).param("ids", ids).query(PermissionDO.class).list().stream()
+                .map(converter::toEntity)
+                .toList();
     }
 
     @Override
@@ -202,16 +241,22 @@ public class PermissionGatewayImpl implements PermissionGateway {
                 > 0;
     }
 
-    private void lockParent(String id) {
-        if (id == null || "0".equals(id)) {
-            return;
-        }
-        if (jdbc.queryForList(
-                        "SELECT id FROM upms_permission WHERE id = :id FOR UPDATE",
-                        params().addValue("id", id),
-                        String.class)
-                .isEmpty()) {
-            throw new CommonException(UpmsResultCodeEnum.PERMISSION_NOT_FOUND);
+    private void lockAncestors(String id, String parentId) {
+        var visited = new HashSet<String>();
+        visited.add(id);
+        String next = parentId;
+        while (next != null && !"0".equals(next)) {
+            if (!visited.add(next)) {
+                throw new CommonException(UpmsResultCodeEnum.PERMISSION_HIERARCHY_CONTAINS_A_CYCLE);
+            }
+            var parents = jdbc.queryForList(
+                    "SELECT parent_id FROM upms_permission WHERE id = :id FOR SHARE",
+                    params().addValue("id", next),
+                    String.class);
+            if (parents.isEmpty()) {
+                throw new CommonException(UpmsResultCodeEnum.PARENT_PERMISSION_DOES_NOT_EXIST);
+            }
+            next = parents.getFirst();
         }
     }
 

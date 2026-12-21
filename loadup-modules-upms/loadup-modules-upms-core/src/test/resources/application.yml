@@ -7,6 +7,7 @@ spring:
     init:
       mode: always
       schema-locations:
+        - classpath:schema-test-postgresql.sql
         - classpath:schema-test.sql
         - classpath:db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
         - classpath:db/sequence/pg/schema.sql
