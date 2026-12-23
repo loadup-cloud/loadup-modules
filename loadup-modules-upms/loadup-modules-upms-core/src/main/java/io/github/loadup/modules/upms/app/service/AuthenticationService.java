@@ -23,7 +23,6 @@ import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
 import io.github.loadup.modules.upms.app.strategy.LoginCredentials;
 import io.github.loadup.modules.upms.app.strategy.LoginStrategyManager;
 import io.github.loadup.modules.upms.app.strategy.LoginType;
-import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.command.UserLoginCommand;
 import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
@@ -139,23 +138,17 @@ public class AuthenticationService implements AuthenticationFacade {
         if (!validator.getObject().validate(command).isEmpty()) {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
-        var create = new UserCreateCommand();
-        create.setUsername(command.username());
-        create.setPassword(command.password());
-        create.setNickname(command.nickname() == null ? command.username() : command.nickname());
-        create.setDeptId(registration.defaultDepartmentId());
-        create.setEmail(command.email());
-        create.setMobile(command.mobile());
-        create.setCreatedBy("0");
+        List<String> roleIds = List.of();
         if (registration.defaultRoleCode() != null) {
             var role = roleGateway
                     .findByRoleCode(registration.defaultRoleCode())
                     .filter(value -> registration.defaultRoleCode().equals(value.getRoleCode()))
                     .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND));
             // The membership write locks the role and checks its current status in this transaction.
-            create.setRoleIds(List.of(role.getId()));
+            roleIds = List.of(role.getId());
         }
-        return userService.createUser(create);
+        return userService.createUser(
+                dtoConverter.toRegistration(command, registration.defaultDepartmentId(), roleIds));
     }
 
     /** Record login success */

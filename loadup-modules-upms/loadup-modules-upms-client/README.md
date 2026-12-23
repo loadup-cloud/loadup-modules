@@ -45,6 +45,8 @@ resets.resetPassword(new UserPasswordResetCommand(username, code, password, conf
 
 ## 用户分页
 
+列表和详情返回 `accountNonLocked` 和可空的锁定时间 `lockedTime`。`status=2` 表示临时锁定。手动锁定保留原启停状态，`accountNonLocked=false`。新增角色需同时满足 `status=1` 和 `accountNonLocked=true`。
+
 `UserFacade.queryUsers(UserPageQuery)` 将所有非空条件按 AND 组合，字符串去除首尾空白，空白条件忽略。
 
 | 字段 | 匹配方式 |

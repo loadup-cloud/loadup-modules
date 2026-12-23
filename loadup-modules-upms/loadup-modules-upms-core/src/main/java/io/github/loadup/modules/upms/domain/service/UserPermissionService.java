@@ -26,7 +26,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /** Derives effective permissions and menus for a user. */
@@ -38,14 +37,6 @@ public class UserPermissionService {
     public UserPermissionService(RoleGateway roleGateway, PermissionGateway permissionGateway) {
         this.roleGateway = roleGateway;
         this.permissionGateway = permissionGateway;
-    }
-
-    private static final int BATCH_SIZE = 256;
-
-    static void batches(List<String> ids, Consumer<List<String>> action) {
-        for (int start = 0; start < ids.size(); start += BATCH_SIZE) {
-            action.accept(ids.subList(start, Math.min(start + BATCH_SIZE, ids.size())));
-        }
     }
 
     private record RoleHierarchy(List<Role> assigned, List<Role> effective) {}
@@ -72,7 +63,7 @@ public class UserPermissionService {
                 }
             }
             var parents = new ArrayList<Role>();
-            batches(pending, ids -> parents.addAll(roleGateway.findByIds(ids)));
+            ReadBatches.batches(pending, ids -> parents.addAll(roleGateway.findByIds(ids)));
             parents.forEach(parent -> known.put(parent.getId(), parent));
             level = parents;
         }
@@ -93,7 +84,7 @@ public class UserPermissionService {
     List<Role> grantingRoles(String userId, String permissionId) {
         var roles = hierarchy(userId).effective();
         var granting = new HashSet<String>();
-        batches(
+        ReadBatches.batches(
                 roles.stream().map(Role::getId).toList(),
                 ids -> granting.addAll(roleGateway.findGrantingRoleIds(ids, permissionId)));
         return roles.stream().filter(role -> granting.contains(role.getId())).toList();
@@ -101,7 +92,7 @@ public class UserPermissionService {
 
     private Set<String> grantedIds(RoleHierarchy hierarchy) {
         var result = new LinkedHashSet<String>();
-        batches(hierarchy.effective().stream().map(Role::getId).toList(), ids -> {
+        ReadBatches.batches(hierarchy.effective().stream().map(Role::getId).toList(), ids -> {
             var grants = roleGateway.findPermissionIdsByRoleIds(ids);
             for (String id : ids) {
                 result.addAll(grants.getOrDefault(id, List.of()));
@@ -136,7 +127,7 @@ public class UserPermissionService {
     private List<Permission> permissions(RoleHierarchy roles) {
         var ids = List.copyOf(grantedIds(roles));
         var loaded = new HashMap<String, Permission>();
-        batches(ids, batch -> {
+        ReadBatches.batches(ids, batch -> {
             for (Permission permission : permissionGateway.findByIds(batch)) {
                 if (permission.isEnabled()) {
                     loaded.put(permission.getId(), permission);

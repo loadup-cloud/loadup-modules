@@ -15,6 +15,7 @@
  */
 package io.github.loadup.modules.upms.client.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.masking.MaskType;
 import io.github.loadup.commons.masking.Masked;
@@ -71,6 +72,13 @@ public class UserDetailDTO {
     @Schema(description = "Current lifecycle status")
     private Short status;
 
+    @Schema(description = "False for both temporary and manual locks, independent of account enablement")
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    private Boolean accountNonLocked;
+
+    @Schema(description = "Time the current lock began in the application local time zone")
+    private LocalDateTime lockedTime;
+
     @Schema(description = "Last login time")
     private LocalDateTime lastLoginTime;
 
@@ -104,6 +112,8 @@ public class UserDetailDTO {
             Short gender,
             LocalDate birthday,
             Short status,
+            Boolean accountNonLocked,
+            LocalDateTime lockedTime,
             LocalDateTime lastLoginTime,
             String lastLoginIp,
             List<RoleDTO> roles,
@@ -124,6 +134,8 @@ public class UserDetailDTO {
         this.gender = gender;
         this.birthday = birthday;
         this.status = status;
+        this.accountNonLocked = accountNonLocked;
+        this.lockedTime = lockedTime;
         this.lastLoginTime = lastLoginTime;
         this.lastLoginIp = lastLoginIp;
         this.roles = roles;
@@ -242,6 +254,22 @@ public class UserDetailDTO {
         this.status = status;
     }
 
+    public Boolean getAccountNonLocked() {
+        return accountNonLocked;
+    }
+
+    public void setAccountNonLocked(Boolean accountNonLocked) {
+        this.accountNonLocked = accountNonLocked;
+    }
+
+    public LocalDateTime getLockedTime() {
+        return lockedTime;
+    }
+
+    public void setLockedTime(LocalDateTime lockedTime) {
+        this.lockedTime = lockedTime;
+    }
+
     public LocalDateTime getLastLoginTime() {
         return this.lastLoginTime;
     }
@@ -319,6 +347,8 @@ public class UserDetailDTO {
         private Short gender;
         private LocalDate birthday;
         private Short status;
+        private Boolean accountNonLocked;
+        private LocalDateTime lockedTime;
         private LocalDateTime lastLoginTime;
         private String lastLoginIp;
         private List<RoleDTO> roles;
@@ -396,6 +426,16 @@ public class UserDetailDTO {
             return this;
         }
 
+        public Builder accountNonLocked(Boolean accountNonLocked) {
+            this.accountNonLocked = accountNonLocked;
+            return this;
+        }
+
+        public Builder lockedTime(LocalDateTime lockedTime) {
+            this.lockedTime = lockedTime;
+            return this;
+        }
+
         public Builder lastLoginTime(LocalDateTime lastLoginTime) {
             this.lastLoginTime = lastLoginTime;
             return this;
@@ -442,6 +482,8 @@ public class UserDetailDTO {
                     this.gender,
                     this.birthday,
                     this.status,
+                    this.accountNonLocked,
+                    this.lockedTime,
                     this.lastLoginTime,
                     this.lastLoginIp,
                     this.roles,

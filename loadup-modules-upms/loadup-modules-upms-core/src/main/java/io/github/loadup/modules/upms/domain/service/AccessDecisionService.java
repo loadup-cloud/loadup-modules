@@ -77,7 +77,7 @@ public class AccessDecisionService {
                     .filter(role -> Objects.equals(role.getDataScope(), DataScope.CUSTOM_DEPARTMENTS.code()))
                     .map(Role::getId)
                     .toList();
-            UserPermissionService.batches(ids, batch -> custom.putAll(roleGateway.findDepartmentIdsByRoleIds(batch)));
+            ReadBatches.batches(ids, batch -> custom.putAll(roleGateway.findDepartmentIdsByRoleIds(batch)));
         }
         Boolean inTree = null;
         for (Role role : granting) {

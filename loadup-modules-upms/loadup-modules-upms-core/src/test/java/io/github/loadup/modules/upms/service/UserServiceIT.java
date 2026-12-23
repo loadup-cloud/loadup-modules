@@ -182,7 +182,13 @@ class UserServiceIT {
         var account = users.findById(id).orElseThrow();
         assertThat(users.recordLoginFailure(id, account.getPassword(), 1)).isTrue();
         var timedLock = users.findById(id).orElseThrow().getLockedTime();
+        var temporary = userService.getUserById(id);
+        assertThat(temporary.getStatus()).isEqualTo((short) 2);
+        assertThat(temporary.getAccountNonLocked()).isFalse();
+        assertThat(temporary.getLockedTime()).isEqualTo(timedLock);
         userService.lockUser(id);
+        assertThat(userService.getUserById(id).getStatus()).isEqualTo((short) 1);
+        assertThat(userService.getUserById(id).getAccountNonLocked()).isFalse();
         assertThat(users.releaseExpiredLock(id, timedLock)).isFalse();
         var manual = users.findById(id).orElseThrow();
         assertThat(manual.temporaryLockExpired(manual.getLockedTime().plusDays(1), 30))

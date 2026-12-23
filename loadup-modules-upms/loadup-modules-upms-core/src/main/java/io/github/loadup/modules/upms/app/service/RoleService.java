@@ -30,6 +30,7 @@ import io.github.loadup.modules.upms.domain.gateway.PermissionGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.model.Role;
+import io.github.loadup.modules.upms.domain.service.ReadBatches;
 import io.github.loadup.modules.upms.domain.valueobject.DataScope;
 import java.util.ArrayList;
 import java.util.HashMap;

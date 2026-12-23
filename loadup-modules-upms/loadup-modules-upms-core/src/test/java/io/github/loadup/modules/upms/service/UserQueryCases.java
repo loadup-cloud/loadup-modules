@@ -52,6 +52,31 @@ abstract class UserQueryCases {
     PlatformTransactionManager transactions;
 
     @Test
+    void manualLockIsVisibleInListAndDetailWithoutChangingEnablement(FixtureSession db) {
+        var dept = seed(db);
+        for (var name : List.of("alpha", "beta")) {
+            var query = UserPageQuery.builder().deptId(dept).username(name).build();
+            var before = users.queryUsers(query).getData().iterator().next();
+            assertThat(before.getAccountNonLocked()).isTrue();
+            users.lockUser(before.getId());
+            var detail = users.getUserById(before.getId());
+            assertThat(detail.getStatus()).isEqualTo(before.getStatus());
+            assertThat(detail.getAccountNonLocked()).isFalse();
+            assertThat(detail.getLockedTime()).isNotNull();
+            assertThat(users.queryUsers(query).getData()).singleElement().satisfies(row -> {
+                assertThat(row.getStatus()).isEqualTo(before.getStatus());
+                assertThat(row.getAccountNonLocked()).isFalse();
+                assertThat(row.getLockedTime()).isEqualTo(detail.getLockedTime());
+            });
+            users.unlockUser(before.getId());
+            var unlocked = users.getUserById(before.getId());
+            assertThat(unlocked.getStatus()).isEqualTo(before.getStatus());
+            assertThat(unlocked.getAccountNonLocked()).isTrue();
+            assertThat(unlocked.getLockedTime()).isNull();
+        }
+    }
+
+    @Test
     void combinesLiteralNameFiltersAndExactContacts(FixtureSession db) {
         var dept = seed(db);
         var query = UserPageQuery.builder().keyword("  %_  ").deptId(dept).build();

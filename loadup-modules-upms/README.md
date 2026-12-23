@@ -155,6 +155,8 @@ loadup:
 
 ## 用户查询
 
+列表和详情返回 `accountNonLocked` 和可空的锁定时间 `lockedTime`。`status=2` 表示临时锁定。手动锁定保留原启停状态，`accountNonLocked=false`。新增角色需同时满足 `status=1` 和 `accountNonLocked=true`。
+
 超级管理员通过 `POST /api/upms/user/list` 查询用户。例如 `{"keyword":"张","deptId":"10001","status":1,"page":1,"size":20}`。跨账号、昵称、姓名搜索使用 `keyword`，`username` 只筛选账号。详见[用户分页契约](loadup-modules-upms-client/README.md#用户分页)。结果保留直接分配的停用角色，联系方式仍按 WebMVC 规则脱敏。
 
 ## 用户角色分配

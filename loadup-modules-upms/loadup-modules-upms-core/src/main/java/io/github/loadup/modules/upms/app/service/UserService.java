@@ -35,6 +35,7 @@ import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.Department;
 import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.model.User;
+import io.github.loadup.modules.upms.domain.service.ReadBatches;
 import io.github.loadup.modules.upms.domain.valueobject.UserStatus;
 import java.time.Clock;
 import java.time.LocalDateTime;

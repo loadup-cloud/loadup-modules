@@ -13,18 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.loadup.modules.upms.app.service;
+package io.github.loadup.modules.upms.domain.service;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 /** Bounds IN parameters when assembling paged results and trees. */
-final class ReadBatches {
+public final class ReadBatches {
     private static final int SIZE = 256;
 
     private ReadBatches() {}
 
-    static void batches(List<String> ids, Consumer<List<String>> action) {
+    public static void batches(List<String> ids, Consumer<List<String>> action) {
         for (int start = 0; start < ids.size(); start += SIZE) {
             action.accept(ids.subList(start, Math.min(start + SIZE, ids.size())));
         }

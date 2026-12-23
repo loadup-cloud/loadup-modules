@@ -17,7 +17,9 @@ package io.github.loadup.modules.upms.app.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.modules.upms.app.strategy.LoginCredentials;
+import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.command.UserLoginCommand;
+import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.dto.AccessDecisionDTO;
 import io.github.loadup.modules.upms.client.dto.DepartmentDTO;
 import io.github.loadup.modules.upms.client.dto.LoginEntryDTO;
@@ -39,9 +41,22 @@ import org.mapstruct.Mapping;
 /** Maps upms domain models to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface UpmsDTOConverter {
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "username", source = "command.username")
+    @Mapping(target = "password", source = "command.password")
+    @Mapping(target = "nickname", source = "command.nickname", defaultExpression = "java(command.username())")
+    @Mapping(target = "email", source = "command.email")
+    @Mapping(target = "mobile", source = "command.mobile")
+    @Mapping(target = "deptId", source = "departmentId")
+    @Mapping(target = "createdBy", constant = "0")
+    @Mapping(target = "roleIds", source = "roleIds")
+    UserCreateCommand toRegistration(UserRegisterCommand command, String departmentId, List<String> roleIds);
+
     @Mapping(target = "extra", ignore = true)
     LoginCredentials toCredentials(UserLoginCommand command);
 
+    @Mapping(target = "accountNonLocked", source = "user.accountNonLocked")
+    @Mapping(target = "lockedTime", source = "user.lockedTime")
     @Mapping(target = "deptName", source = "departmentName")
     @Mapping(target = "roles", source = "roles")
     UserDetailDTO toUser(User user, String departmentName, List<RoleDTO> roles);
