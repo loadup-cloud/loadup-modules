@@ -32,6 +32,9 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Login log gateway backed by JDBC. */
 @Repository
@@ -42,6 +45,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
             "id, user_id, username, login_time, logout_time, ip_address, login_location, browser, os, login_status,"
                     + " login_message, login_type, provider, created_at, updated_at";
     private static final String FROM = " FROM upms_login_log WHERE TRUE";
+    private static final String NEWEST_FIRST = " ORDER BY login_time DESC, id DESC";
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -106,16 +110,19 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public PageResult<LoginLog> findByUserId(String userId, PageQuery query) {
         return page(" AND user_id = :userId", new MapSqlParameterSource("userId", userId), query);
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public PageResult<LoginLog> findByUsername(String username, PageQuery query) {
         return page(" AND username = :username", new MapSqlParameterSource("username", username), query);
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public PageResult<LoginLog> findByDateRange(LocalDateTime startTime, LocalDateTime endTime, PageQuery query) {
         return page(
                 " AND login_time BETWEEN :startTime AND :endTime",
@@ -124,6 +131,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public PageResult<LoginLog> findFailedLogins(LocalDateTime startTime, LocalDateTime endTime, PageQuery query) {
         return page(
                 " AND login_status = :loginStatus AND login_time BETWEEN :startTime AND :endTime",
@@ -143,10 +151,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
     @Override
     public List<LoginLog> findByLoginTimeBetween(LocalDateTime startTime, LocalDateTime endTime) {
         return jdbc
-                .sql("SELECT "
-                        + COLUMNS
-                        + FROM
-                        + " AND login_time BETWEEN :startTime AND :endTime ORDER BY login_time DESC")
+                .sql("SELECT " + COLUMNS + FROM + " AND login_time BETWEEN :startTime AND :endTime" + NEWEST_FIRST)
                 .param("startTime", startTime)
                 .param("endTime", endTime)
                 .query(LoginLogGatewayImpl::map)
@@ -157,6 +162,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public PageResult<LoginLog> findAll(PageQuery query) {
         return page("", new MapSqlParameterSource(), query);
     }
@@ -183,7 +189,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
     @Override
     public List<LoginLog> findByUserId(String userId) {
         return jdbc
-                .sql("SELECT " + COLUMNS + FROM + " AND user_id = :userId ORDER BY login_time DESC")
+                .sql("SELECT " + COLUMNS + FROM + " AND user_id = :userId" + NEWEST_FIRST)
                 .param("userId", userId)
                 .query(LoginLogGatewayImpl::map)
                 .list()
@@ -197,7 +203,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
         return jdbc.sql("SELECT "
                         + COLUMNS
                         + FROM
-                        + " AND user_id = :userId AND login_status = :loginStatus ORDER BY login_time DESC LIMIT 1")
+                        + " AND user_id = :userId AND login_status = :loginStatus" + NEWEST_FIRST + " LIMIT 1")
                 .param("userId", userId)
                 .param("loginStatus", SUCCESS)
                 .query(LoginLogGatewayImpl::map)
@@ -209,7 +215,7 @@ public class LoginLogGatewayImpl implements LoginLogGateway {
         long total = count(predicate, params);
         params.addValue("limit", query.pageSize()).addValue("offset", ((long) query.pageNum() - 1) * query.pageSize());
         List<LoginLog> items = jdbc
-                .sql("SELECT " + COLUMNS + FROM + predicate + " ORDER BY login_time DESC LIMIT :limit OFFSET :offset")
+                .sql("SELECT " + COLUMNS + FROM + predicate + NEWEST_FIRST + " LIMIT :limit OFFSET :offset")
                 .paramSource(params)
                 .query(LoginLogGatewayImpl::map)
                 .list()

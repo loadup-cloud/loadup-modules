@@ -16,9 +16,14 @@
 package io.github.loadup.modules.upms.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.doAnswer;
 
+import io.github.loadup.commons.request.query.IdQuery;
+import io.github.loadup.modules.upms.client.command.UserUpdateCommand;
+import io.github.loadup.modules.upms.client.dto.LoginEntryDTO;
 import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
+import io.github.loadup.modules.upms.client.facade.AccountSecurityFacade;
 import io.github.loadup.modules.upms.client.facade.UserFacade;
 import io.github.loadup.modules.upms.client.query.UserPageQuery;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
@@ -29,9 +34,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Stubber;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -41,6 +49,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 abstract class UserQueryCases {
     @Autowired
     UserFacade users;
+
+    @Autowired
+    AccountSecurityFacade security;
+
+    @MockitoSpyBean
+    JdbcClient client;
 
     @MockitoSpyBean
     RoleGateway roles;
@@ -178,30 +192,69 @@ abstract class UserQueryCases {
     }
 
     @Test
+    void detailReadsUserRolesAndDepartmentFromOneSnapshot(FixtureSession db) {
+        var dept = seed(db);
+        var user = dept + "a";
+        changeAssociationsDuringRead(dept, user).doCallRealMethod().when(roles).findByUserId(user);
+
+        var before = users.getUserById(new IdQuery(user));
+        assertThat(before.getDeptName()).isEqualTo("Original");
+        assertThat(before.getRoles())
+                .singleElement()
+                .satisfies(role -> assertThat(role.getId()).isEqualTo(dept));
+
+        var after = users.getUserById(new IdQuery(user));
+        assertThat(after.getDeptName()).isEqualTo("Renamed");
+        assertThat(after.getRoles()).isEmpty();
+    }
+
+    @Test
+    void detailUsesCommittedStateWhileUpdateReturnsItsOwnWrites(FixtureSession db) {
+        var dept = seed(db);
+        var user = dept + "a";
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            var update = new UserUpdateCommand();
+            update.setId(user);
+            update.setNickname("Changed");
+            update.setExpectedRoleIds(List.of(dept));
+            update.setRoleIds(List.of());
+            var changed = users.updateUser(update);
+            assertThat(changed.getNickname()).isEqualTo("Changed");
+            assertThat(changed.getRoles()).isEmpty();
+
+            var committed = users.getUserById(user);
+            assertThat(committed.getNickname()).isEqualTo("Twin%_");
+            assertThat(committed.getRoles()).hasSize(1);
+        });
+        assertThat(users.getUserById(user).getNickname()).isEqualTo("Changed");
+    }
+
+    private Stubber changeAssociationsDuringRead(String dept, String user) {
+        return doAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly())
+                    .isTrue();
+            assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
+                    .isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+            var writer = new TransactionTemplate(transactions);
+            writer.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            writer.executeWithoutResult(status -> {
+                jdbc.update("DELETE FROM upms_user_role WHERE user_id = ?", user);
+                jdbc.update(
+                        "UPDATE upms_department SET dept_name = ?, updated_at = ? WHERE id = ?",
+                        "Renamed",
+                        LocalDateTime.now(),
+                        dept);
+            });
+            return call.callRealMethod();
+        });
+    }
+
+    @Test
     void relatedRowsUseTheSameSnapshotAsThePage(FixtureSession db) {
         var dept = seed(db);
         var query = UserPageQuery.builder().deptId(dept).username("alpha").build();
         var user = dept + "a";
-        doAnswer(call -> {
-                    assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly())
-                            .isTrue();
-                    assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
-                            .isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-                    var writer = new TransactionTemplate(transactions);
-                    writer.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-                    writer.executeWithoutResult(status -> {
-                        jdbc.update("DELETE FROM upms_user_role WHERE user_id = ?", user);
-                        jdbc.update(
-                                "UPDATE upms_department SET dept_name = ?, updated_at = ? WHERE id = ?",
-                                "Renamed",
-                                LocalDateTime.now(),
-                                dept);
-                    });
-                    return call.callRealMethod();
-                })
-                .doCallRealMethod()
-                .when(roles)
-                .findRoleIdsByUserIds(List.of(user));
+        changeAssociationsDuringRead(dept, user).doCallRealMethod().when(roles).findRoleIdsByUserIds(List.of(user));
         assertThat(users.queryUsers(query).getData()).singleElement().satisfies(row -> {
             assertThat(row.getDeptName()).isEqualTo("Original");
             assertThat(row.getRoles()).singleElement().satisfies(role -> {
@@ -213,6 +266,66 @@ abstract class UserQueryCases {
             assertThat(row.getDeptName()).isEqualTo("Renamed");
             assertThat(row.getRoles()).isEmpty();
         });
+    }
+
+    @Test
+    void loginHistoryBreaksTimeTiesAndKeepsTheTotalOnEmptyPages(FixtureSession db) {
+        var user = seedLogins(db);
+        assertThat(security.loginHistory(user, 1, 2).getData())
+                .extracting(LoginEntryDTO::id)
+                .containsExactly(user + "0", user + "2");
+        assertThat(security.loginHistory(user, 2, 2).getData())
+                .extracting(LoginEntryDTO::id)
+                .containsExactly(user + "1");
+        var empty = security.loginHistory(user, 3, 2);
+        assertThat(empty.getData()).isEmpty();
+        assertThat(empty.getPageInfo().totalCount()).isEqualTo(3L);
+    }
+
+    @Test
+    void loginHistoryUsesTheSameSnapshotWhenCleanupCommitsAfterCount(FixtureSession db) {
+        var user = seedLogins(db);
+        var cleaned = new AtomicBoolean();
+        doAnswer(call -> {
+                    if (cleaned.compareAndSet(false, true)) {
+                        assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly())
+                                .isTrue();
+                        assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
+                                .isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+                        var writer = new TransactionTemplate(transactions);
+                        writer.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                        writer.executeWithoutResult(
+                                status -> assertThat(jdbc.update("DELETE FROM upms_login_log WHERE id = ?", user + "1"))
+                                        .isEqualTo(1));
+                    }
+                    return call.callRealMethod();
+                })
+                .when(client)
+                .sql(contains("ORDER BY login_time"));
+        var page = security.loginHistory(user, 1, 10);
+        assertThat(cleaned).isTrue();
+        assertThat(page.getPageInfo().totalCount()).isEqualTo(3L);
+        assertThat(page.getData()).hasSize(3);
+        assertThat(security.loginHistory(user, 1, 10).getPageInfo().totalCount())
+                .isEqualTo(2L);
+    }
+
+    private static String seedLogins(FixtureSession db) {
+        var at = LocalDateTime.of(2026, 10, 21, 9, 30);
+        return db.given(
+                id -> FixturePlan.of(
+                        id,
+                        login(id + "1", id, at),
+                        login(id + "2", id, at),
+                        login(id + "0", id, at.plusSeconds(1)),
+                        login(id + "4", id + "other", at.plusSeconds(2))),
+                UUID.randomUUID().toString());
+    }
+
+    private static FixturePlan.Operation login(String id, String user, LocalDateTime at) {
+        return FixturePlan.insert(
+                RowKey.of("upms_login_log", "id", id),
+                Map.of("user_id", user, "username", user, "login_time", at, "created_at", at, "updated_at", at));
     }
 
     private static String seed(FixtureSession db) {

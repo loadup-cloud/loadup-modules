@@ -214,7 +214,7 @@ CREATE TABLE IF NOT EXISTS upms_login_log
     updated_at     TIMESTAMP(6) NOT NULL,
     PRIMARY KEY (id)
 );
-CREATE INDEX IF NOT EXISTS idx_login_user_id ON upms_login_log (user_id);
+CREATE INDEX IF NOT EXISTS idx_login_user_time_id ON upms_login_log (user_id, login_time DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_login_time ON upms_login_log (login_time);
 CREATE INDEX IF NOT EXISTS idx_login_status ON upms_login_log (login_status);

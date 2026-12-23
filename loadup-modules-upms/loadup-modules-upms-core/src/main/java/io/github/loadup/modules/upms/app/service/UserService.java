@@ -225,11 +225,21 @@ public class UserService implements UserFacade {
         }
     }
 
-    /** Get user by ID */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public UserDetailDTO getUserById(IdQuery idQuery) {
-        User user = userGateway
-                .findById(idQuery.id())
-                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
+        return loadUserDetail(idQuery.id());
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
+    public UserDetailDTO getUserById(String userId) {
+        return loadUserDetail(userId);
+    }
+
+    private UserDetailDTO loadUserDetail(String userId) {
+        User user =
+                userGateway.findById(userId).orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
         return convertToDetailDTO(user);
     }
 
@@ -365,7 +375,7 @@ public class UserService implements UserFacade {
         }
     }
 
-    /** Convert User entity to UserDetailDTO */
+    /** Keep association reads in the current read or write transaction. */
     private UserDetailDTO convertToDetailDTO(User user) {
         List<RoleDTO> roles = roleGateway.findByUserId(user.getId()).stream()
                 .map(dtoConverter::toRoleSummary)
@@ -377,10 +387,5 @@ public class UserService implements UserFacade {
                         .map(Department::getDeptName)
                         .orElse(null);
         return dtoConverter.toUser(user, departmentName, roles);
-    }
-
-    @Override
-    public UserDetailDTO getUserById(String userId) {
-        return getUserById(new IdQuery(userId));
     }
 }
