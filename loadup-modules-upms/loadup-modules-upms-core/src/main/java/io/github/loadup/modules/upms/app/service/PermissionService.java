@@ -144,13 +144,15 @@ public class PermissionService implements PermissionFacade {
         return permissions.stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
+    @AuthorizationSnapshot
     public List<PermissionDTO> getUserPermissions(String userId) {
         List<Permission> permissions = userPermissionService.getUserPermissions(userId);
         return permissions.stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
+    @AuthorizationSnapshot
     public List<PermissionDTO> getUserMenuTree(String userId) {
-        List<Permission> granted = userPermissionService.getUserMenuPermissions(userId);
+        var granted = userPermissionService.grantedIds(userId);
         if (granted.isEmpty()) {
             return List.of();
         }
@@ -159,8 +161,13 @@ public class PermissionService implements PermissionFacade {
                 .filter(Permission::isEnabled)
                 .filter(permission -> Boolean.TRUE.equals(permission.getVisible()))
                 .collect(Collectors.toMap(Permission::getId, permission -> permission));
-        Set<String> included = granted.stream().map(Permission::getId).collect(Collectors.toSet());
-        for (Permission permission : granted) {
+        Set<String> included =
+                visible.keySet().stream().filter(granted::contains).collect(Collectors.toSet());
+        for (String id : granted) {
+            var permission = visible.get(id);
+            if (permission == null) {
+                continue;
+            }
             Permission parent = visible.get(permission.getParentId());
             // An ungranted container can display granted children, but a page requires its own grant.
             while (parent != null

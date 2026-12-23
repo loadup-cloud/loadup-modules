@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.domain.gateway;
 
 import io.github.loadup.modules.upms.domain.model.Department;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Persistence gateway for departments. */
@@ -36,6 +37,8 @@ public interface DepartmentGateway {
 
     /** Find department by ID */
     Optional<Department> findById(String id);
+
+    Map<String, String> findNamesByIds(List<String> ids);
 
     /** Find department by code */
     Optional<Department> findByDeptCode(String deptCode);

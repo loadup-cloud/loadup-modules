@@ -26,6 +26,7 @@ import io.github.loadup.modules.upms.infrastructure.converter.UserConverter;
 import io.github.loadup.modules.upms.infrastructure.dataobject.UserDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -42,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserGatewayImpl implements UserGateway {
     private static final String FROM = " FROM upms_user WHERE ";
     private static final String COLUMNS =
-            "id, username, password, nickname, real_name, dept_id, email, email_verified, mobile, mobile_verified,"
+            "id, username, nickname, real_name, dept_id, email, email_verified, mobile, mobile_verified,"
                     + " avatar, gender, birthday, status, account_non_expired, account_non_locked,"
                     + " credentials_non_expired, last_login_time, last_login_ip, login_fail_count, locked_time,"
                     + " password_update_time, remark, created_by, updated_by, created_at, updated_at";
@@ -302,18 +303,62 @@ public class UserGatewayImpl implements UserGateway {
     }
 
     @Override
-    public PageResult<User> findAll(PageQuery query, String sortBy, String sortOrder) {
-        return page("TRUE", params(), query, sortBy, sortOrder);
-    }
-
-    @Override
-    public PageResult<User> search(String keyword, PageQuery query, String sortBy, String sortOrder) {
-        return page(
-                "(username LIKE :keyword OR nickname LIKE :keyword OR real_name LIKE :keyword)",
-                params().addValue("keyword", "%" + keyword + "%"),
-                query,
-                sortBy,
-                sortOrder);
+    public PageResult<User> search(PageQuery page, Filter filter) {
+        var conditions = new ArrayList<String>();
+        var args = params();
+        if (filter.keyword() != null) {
+            conditions.add("""
+                    (POSITION(:keyword IN username) > 0 OR POSITION(:keyword IN nickname) > 0
+                    OR POSITION(:keyword IN real_name) > 0)
+                    """);
+            args.addValue("keyword", filter.keyword());
+        }
+        if (filter.username() != null) {
+            conditions.add("POSITION(:username IN username) > 0");
+            args.addValue("username", filter.username());
+        }
+        if (filter.nickname() != null) {
+            conditions.add("POSITION(:nickname IN nickname) > 0");
+            args.addValue("nickname", filter.nickname());
+        }
+        if (filter.realName() != null) {
+            conditions.add("POSITION(:realName IN real_name) > 0");
+            args.addValue("realName", filter.realName());
+        }
+        if (filter.email() != null) {
+            conditions.add("email = :email");
+            args.addValue("email", filter.email());
+        }
+        if (filter.mobile() != null) {
+            conditions.add("mobile = :mobile");
+            args.addValue("mobile", filter.mobile());
+        }
+        if (filter.deptId() != null) {
+            conditions.add("dept_id = :deptId");
+            args.addValue("deptId", filter.deptId());
+        }
+        if (filter.status() != null) {
+            conditions.add("status = :status");
+            args.addValue("status", filter.status());
+        }
+        String predicate = conditions.isEmpty() ? "TRUE" : String.join(" AND ", conditions);
+        long total = jdbc.queryForObject("SELECT COUNT(*)" + FROM + predicate, args, Long.class);
+        long offset = (page.page() - 1L) * page.size();
+        if (offset >= total) {
+            return PageResult.of(List.of(), total, page.page(), page.size());
+        }
+        String column = switch (filter.sort()) {
+            case CREATED_AT -> "created_at";
+            case USERNAME -> "username";
+            case NICKNAME -> "(nickname IS NULL) ASC, nickname";
+            case ID -> "id";
+        };
+        String direction = filter.descending() ? " DESC" : " ASC";
+        String order = " ORDER BY " + column + direction
+                + (filter.sort() == SortField.ID ? "" : ", id" + direction)
+                + " LIMIT :limit OFFSET :offset";
+        args.addValue("limit", page.size()).addValue("offset", offset);
+        return PageResult.of(list(predicate, args, order), total, page.page(), page.size());
     }
 
     @Override
@@ -366,31 +411,8 @@ public class UserGatewayImpl implements UserGateway {
                                 params().addValue("id", id),
                                 String.class)
                         .isEmpty()) {
-            throw new IllegalArgumentException("Active department not found");
+            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_DOES_NOT_EXIST_OR_IS_DISABLED);
         }
-    }
-
-    private PageResult<User> page(
-            String predicate, MapSqlParameterSource params, PageQuery page, String sortBy, String sortOrder) {
-        String column = switch (sortBy) {
-            case "createdAt" -> "created_at";
-            case "username" -> "username";
-            case "nickname" -> "nickname";
-            case "id" -> "id";
-            default -> throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_USER_SORT_FIELD);
-        };
-        long total = count(predicate, params);
-        params.addValue("limit", page.pageSize()).addValue("offset", ((long) page.pageNum() - 1) * page.pageSize());
-        String order = " ORDER BY "
-                + column
-                + ("DESC".equalsIgnoreCase(sortOrder) ? " DESC" : " ASC")
-                + " LIMIT :limit OFFSET :offset";
-        return PageResult.of(list(predicate, params, order), total, page.pageNum(), page.pageSize());
-    }
-
-    private long count(String predicate, MapSqlParameterSource params) {
-        Long count = jdbc.queryForObject("SELECT COUNT(*)" + FROM + predicate, params, Long.class);
-        return count == null ? 0 : count;
     }
 
     private List<User> list(String predicate, MapSqlParameterSource params, String suffix) {

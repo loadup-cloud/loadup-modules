@@ -1,0 +1,221 @@
+/*
+ * Copyright (C) 2025-2026 LoadUp Cloud
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.loadup.modules.upms.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
+
+import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
+import io.github.loadup.modules.upms.client.facade.UserFacade;
+import io.github.loadup.modules.upms.client.query.UserPageQuery;
+import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
+import io.github.loadup.testify.fixture.FixturePlan;
+import io.github.loadup.testify.fixture.FixtureSession;
+import io.github.loadup.testify.fixture.RowKey;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+abstract class UserQueryCases {
+    @Autowired
+    UserFacade users;
+
+    @MockitoSpyBean
+    RoleGateway roles;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PlatformTransactionManager transactions;
+
+    @Test
+    void combinesLiteralNameFiltersAndExactContacts(FixtureSession db) {
+        var dept = seed(db);
+        var query = UserPageQuery.builder().keyword("  %_  ").deptId(dept).build();
+        assertThat(users.queryUsers(query).getData())
+                .extracting(UserDetailDTO::getUsername)
+                .containsExactly("beta", "alpha");
+        query.setUsername("alp");
+        assertThat(users.queryUsers(query).getData())
+                .extracting(UserDetailDTO::getUsername)
+                .containsExactly("alpha");
+        query.setUsername(null);
+        query.setNickname("Twin");
+        query.setRealName("Ada");
+        query.setStatus((short) 0);
+        query.setEmail(" alpha@example.org ");
+        query.setMobile("13800000001");
+        assertThat(users.queryUsers(query).getPageInfo().totalCount()).isOne();
+        query.setRealName("Bea");
+        assertThat(users.queryUsers(query).getData()).isEmpty();
+        query.setRealName(null);
+        query.setNickname("Ada");
+        assertThat(users.queryUsers(query).getData()).isEmpty();
+        query.setNickname(null);
+        query.setEmail("alpha@");
+        assertThat(users.queryUsers(query).getData()).isEmpty();
+        query.setEmail(null);
+        query.setMobile("1380000000");
+        assertThat(users.queryUsers(query).getData()).isEmpty();
+        query.setMobile(null);
+        query.setStatus((short) 1);
+        assertThat(users.queryUsers(query).getData())
+                .extracting(UserDetailDTO::getUsername)
+                .containsExactly("beta");
+        query.setStatus(null);
+        query.setKeyword("example.org");
+        assertThat(users.queryUsers(query).getData()).isEmpty();
+        query.setKeyword("Ada");
+        query.setDeptId("missing");
+        assertThat(users.queryUsers(query).getData()).isEmpty();
+        query.setDeptId(dept);
+        assertThat(users.queryUsers(query).getData()).hasSize(1);
+        query.setKeyword(null);
+        query.setUsername("Ada");
+        assertThat(users.queryUsers(query).getData()).isEmpty();
+    }
+
+    @Test
+    void breaksTiesByIdAndPreservesCountBeyondLastPage(FixtureSession db) {
+        var query = UserPageQuery.builder()
+                .deptId(seed(db))
+                .size(1)
+                .sortBy("nickname")
+                .sortOrder("asc")
+                .build();
+        assertThat(users.queryUsers(query).getData())
+                .extracting(UserDetailDTO::getUsername)
+                .containsExactly("alpha");
+        query.setPage(2);
+        assertThat(users.queryUsers(query).getData())
+                .extracting(UserDetailDTO::getUsername)
+                .containsExactly("beta");
+        query.setSortBy("createdAt");
+        query.setSortOrder("DESC");
+        assertThat(users.queryUsers(query).getData())
+                .extracting(UserDetailDTO::getUsername)
+                .containsExactly("beta");
+        query.setPage(4);
+        var page = users.queryUsers(query);
+        assertThat(page.getData()).isEmpty();
+        assertThat(page.getPageInfo().totalCount()).isEqualTo(3L);
+    }
+
+    @Test
+    void relatedRowsUseTheSameSnapshotAsThePage(FixtureSession db) {
+        var dept = seed(db);
+        var query = UserPageQuery.builder().deptId(dept).username("alpha").build();
+        var user = dept + "a";
+        doAnswer(call -> {
+                    assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly())
+                            .isTrue();
+                    assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
+                            .isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+                    var writer = new TransactionTemplate(transactions);
+                    writer.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                    writer.executeWithoutResult(status -> {
+                        jdbc.update("DELETE FROM upms_user_role WHERE user_id = ?", user);
+                        jdbc.update(
+                                "UPDATE upms_department SET dept_name = ?, updated_at = ? WHERE id = ?",
+                                "Renamed",
+                                LocalDateTime.now(),
+                                dept);
+                    });
+                    return call.callRealMethod();
+                })
+                .doCallRealMethod()
+                .when(roles)
+                .findRoleIdsByUserIds(List.of(user));
+        assertThat(users.queryUsers(query).getData()).singleElement().satisfies(row -> {
+            assertThat(row.getDeptName()).isEqualTo("Original");
+            assertThat(row.getRoles()).singleElement().satisfies(role -> {
+                assertThat(role.getRoleCode()).isEqualTo(dept);
+                assertThat(role.getStatus()).isEqualTo((short) 0);
+            });
+        });
+        assertThat(users.queryUsers(query).getData()).singleElement().satisfies(row -> {
+            assertThat(row.getDeptName()).isEqualTo("Renamed");
+            assertThat(row.getRoles()).isEmpty();
+        });
+    }
+
+    private static String seed(FixtureSession db) {
+        var now = LocalDateTime.now();
+        return db.given(
+                id -> FixturePlan.of(
+                        id,
+                        FixturePlan.insert(
+                                RowKey.of("upms_department", "id", id),
+                                Map.of("dept_name", "Original", "dept_code", id, "created_at", now, "updated_at", now)),
+                        FixturePlan.insert(
+                                RowKey.of("upms_role", "id", id),
+                                Map.of(
+                                        "role_name",
+                                        "Old",
+                                        "role_code",
+                                        id,
+                                        "status",
+                                        0,
+                                        "created_at",
+                                        now,
+                                        "updated_at",
+                                        now)),
+                        member(id, "alpha", "Ada", "Twin%_", "13800000001", 0, now),
+                        member(id, "beta", "Bea", "Twin%_", "13800000002", 1, now),
+                        member(id, "charlie", "Chris", "TwinXX", "13800000003", 2, now),
+                        FixturePlan.insert(
+                                RowKey.of("upms_user_role", "id", id),
+                                Map.of("user_id", id + "a", "role_id", id, "created_at", now, "updated_at", now))),
+                UUID.randomUUID().toString());
+    }
+
+    private static FixturePlan.Operation member(
+            String dept, String name, String realName, String nickname, String mobile, int status, LocalDateTime now) {
+        return FixturePlan.insert(
+                RowKey.of("upms_user", "id", dept + name.charAt(0)),
+                Map.of(
+                        "username",
+                        name,
+                        "dept_id",
+                        dept,
+                        "real_name",
+                        realName,
+                        "nickname",
+                        nickname,
+                        "email",
+                        name + "@example.org",
+                        "mobile",
+                        mobile,
+                        "status",
+                        status,
+                        "password",
+                        "{noop}fixture-only",
+                        "created_at",
+                        now,
+                        "updated_at",
+                        now));
+    }
+}

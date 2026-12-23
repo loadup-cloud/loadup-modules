@@ -15,11 +15,10 @@
  */
 package io.github.loadup.modules.upms.authserver;
 
+import io.github.loadup.modules.upms.app.service.LoginAuthorizationService;
 import io.github.loadup.modules.upms.client.command.UserLoginCommand;
 import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
 import io.github.loadup.modules.upms.client.facade.AuthenticationFacade;
-import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
-import io.github.loadup.modules.upms.domain.service.UserPermissionService;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -32,16 +31,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 /** Authenticates upms credentials and exposes them as an {@link UpmsPrincipal}. */
 public final class UpmsAuthenticationProvider implements AuthenticationProvider {
     private final AuthenticationFacade authenticationService;
-    private final RoleGateway roleGateway;
-    private final UserPermissionService permissionService;
+    private final LoginAuthorizationService authorization;
 
     public UpmsAuthenticationProvider(
-            AuthenticationFacade authenticationService,
-            RoleGateway roleGateway,
-            UserPermissionService permissionService) {
+            AuthenticationFacade authenticationService, LoginAuthorizationService authorization) {
         this.authenticationService = authenticationService;
-        this.roleGateway = roleGateway;
-        this.permissionService = permissionService;
+        this.authorization = authorization;
     }
 
     @Override
@@ -62,15 +57,13 @@ public final class UpmsAuthenticationProvider implements AuthenticationProvider 
             throw new BadCredentialsException("Invalid username or password", ex);
         }
         List<GrantedAuthority> authorities = new ArrayList<>();
-        roleGateway.findByUserId(user.getUserId()).stream()
-                .filter(role -> role.isEnabled()
-                        && role.getRoleCode() != null
-                        && !role.getRoleCode().isBlank())
-                .forEach(role -> authorities.add(new SimpleGrantedAuthority(
-                        role.getRoleCode().startsWith("ROLE_") ? role.getRoleCode() : "ROLE_" + role.getRoleCode())));
-        permissionService
-                .getUserPermissionCodes(user.getUserId())
-                .forEach(code -> authorities.add(new SimpleGrantedAuthority(code)));
+        var granted = authorization
+                .load(user.getUserId())
+                .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
+        granted.roleCodes()
+                .forEach(code ->
+                        authorities.add(new SimpleGrantedAuthority(code.startsWith("ROLE_") ? code : "ROLE_" + code)));
+        granted.permissionCodes().forEach(code -> authorities.add(new SimpleGrantedAuthority(code)));
         UpmsPrincipal principal = new UpmsPrincipal(user.getUserId(), user.getUsername(), authorities);
         return UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
     }

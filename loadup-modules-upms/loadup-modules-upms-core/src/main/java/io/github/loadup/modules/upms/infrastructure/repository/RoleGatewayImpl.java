@@ -234,8 +234,20 @@ public class RoleGatewayImpl implements RoleGateway {
     }
 
     @Override
+    public List<Role> findByIds(List<String> ids) {
+        return ids.isEmpty() ? List.of() : find("r.id IN (:value)", ids);
+    }
+
+    @Override
     public List<Role> findByUserId(String userId) {
         return find("EXISTS (SELECT 1 FROM upms_user_role ur WHERE ur.role_id = r.id AND ur.user_id = :value)", userId);
+    }
+
+    @Override
+    public Map<String, List<String>> findRoleIdsByUserIds(List<String> userIds) {
+        return relationsByOwner(
+                "SELECT user_id, role_id FROM upms_user_role WHERE user_id IN (:ids) ORDER BY user_id, role_id",
+                userIds);
     }
 
     @Override
@@ -480,24 +492,36 @@ public class RoleGatewayImpl implements RoleGateway {
     }
 
     @Override
+    public List<String> findGrantingRoleIds(List<String> roleIds, String permissionId) {
+        if (roleIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.queryForList(
+                """
+                SELECT role_id FROM upms_role_permission
+                WHERE permission_id = :permission AND role_id IN (:roles)
+                """, params().addValue("permission", permissionId).addValue("roles", roleIds), String.class);
+    }
+
+    @Override
     public Map<String, List<String>> findPermissionIdsByRoleIds(List<String> roleIds) {
-        return relationsByRole(
+        return relationsByOwner(
                 "SELECT role_id, permission_id FROM upms_role_permission WHERE role_id IN (:ids) ORDER BY role_id, permission_id",
                 roleIds);
     }
 
     @Override
     public Map<String, List<String>> findDepartmentIdsByRoleIds(List<String> roleIds) {
-        return relationsByRole(
+        return relationsByOwner(
                 "SELECT role_id, dept_id FROM upms_role_department WHERE role_id IN (:ids) ORDER BY role_id, dept_id",
                 roleIds);
     }
 
-    private Map<String, List<String>> relationsByRole(String sql, List<String> roleIds) {
+    private Map<String, List<String>> relationsByOwner(String sql, List<String> ownerIds) {
         Map<String, List<String>> result = new HashMap<>();
-        if (!roleIds.isEmpty()) {
-            jdbc.query(sql, params().addValue("ids", roleIds), rs -> {
-                result.computeIfAbsent(rs.getString("role_id"), ignored -> new ArrayList<>())
+        if (!ownerIds.isEmpty()) {
+            jdbc.query(sql, params().addValue("ids", ownerIds), rs -> {
+                result.computeIfAbsent(rs.getString(1), ignored -> new ArrayList<>())
                         .add(rs.getString(2));
             });
         }

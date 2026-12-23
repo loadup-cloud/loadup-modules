@@ -52,6 +52,14 @@ Client Service / Web Controller → 应用服务编排 → 领域服务 / Gatewa
 
 普通资料更新不写父节点和层级。负责人指派、用户转部门及删除用户都先锁用户，再写或锁部门。删除按 `leader_user_id` 索引清空关联并更新审计时间。自定义 Gateway 应遵守相同的事务和锁定顺序。
 
+## 用户分页与关联装配
+
+`UserService.queryUsers` 在独立的只读可重复读事务内执行计数、分页和关联查询。外层未提交的写入在本次查询中不可见。单页内数据一致，跨请求翻页期间发生的增删仍可能影响 OFFSET 的位置。
+
+自定义 `UserGateway` 使用 `search(PageQuery, Filter)` 替代原分页重载。计数和记录共享筛选谓词，默认 JDBC 查询通过 `POSITION` 匹配字面子串，列表不读取密码散列。排序字段从枚举映射为固定 SQL。
+
+空页只计数。非空页通过 `RoleGateway.findRoleIdsByUserIds` 获取直接关系，再以 `RoleGateway.findByIds` 和 `DepartmentGateway.findNamesByIds` 批量读取去重后的角色和部门。每批最多 256 个 ID，保留用户分页顺序和停用角色，不展开继承权限。
+
 ## 用户角色并发控制
 
 权限变更在同一事务内执行。自定义 `PermissionGateway.lockForUpdate` 需按 ID 顺序锁定当前权限与移动目标，新增和更新时用锁定读取沿父链检查缺失与环路。删除先锁目标，再锁定查询任一直接子节点，即使 MySQL 已建立可重复读快照也不能用旧快照判断是否允许删除。确认无子节点后清理角色关联，校验权限删除行数。
@@ -107,6 +115,15 @@ Client Service / Web Controller → 应用服务编排 → 领域服务 / Gatewa
 `UserSensitiveReadService` 不依赖具体审计实现，通过 `ObjectProvider<SensitiveReadAudit>` 支持普通 UPMS 无审计部署；明文操作必须有
 recorder。顺序为参数校验 → 租户范围内目标查询 → 最新角色及资源数据范围判定 → 可靠审计 → MapStruct
 输出映射。任一步失败不返回原值。禁止超级管理员短路或根据请求参数关闭审计。
+
+## 授权批量读取
+
+`UserPermissionService` 只在单次请求内保存角色索引。直接角色查询一次，按层加载未访问的上级，停用、缺失或重复节点截断。内存遍历保留直接角色及其祖先的原判定顺序。每批最多 256 个不同 ID，查询次数随继承深度及分片数变化。
+
+- `LoginAuthorizationService` 重新核对账号状态。仅启用的直接角色产生角色码，父角色只贡献启用权限。权限详情按去重后的 ID 批量读取。
+- 菜单按授权 ID 与启用且可见的菜单取交集，允许补齐无路径容器。未授权页面不能作为容器补入。
+- 资源判定按精确权限码查找启用权限，分批筛选直接授予该权限的角色。仅为匹配角色批量读取自定义部门，并按授予角色分别判断。一次判定最多遍历一次相同的部门路径。
+- `SensitiveSubjectReader` 通过独立 Spring Bean 建立快照边界，审计不占用该快照连接。
 
 ## 权限与数据边界
 

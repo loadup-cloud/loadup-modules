@@ -160,6 +160,11 @@ public class PermissionGatewayImpl implements PermissionGateway {
     }
 
     @Override
+    public List<Permission> findByIds(List<String> ids) {
+        return ids.isEmpty() ? List.of() : find("p.id IN (:value)", ids);
+    }
+
+    @Override
     public List<Permission> findByRoleId(String roleId) {
         return find(
                 "EXISTS (SELECT 1 FROM upms_role_permission rp WHERE rp.permission_id = p.id AND rp.role_id = :value)",

@@ -33,7 +33,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Auto-configures the upms application layer. */
 @AutoConfiguration
-@EnableConfigurationProperties(UpmsSecurityProperties.class)
+@EnableConfigurationProperties({UpmsSecurityProperties.class, RegistrationProperties.class})
 @ComponentScan(basePackages = "io.github.loadup.modules.upms.app")
 public class UpmsAutoConfiguration {
 
@@ -57,7 +57,8 @@ public class UpmsAutoConfiguration {
             UserGateway userGateway,
             RoleGateway roleGateway,
             PermissionGateway permissionGateway,
-            DepartmentGateway departmentGateway) {
-        return new AccessDecisionService(userGateway, roleGateway, permissionGateway, departmentGateway);
+            DepartmentGateway departmentGateway,
+            UserPermissionService permissions) {
+        return new AccessDecisionService(userGateway, roleGateway, permissionGateway, departmentGateway, permissions);
     }
 }

@@ -31,6 +31,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.modules.upms.app.converter.UserSensitiveConverter;
 import io.github.loadup.modules.upms.app.service.SensitiveReadAudit;
+import io.github.loadup.modules.upms.app.service.SensitiveSubjectReader;
 import io.github.loadup.modules.upms.app.service.UserSensitiveReadService;
 import io.github.loadup.modules.upms.client.dto.UserSensitiveDTO;
 import io.github.loadup.modules.upms.client.query.SensitiveReadPurpose;
@@ -64,7 +65,9 @@ class UserSensitiveReadServiceTest {
             factory.addBean("audit", audit);
         }
         return new UserSensitiveReadService(
-                users, decisions, factory.getBeanProvider(SensitiveReadAudit.class), converter);
+                new SensitiveSubjectReader(users, decisions),
+                factory.getBeanProvider(SensitiveReadAudit.class),
+                converter);
     }
 
     @Test

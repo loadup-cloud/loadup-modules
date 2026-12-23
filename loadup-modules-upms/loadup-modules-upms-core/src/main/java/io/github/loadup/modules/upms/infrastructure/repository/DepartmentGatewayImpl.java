@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
@@ -193,6 +194,20 @@ public class DepartmentGatewayImpl implements DepartmentGateway {
         }
         jdbc.update("DELETE FROM upms_role_department WHERE dept_id = :id", values);
         requireCount(1, jdbc.update("DELETE FROM upms_department WHERE id = :id", values));
+    }
+
+    @Override
+    public Map<String, String> findNamesByIds(List<String> ids) {
+        var names = new HashMap<String, String>();
+        if (!ids.isEmpty()) {
+            jdbc.query(
+                    "SELECT id, dept_name FROM upms_department WHERE id IN (:ids)",
+                    params().addValue("ids", ids),
+                    rs -> {
+                        names.put(rs.getString("id"), rs.getString("dept_name"));
+                    });
+        }
+        return names;
     }
 
     @Override

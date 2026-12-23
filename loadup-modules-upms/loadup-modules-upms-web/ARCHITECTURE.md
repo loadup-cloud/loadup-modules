@@ -46,6 +46,8 @@ HTTP /api/** → Controller → App Service → Client DTO 响应
 账号安全 Controller 只接受旧密码、新密码和确认值，用户 ID 取自 Resource Server 验证后的 `LoadUpUser`。登录记录查询按该 ID
 过滤；管理员用户管理 API 与本人安全 API 分开授权。
 
+`UpmsAuthenticationProvider` 在凭证校验完成后调用 core 的 `LoginAuthorizationService.load`。账号已失效时拒绝签发。角色码沿用 `ROLE_` 前缀规则，继承的权限不赋予父角色身份。
+
 ## 装配规则
 
 - [`UpmsWebAutoConfiguration`](src/main/java/io/github/loadup/modules/upms/web/UpmsWebAutoConfiguration.java) 在

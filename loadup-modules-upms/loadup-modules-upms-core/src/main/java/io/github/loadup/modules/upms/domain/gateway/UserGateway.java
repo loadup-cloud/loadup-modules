@@ -70,11 +70,31 @@ public interface UserGateway {
     /** Find users by department ID */
     List<User> findByDeptId(String deptId);
 
-    /** Find all users (with pagination) */
-    PageResult<User> findAll(PageQuery query, String sortBy, String sortOrder);
+    enum SortField {
+        CREATED_AT,
+        USERNAME,
+        NICKNAME,
+        ID
+    }
 
-    /** Search users by keyword */
-    PageResult<User> search(String keyword, PageQuery query, String sortBy, String sortOrder);
+    record Filter(
+            String keyword,
+            String username,
+            String nickname,
+            String realName,
+            String email,
+            String mobile,
+            String deptId,
+            Short status,
+            SortField sort,
+            boolean descending) {
+        @Override
+        public String toString() {
+            return "UserFilter[sort=" + sort + ", descending=" + descending + "]";
+        }
+    }
+
+    PageResult<User> search(PageQuery page, Filter filter);
 
     /** Check if username exists */
     boolean existsByUsername(String username);

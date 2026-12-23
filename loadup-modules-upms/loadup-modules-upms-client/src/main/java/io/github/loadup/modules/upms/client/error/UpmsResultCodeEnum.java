@@ -21,6 +21,7 @@ import io.github.loadup.commons.result.ResultCode;
 /** Result codes raised by the upms module. */
 public enum UpmsResultCodeEnum implements ResultCode {
     UNSUPPORTED_USER_SORT_FIELD("UPMS_UNSUPPORTED_USER_SORT_FIELD", "Unsupported user sort field"),
+    REGISTRATION_DISABLED("UPMS_REGISTRATION_DISABLED", "Public registration is disabled"),
     USERNAME_ALREADY_EXISTS("UPMS_USERNAME_ALREADY_EXISTS", "Username already exists"),
     EMAIL_IS_ALREADY_REGISTERED("UPMS_EMAIL_IS_ALREADY_REGISTERED", "Email is already registered"),
     PHONE_NUMBER_IS_ALREADY_REGISTERED("UPMS_PHONE_NUMBER_IS_ALREADY_REGISTERED", "Phone number is already registered"),

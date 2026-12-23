@@ -38,7 +38,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -48,7 +47,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Role management facade backed by upms domain services. */
 @Service
 public class RoleService implements RoleFacade {
-    private static final int READ_BATCH_SIZE = 256;
     private final UpmsDTOConverter dtoConverter;
 
     private final RoleGateway roleGateway;
@@ -262,11 +260,11 @@ public class RoleService implements RoleFacade {
                 .filter(id -> !names.containsKey(id))
                 .distinct()
                 .toList();
-        batches(missingParents, ids -> names.putAll(roleGateway.findNamesByIds(ids)));
+        ReadBatches.batches(missingParents, ids -> names.putAll(roleGateway.findNamesByIds(ids)));
 
         Map<String, List<String>> grants = new HashMap<>();
         Map<String, List<String>> departments = new HashMap<>();
-        batches(roles.stream().map(Role::getId).toList(), ids -> {
+        ReadBatches.batches(roles.stream().map(Role::getId).toList(), ids -> {
             grants.putAll(roleGateway.findPermissionIdsByRoleIds(ids));
             departments.putAll(roleGateway.findDepartmentIdsByRoleIds(ids));
         });
@@ -274,7 +272,7 @@ public class RoleService implements RoleFacade {
         var permissionIds =
                 grants.values().stream().flatMap(List::stream).distinct().toList();
         Map<String, Permission> permissions = new HashMap<>();
-        batches(permissionIds, ids -> {
+        ReadBatches.batches(permissionIds, ids -> {
             for (var permission : permissionGateway.findSummariesByIds(ids)) {
                 permissions.put(permission.getId(), permission);
             }
@@ -293,12 +291,6 @@ public class RoleService implements RoleFacade {
                             departments.getOrDefault(role.getId(), List.of()));
                 })
                 .toList();
-    }
-
-    private static void batches(List<String> ids, Consumer<List<String>> action) {
-        for (int start = 0; start < ids.size(); start += READ_BATCH_SIZE) {
-            action.accept(ids.subList(start, Math.min(start + READ_BATCH_SIZE, ids.size())));
-        }
     }
 
     /** Convert Role entity to RoleDTO */

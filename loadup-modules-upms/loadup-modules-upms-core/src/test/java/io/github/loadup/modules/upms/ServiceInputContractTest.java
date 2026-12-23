@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.modules.upms.app.autoconfigure.RegistrationProperties;
 import io.github.loadup.modules.upms.app.autoconfigure.UpmsSecurityProperties;
 import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
 import io.github.loadup.modules.upms.app.security.PasswordPolicySettings;
@@ -42,7 +42,6 @@ import io.github.loadup.modules.upms.client.command.UserPasswordChangeCommand;
 import io.github.loadup.modules.upms.client.command.UserPasswordResetCommand;
 import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
-import io.github.loadup.modules.upms.client.facade.UserQueryFacade;
 import io.github.loadup.modules.upms.client.query.UserPageQuery;
 import io.github.loadup.modules.upms.client.validation.PasswordPolicy;
 import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
@@ -51,6 +50,7 @@ import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.User;
 import io.github.loadup.modules.upms.infrastructure.repository.LocalVerificationCodeStore;
+import jakarta.validation.Validator;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +58,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 class ServiceInputContractTest {
@@ -111,8 +112,7 @@ class ServiceInputContractTest {
         change.setConfirmPassword(value);
         var reset = new UserPasswordResetCommand();
         reset.setNewPassword(value);
-        var register = new UserRegisterCommand();
-        register.setPassword(value);
+        var register = new UserRegisterCommand("new_user", value, null, null, null);
         var codes = mock(VerificationCodeService.class);
         var resetService =
                 new PasswordResetService(users, codes, passwords, policy, Optional.empty(), Optional.empty());
@@ -120,9 +120,10 @@ class ServiceInputContractTest {
                 users,
                 roles,
                 mock(LoginLogGateway.class),
-                passwords,
+                new RegistrationProperties(true, "dept", null),
+                new DefaultListableBeanFactory().getBeanProvider(Validator.class),
                 mock(LoginStrategyManager.class),
-                mock(UserQueryFacade.class),
+                service,
                 mock(UpmsDTOConverter.class),
                 Clock.systemUTC(),
                 policy);
@@ -262,6 +263,18 @@ class ServiceInputContractTest {
     }
 
     @Test
+    void hidesContactAndKeywordFiltersFromDiagnostics() {
+        var query = UserPageQuery.builder()
+                .keyword("ExampleName")
+                .realName("FullName")
+                .mobile("13800000001")
+                .email("example@example.org")
+                .build();
+        assertThat(query.toString())
+                .doesNotContain(query.getKeyword(), query.getRealName(), query.getEmail(), query.getMobile());
+    }
+
+    @Test
     void defaultsPaginationAndPassesWhitelistedSortToPersistencePort() {
         var service = service();
         var query = new UserPageQuery();
@@ -269,15 +282,25 @@ class ServiceInputContractTest {
         query.setSize(null);
         query.setSortBy("username");
         query.setSortOrder("ASC");
-        when(users.findAll(any(), eq("username"), eq("ASC"))).thenReturn(PageResult.of(List.of(), 0, 1, 20));
+        when(users.search(any(), any())).thenReturn(PageResult.of(List.of(), 0, 1, 20));
         var page = service.queryUsers(query);
         assertThat(page.getPageInfo().pageIndex()).isEqualTo(1);
         assertThat(page.getPageInfo().pageSize()).isEqualTo(20);
-        verify(users).findAll(argThat(p -> p.pageNum() == 1 && p.pageSize() == 20), eq("username"), eq("ASC"));
+        verify(users)
+                .search(
+                        argThat(p -> p.pageNum() == 1 && p.pageSize() == 20),
+                        argThat(filter -> filter.sort() == UserGateway.SortField.USERNAME && !filter.descending()));
+        verifyNoInteractions(roles);
         clearInvocations(users);
         query.setSortBy("id DESC; DROP TABLE users");
         assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
         query.setSortBy("id");
+        query.setSortOrder("sideways");
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
+        query.setSortOrder("DESC");
+        query.setStatus((short) 3);
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
+        query.setStatus(null);
         query.setSize(101);
         assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
         verifyNoInteractions(users);

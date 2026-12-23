@@ -17,6 +17,16 @@
 和错误报文；认证拒绝由 Resource Server 处理。用户名密码登录由本模块的 authserver 适配提供 `/api/auth/login`；在
 `loadup.security.resource-server.permit-all` 中放行应用开放的登录与注册路径。Admin 使用邮箱重置时同时放行上表中的规则查询和重置路径。
 
+## 自助注册
+
+只有宿主启用 [注册策略](../README.md#自助注册) 并放行 `POST /api/auth/register` 时才提供匿名注册。业务开关默认关闭，关闭时合法请求进入 Facade 后返回 `UPMS_REGISTRATION_DISABLED`。
+
+```json
+{"username":"sample_user","password":"ExampleOnly_123!","email":"sample@example.org"}
+```
+
+成功返回 `UserDetailDTO`，不签发令牌。联系方式保持未验证。该接口不提供图形或短信验证码验证，要求此能力的宿主应保持关闭。
+
 ## 登录接口
 
 认证日志记录服务端观察到的客户端 IP；部署反向代理时应在可信网络边界处理转发地址，认证入口不会直接信任客户端提供的

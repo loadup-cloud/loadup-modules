@@ -36,6 +36,7 @@ public class AccessCheckService implements AccessCheckFacade {
     }
 
     @Override
+    @AuthorizationSnapshot
     public AccessDecisionDTO check(AccessCheckCommand command) {
         if (command == null) {
             return new AccessDecisionDTO(false, "INVALID_REQUEST", null);

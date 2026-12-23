@@ -21,36 +21,46 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.modules.upms.app.service.LoginAuthorizationService;
 import io.github.loadup.modules.upms.client.command.UserLoginCommand;
 import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
 import io.github.loadup.modules.upms.client.facade.AuthenticationFacade;
-import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
-import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.service.UserPermissionService;
-import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 class UpmsAuthenticationProviderTest {
     @Test
+    void refusesAnAccountThatBecameInactiveDuringLogin() {
+        var authentication = mock(AuthenticationFacade.class);
+        when(authentication.login(any()))
+                .thenReturn(AuthenticatedUserDTO.builder().userId("locked").build());
+        var authorization = mock(LoginAuthorizationService.class);
+        var provider = new UpmsAuthenticationProvider(authentication, authorization);
+        Assertions.assertThatThrownBy(
+                        () -> provider.authenticate(new UsernamePasswordAuthenticationToken("ada", "secret")))
+                .isInstanceOf(BadCredentialsException.class);
+        verify(authorization).load("locked");
+    }
+
+    @Test
     void delegatesCredentialsAndReturnsUserIdAndAuthorities() {
         AuthenticationFacade authenticationService = mock(AuthenticationFacade.class);
-        RoleGateway roleGateway = mock(RoleGateway.class);
-        UserPermissionService permissionService = mock(UserPermissionService.class);
+        var authorization = mock(LoginAuthorizationService.class);
         when(authenticationService.login(any(UserLoginCommand.class)))
                 .thenReturn(AuthenticatedUserDTO.builder()
                         .userId("u-1")
                         .username("ada")
                         .build());
-        Role role = new Role();
-        role.setRoleCode("ADMIN");
-        role.setStatus((short) 1);
-        when(roleGateway.findByUserId("u-1")).thenReturn(List.of(role));
-        when(permissionService.getUserPermissionCodes("u-1")).thenReturn(Set.of("user:write"));
+        when(authorization.load("u-1"))
+                .thenReturn(Optional.of(new UserPermissionService.Authorities(Set.of("ADMIN"), Set.of("user:write"))));
 
-        var provider = new UpmsAuthenticationProvider(authenticationService, roleGateway, permissionService);
+        var provider = new UpmsAuthenticationProvider(authenticationService, authorization);
         var result = provider.authenticate(new UsernamePasswordAuthenticationToken("ada", "secret"));
 
         ArgumentCaptor<UserLoginCommand> command = ArgumentCaptor.forClass(UserLoginCommand.class);

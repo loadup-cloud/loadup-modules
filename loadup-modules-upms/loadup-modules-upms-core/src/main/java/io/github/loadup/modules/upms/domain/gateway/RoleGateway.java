@@ -47,8 +47,14 @@ public interface RoleGateway {
     /** Find role by code */
     Optional<Role> findByRoleCode(String roleCode);
 
+    /** Load complete rows for one bounded batch of IDs. */
+    List<Role> findByIds(List<String> ids);
+
     /** Find roles by user ID */
     List<Role> findByUserId(String userId);
+
+    /** Read direct memberships, including disabled roles. */
+    Map<String, List<String>> findRoleIdsByUserIds(List<String> userIds);
 
     /** Find roles by parent role ID */
     List<Role> findByParentId(String parentId);
@@ -100,6 +106,9 @@ public interface RoleGateway {
     PageResult<Role> search(PageQuery page, Filter filter);
 
     Map<String, String> findNamesByIds(List<String> roleIds);
+
+    /** Return only the roles in this batch that directly grant the requested permission. */
+    List<String> findGrantingRoleIds(List<String> roleIds, String permissionId);
 
     Map<String, List<String>> findPermissionIdsByRoleIds(List<String> roleIds);
 

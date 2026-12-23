@@ -22,29 +22,22 @@ import io.github.loadup.modules.upms.client.dto.UserSensitiveDTO;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 import io.github.loadup.modules.upms.client.facade.UserSensitiveReadFacade;
 import io.github.loadup.modules.upms.client.query.UserSensitiveQuery;
-import io.github.loadup.modules.upms.domain.gateway.UserGateway;
-import io.github.loadup.modules.upms.domain.service.AccessDecisionService;
-import io.github.loadup.modules.upms.domain.valueobject.ResourceAttributes;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /** Audited facade for reading sensitive user profile fields. */
 @Service
 public class UserSensitiveReadService implements UserSensitiveReadFacade {
     public static final String PERMISSION = "upms:user:sensitive:read";
-    private final UserGateway users;
-    private final AccessDecisionService decisions;
+    private final SensitiveSubjectReader subjects;
     private final ObjectProvider<SensitiveReadAudit> audits;
     private final UserSensitiveConverter converter;
 
     public UserSensitiveReadService(
-            UserGateway users,
-            AccessDecisionService decisions,
+            SensitiveSubjectReader subjects,
             ObjectProvider<SensitiveReadAudit> audits,
             UserSensitiveConverter converter) {
-        this.users = users;
-        this.decisions = decisions;
+        this.subjects = subjects;
         this.audits = audits;
         this.converter = converter;
     }
@@ -58,12 +51,7 @@ public class UserSensitiveReadService implements UserSensitiveReadFacade {
                 || query.purpose() == null) {
             throw new CommonException(UpmsResultCodeEnum.INVALID_SENSITIVE_READ_REQUEST);
         }
-        var subject = users.findById(query.id()).orElseThrow(() -> new AccessDeniedException("Sensitive read denied"));
-        var decision =
-                decisions.decide(actorId, PERMISSION, new ResourceAttributes(subject.getId(), subject.getDeptId()));
-        if (!decision.allowed()) {
-            throw new AccessDeniedException("Sensitive read denied");
-        }
+        var subject = subjects.authorizedSubject(actorId, query.id());
         var audit = audits.getIfAvailable();
         if (audit == null) {
             throw new CommonException(CommonResultCodeEnum.SYS_ERROR);

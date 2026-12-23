@@ -17,9 +17,8 @@ package io.github.loadup.modules.upms.authserver;
 
 import io.github.loadup.components.authserver.properties.LoadUpAuthServerProperties;
 import io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration;
+import io.github.loadup.modules.upms.app.service.LoginAuthorizationService;
 import io.github.loadup.modules.upms.client.facade.AuthenticationFacade;
-import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
-import io.github.loadup.modules.upms.domain.service.UserPermissionService;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -41,10 +40,8 @@ public class UpmsAuthServerAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(UpmsAuthenticationProvider.class)
     public UpmsAuthenticationProvider upmsAuthenticationProvider(
-            AuthenticationFacade authenticationService,
-            RoleGateway roleGateway,
-            UserPermissionService permissionService) {
-        return new UpmsAuthenticationProvider(authenticationService, roleGateway, permissionService);
+            AuthenticationFacade authenticationService, LoginAuthorizationService authorization) {
+        return new UpmsAuthenticationProvider(authenticationService, authorization);
     }
 
     @Bean

@@ -7,6 +7,8 @@
 `loadup-modules-upms-web`。登录失败跟踪和临时锁定由 `loadup.modules.upms.security.login` 控制。创建用户和修改资料时可设置启用（1）或禁用（0），锁定操作使用专用接口。默认连续失败 5 次后临时锁定 30 分钟，到期后在密码登录时解除。管理员手动锁定不会因超时自动解除，解锁禁用账号后仍需单独启用。新密码强度使用
 `loadup.modules.upms.security.password-strength`，默认 `normal`。宿主配置 ConfigCenter binder 后，该键可动态更新。
 
+自定义持久化适配需要实现 `RoleGateway.findByIds`、`RoleGateway.findGrantingRoleIds` 和 `PermissionGateway.findByIds`。批量读取返回完整实体，授权角色查询仅返回指定候选中直接授予该权限的角色 ID。所有读取需使用同一事务数据源，详见 [授权批量读取](ARCHITECTURE.md#授权批量读取)。
+
 ## 引入
 
 ```xml
@@ -20,6 +22,8 @@
 接口或登录签发时引入 [Web 适配](../loadup-modules-upms-web/README.md)。
 
 ## 装配与配置
+
+[自助注册](../README.md#自助注册) 默认关闭。通过 `loadup.modules.upms.registration` 配置初始部门和可选角色。启用后使用 Bean Validation 校验 Facade 请求，Boot 自动装配提供 `jakarta.validation.Validator`，手工装配时也需提供该 Bean。
 
 默认验证码存储为有界本地缓存。跨副本共享时配置 `loadup.modules.upms.verification.store=redis`，按[验证码存储](../README.md#验证码存储)引入 Redis 并设置共享密钥。
 自定义装配且不加载持久化自动配置时，需自行提供 `VerificationCodeStore`。

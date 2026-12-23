@@ -15,8 +15,6 @@
  */
 package io.github.loadup.modules.upms.app.service;
 
-import io.github.loadup.commons.domain.PageResult;
-import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
@@ -35,16 +33,18 @@ import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.Department;
+import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.model.User;
 import io.github.loadup.modules.upms.domain.valueobject.UserStatus;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.Objects;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** User lifecycle facade backed by upms domain services. */
@@ -232,35 +232,82 @@ public class UserService implements UserFacade {
         return convertToDetailDTO(user);
     }
 
-    /** Query users with pagination */
+    /** Keep count, page and membership reads in one snapshot, even for transactional callers. */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public PageDTO<UserDetailDTO> queryUsers(UserPageQuery query) {
+        if (query == null) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
+        }
         var pagination = query.pagination();
-        String sortBy = query.getSortBy() == null ? "createdAt" : query.getSortBy();
-        String sortOrder = query.getSortOrder() == null ? "DESC" : query.getSortOrder();
-        if (!Set.of("createdAt", "username", "nickname", "id").contains(sortBy)
-                || !Set.of("ASC", "DESC").contains(sortOrder.toUpperCase(Locale.ROOT))) {
+        var status = query.getStatus();
+        if (status != null && status != UserStatus.LOCKED) {
+            requireProfileStatus(status);
+        }
+        var sort = switch (query.getSortBy() == null ? "createdAt" : query.getSortBy()) {
+            case "createdAt" -> UserGateway.SortField.CREATED_AT;
+            case "username" -> UserGateway.SortField.USERNAME;
+            case "nickname" -> UserGateway.SortField.NICKNAME;
+            case "id" -> UserGateway.SortField.ID;
+            default -> throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_USER_SORT_FIELD_OR_DIRECTION);
+        };
+        String order = query.getSortOrder() == null ? "DESC" : query.getSortOrder();
+        if (!"ASC".equalsIgnoreCase(order) && !"DESC".equalsIgnoreCase(order)) {
             throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_USER_SORT_FIELD_OR_DIRECTION);
         }
-        PageQuery pageQuery = pagination;
+        var filter = new UserGateway.Filter(
+                term(query.getKeyword()),
+                term(query.getUsername()),
+                term(query.getNickname()),
+                term(query.getRealName()),
+                term(query.getEmail()),
+                term(query.getMobile()),
+                term(query.getDeptId()),
+                status,
+                sort,
+                "DESC".equalsIgnoreCase(order));
+        var page = userGateway.search(pagination, filter);
+        return PageDTO.of(assemble(page.records()), page.total(), page.page(), page.size());
+    }
 
-        PageResult<User> userPage;
-        if (query.getUsername() != null || query.getEmail() != null || query.getMobile() != null) {
-            String keyword = query.getUsername();
-            if (keyword == null) {
-                keyword = query.getEmail();
-            }
-            if (keyword == null) {
-                keyword = query.getMobile();
-            }
-            userPage = userGateway.search(keyword, pageQuery, sortBy, sortOrder);
-        } else {
-            userPage = userGateway.findAll(pageQuery, sortBy, sortOrder);
+    private static String term(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private List<UserDetailDTO> assemble(List<User> users) {
+        if (users.isEmpty()) {
+            return List.of();
         }
-
-        List<UserDetailDTO> dtoList =
-                userPage.records().stream().map(this::convertToDetailDTO).collect(Collectors.toList());
-
-        return PageDTO.of(dtoList, userPage.total(), userPage.page(), userPage.size());
+        var userIds = users.stream().map(User::getId).distinct().toList();
+        var memberships = new HashMap<String, List<String>>();
+        ReadBatches.batches(userIds, ids -> memberships.putAll(roleGateway.findRoleIdsByUserIds(ids)));
+        var roleIds = userIds.stream()
+                .flatMap(id -> memberships.getOrDefault(id, List.of()).stream())
+                .distinct()
+                .toList();
+        var roles = new HashMap<String, Role>();
+        ReadBatches.batches(roleIds, ids -> {
+            for (Role role : roleGateway.findByIds(ids)) {
+                roles.put(role.getId(), role);
+            }
+        });
+        var deptIds = users.stream()
+                .map(User::getDeptId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        var names = new HashMap<String, String>();
+        ReadBatches.batches(deptIds, ids -> names.putAll(departmentGateway.findNamesByIds(ids)));
+        return users.stream()
+                .map(user -> {
+                    var summaries = memberships.getOrDefault(user.getId(), List.of()).stream()
+                            .map(roles::get)
+                            .filter(Objects::nonNull)
+                            .map(dtoConverter::toRoleSummary)
+                            .toList();
+                    return dtoConverter.toUser(user, names.get(user.getDeptId()), summaries);
+                })
+                .toList();
     }
 
     /** Change user password */

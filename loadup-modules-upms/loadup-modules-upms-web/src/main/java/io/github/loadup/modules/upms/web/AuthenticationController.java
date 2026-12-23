@@ -22,6 +22,7 @@ import io.github.loadup.modules.upms.client.facade.AuthenticationFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,7 +40,7 @@ public class AuthenticationController {
     @PostMapping("/auth/register")
     @Operation(summary = "Register a user account")
     @SecurityRequirements
-    public SuccessResponse<UserDetailDTO> register(@RequestBody UserRegisterCommand command) {
+    public SuccessResponse<UserDetailDTO> register(@Valid @RequestBody UserRegisterCommand command) {
         return SuccessResponse.of(authenticationService.register(command));
     }
 }

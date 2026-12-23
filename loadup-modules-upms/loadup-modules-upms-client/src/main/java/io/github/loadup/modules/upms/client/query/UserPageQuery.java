@@ -17,6 +17,7 @@ package io.github.loadup.modules.upms.client.query;
 
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
+import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -26,26 +27,33 @@ import jakarta.validation.constraints.Pattern;
 /** Paged query for users. */
 public class UserPageQuery {
 
-    @Schema(description = "Username")
+    @Schema(description = "Literal substring of username, nickname or real name")
+    @DiagnosticHidden
+    private String keyword;
+
+    @Schema(description = "Literal username substring")
     private String username;
 
-    @Schema(description = "Nickname")
+    @Schema(description = "Literal nickname substring")
     private String nickname;
 
-    @Schema(description = "Real name")
+    @Schema(description = "Literal real name substring")
+    @DiagnosticHidden
     private String realName;
 
-    @Schema(description = "Email")
+    @Schema(description = "Exact email")
+    @DiagnosticHidden
     private String email;
 
-    @Schema(description = "Mobile")
+    @Schema(description = "Exact mobile")
+    @DiagnosticHidden
     private String mobile;
 
-    @Schema(description = "Dept id")
+    @Schema(description = "Exact department ID")
     private String deptId;
 
-    @Schema(description = "Current lifecycle status")
-    private Short status;
+    @Schema(description = "Account status: 0 disabled, 1 enabled, 2 temporarily locked")
+    @Min(0) @Max(2) private Short status;
 
     // Pagination
     @Min(1) @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")
@@ -66,6 +74,7 @@ public class UserPageQuery {
     private String sortOrder = "DESC";
 
     public UserPageQuery(
+            String keyword,
             String username,
             String nickname,
             String realName,
@@ -77,6 +86,7 @@ public class UserPageQuery {
             @Min(1) @Max(100) Integer size,
             String sortBy,
             String sortOrder) {
+        this.keyword = keyword;
         this.username = username;
         this.nickname = nickname;
         this.realName = realName;
@@ -94,6 +104,14 @@ public class UserPageQuery {
 
     public static Builder builder() {
         return new Builder();
+    }
+
+    public String getKeyword() {
+        return keyword;
+    }
+
+    public void setKeyword(String keyword) {
+        this.keyword = keyword;
     }
 
     public String getUsername() {
@@ -195,6 +213,7 @@ public class UserPageQuery {
 
     /** Fluent builder for {@link UserPageQuery}. */
     public static class Builder {
+        private String keyword;
         private String username;
         private String nickname;
         private String realName;
@@ -210,6 +229,11 @@ public class UserPageQuery {
         private String sortBy = "createdAt";
 
         private String sortOrder = "DESC";
+
+        public Builder keyword(String keyword) {
+            this.keyword = keyword;
+            return this;
+        }
 
         public Builder username(String username) {
             this.username = username;
@@ -268,6 +292,7 @@ public class UserPageQuery {
 
         public UserPageQuery build() {
             return new UserPageQuery(
+                    this.keyword,
                     this.username,
                     this.nickname,
                     this.realName,

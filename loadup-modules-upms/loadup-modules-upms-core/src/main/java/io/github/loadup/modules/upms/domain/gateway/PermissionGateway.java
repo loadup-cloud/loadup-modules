@@ -40,6 +40,9 @@ public interface PermissionGateway {
     /** Find permission by code */
     Optional<Permission> findByPermissionCode(String permissionCode);
 
+    /** Load complete rows for one bounded batch of IDs. */
+    List<Permission> findByIds(List<String> ids);
+
     /** Find permissions by role ID */
     List<Permission> findByRoleId(String roleId);
 

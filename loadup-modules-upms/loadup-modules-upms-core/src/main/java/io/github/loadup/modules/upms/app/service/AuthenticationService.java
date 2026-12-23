@@ -18,10 +18,12 @@ package io.github.loadup.modules.upms.app.service;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
+import io.github.loadup.modules.upms.app.autoconfigure.RegistrationProperties;
 import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
 import io.github.loadup.modules.upms.app.strategy.LoginCredentials;
 import io.github.loadup.modules.upms.app.strategy.LoginStrategyManager;
 import io.github.loadup.modules.upms.app.strategy.LoginType;
+import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.command.UserLoginCommand;
 import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
@@ -29,16 +31,18 @@ import io.github.loadup.modules.upms.client.dto.UserDetailDTO;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 import io.github.loadup.modules.upms.client.facade.AuthenticationFacade;
 import io.github.loadup.modules.upms.client.facade.PasswordPolicyFacade;
-import io.github.loadup.modules.upms.client.facade.UserQueryFacade;
+import io.github.loadup.modules.upms.client.facade.UserFacade;
 import io.github.loadup.modules.upms.domain.gateway.LoginLogGateway;
 import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.LoginLog;
 import io.github.loadup.modules.upms.domain.model.User;
+import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,18 +55,20 @@ public class AuthenticationService implements AuthenticationFacade {
     private final UserGateway userGateway;
     private final RoleGateway roleGateway;
     private final LoginLogGateway loginLogGateway;
-    private final PasswordEncoder passwordEncoder;
+    private final RegistrationProperties registration;
+    private final ObjectProvider<Validator> validator;
     private final PasswordPolicyFacade passwordPolicies;
     private final LoginStrategyManager loginStrategyManager;
-    private final UserQueryFacade userQueryService;
+    private final UserFacade userService;
 
     public AuthenticationService(
             UserGateway userGateway,
             RoleGateway roleGateway,
             LoginLogGateway loginLogGateway,
-            PasswordEncoder passwordEncoder,
+            RegistrationProperties registration,
+            ObjectProvider<Validator> validator,
             LoginStrategyManager loginStrategyManager,
-            UserQueryFacade userQueryService,
+            UserFacade userService,
             UpmsDTOConverter dtoConverter,
             Clock clock,
             PasswordPolicyFacade passwordPolicies) {
@@ -71,10 +77,11 @@ public class AuthenticationService implements AuthenticationFacade {
         this.userGateway = userGateway;
         this.roleGateway = roleGateway;
         this.loginLogGateway = loginLogGateway;
-        this.passwordEncoder = passwordEncoder;
+        this.registration = registration;
+        this.validator = validator;
         this.passwordPolicies = passwordPolicies;
         this.loginStrategyManager = loginStrategyManager;
-        this.userQueryService = userQueryService;
+        this.userService = userService;
     }
 
     /** User login */
@@ -122,46 +129,33 @@ public class AuthenticationService implements AuthenticationFacade {
     @Transactional
     @Override
     public UserDetailDTO register(UserRegisterCommand command) {
+        if (!registration.enabled()) {
+            throw new CommonException(UpmsResultCodeEnum.REGISTRATION_DISABLED);
+        }
         if (command == null) {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
-        passwordPolicies.currentPolicy().requireValid(command.getPassword());
-        // Check if username exists
-        if (userGateway.existsByUsername(command.getUsername())) {
-            throw new CommonException(UpmsResultCodeEnum.USERNAME_ALREADY_EXISTS);
+        passwordPolicies.currentPolicy().requireValid(command.password());
+        if (!validator.getObject().validate(command).isEmpty()) {
+            throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
-
-        // Check if email exists
-        if (command.getEmail() != null && userGateway.existsByEmail(command.getEmail())) {
-            throw new CommonException(UpmsResultCodeEnum.EMAIL_IS_ALREADY_REGISTERED);
+        var create = new UserCreateCommand();
+        create.setUsername(command.username());
+        create.setPassword(command.password());
+        create.setNickname(command.nickname() == null ? command.username() : command.nickname());
+        create.setDeptId(registration.defaultDepartmentId());
+        create.setEmail(command.email());
+        create.setMobile(command.mobile());
+        create.setCreatedBy("0");
+        if (registration.defaultRoleCode() != null) {
+            var role = roleGateway
+                    .findByRoleCode(registration.defaultRoleCode())
+                    .filter(value -> registration.defaultRoleCode().equals(value.getRoleCode()))
+                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND));
+            // The membership write locks the role and checks its current status in this transaction.
+            create.setRoleIds(List.of(role.getId()));
         }
-
-        // Check if phone exists
-        if (command.getMobile() != null && userGateway.existsByMobile(command.getMobile())) {
-            throw new CommonException(UpmsResultCodeEnum.PHONE_NUMBER_IS_ALREADY_REGISTERED);
-        }
-
-        // Create user
-        User user = new User();
-        user.setUsername(command.getUsername());
-        user.setPassword(passwordEncoder.encode(command.getPassword()));
-        user.setNickname(command.getNickname());
-        user.setEmail(command.getEmail());
-        user.setMobile(command.getMobile());
-        user.setStatus((short) 1);
-        user.setAccountNonExpired(true);
-        user.setAccountNonLocked(true);
-        user.setCredentialsNonExpired(true);
-        user.setEmailVerified(false);
-        user.setMobileVerified(false);
-        user.setCreatedBy("0");
-
-        user = userGateway.save(user);
-
-        // Assign default role (if exists)
-        assignDefaultRole(user.getId());
-
-        return userQueryService.getUserById(user.getId());
+        return userService.createUser(create);
     }
 
     /** Record login success */
@@ -198,14 +192,5 @@ public class AuthenticationService implements AuthenticationFacade {
         loginLog.setProvider(command.getProvider());
 
         loginLogGateway.save(loginLog);
-    }
-
-    /** Assign default role to new user */
-    private void assignDefaultRole(String userId) {
-        // Try to assign "ROLE_USER" if it exists
-        roleGateway
-                .findByRoleCode("ROLE_USER")
-                .filter(role -> role.isEnabled())
-                .ifPresent(role -> roleGateway.assignRoleToUser(userId, role.getId(), "0"));
     }
 }

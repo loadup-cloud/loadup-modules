@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.domain.PageResult;
+import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.configcenter.ConfigCenterProvider;
 import io.github.loadup.components.configcenter.autoconfigure.ConfigCenterAutoConfiguration;
@@ -38,9 +39,11 @@ import io.github.loadup.modules.upms.app.service.PermissionService;
 import io.github.loadup.modules.upms.app.service.RoleService;
 import io.github.loadup.modules.upms.app.service.UserService;
 import io.github.loadup.modules.upms.app.strategy.LoginStrategyManager;
+import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.dto.PermissionDTO;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
 import io.github.loadup.modules.upms.client.query.RolePageQuery;
+import io.github.loadup.modules.upms.client.query.UserPageQuery;
 import io.github.loadup.modules.upms.client.validation.PasswordPolicy.CharacterClass;
 import io.github.loadup.modules.upms.domain.gateway.DepartmentGateway;
 import io.github.loadup.modules.upms.domain.gateway.LoginLogGateway;
@@ -49,22 +52,27 @@ import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserOAuthBindingGateway;
 import io.github.loadup.modules.upms.domain.gateway.VerificationCodeStore;
+import io.github.loadup.modules.upms.domain.model.Department;
 import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.model.Role;
+import io.github.loadup.modules.upms.domain.model.User;
 import io.github.loadup.modules.upms.domain.service.AccessDecisionService;
 import io.github.loadup.modules.upms.domain.service.UserPermissionService;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -90,6 +98,75 @@ class UpmsAutoConfigurationTest {
             assertThat(context).hasSingleBean(AccessDecisionService.class).hasSingleBean(UserPermissionService.class);
             assertThat(context).doesNotHaveBean("userGatewayImpl").doesNotHaveBean("upmsPersistenceAutoConfiguration");
         });
+    }
+
+    @Test
+    void publicRegistrationRequiresAnExplicitPolicy() {
+        runner.run(context -> assertThatExceptionOfType(CommonException.class)
+                .isThrownBy(() -> context.getBean(AuthenticationService.class)
+                        .register(new UserRegisterCommand("new_user", "Valid12345", null, null, null)))
+                .satisfies(error ->
+                        assertThat(error.getResultCode()).isEqualTo(UpmsResultCodeEnum.REGISTRATION_DISABLED)));
+        runner.withPropertyValues("loadup.modules.upms.registration.enabled=true")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void omittedRoleDoesNotGrantImplicitMembershipAndMissingRoleFailsClosed() {
+        var enabled = runner.withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
+                .withPropertyValues(
+                        "loadup.modules.upms.registration.enabled=true",
+                        "loadup.modules.upms.registration.default-department-id=dept");
+        var command = new UserRegisterCommand("new_user", "Valid12345", null, null, null);
+        enabled.run(context -> {
+            var dept = new Department();
+            dept.setStatus((short) 1);
+            when(context.getBean(DepartmentGateway.class).findById("dept")).thenReturn(Optional.of(dept));
+            when(context.getBean(UserGateway.class).save(any())).thenAnswer(call -> {
+                User user = call.getArgument(0);
+                user.setId("new");
+                return user;
+            });
+            var result = context.getBean(AuthenticationService.class).register(command);
+            assertThat(result.getDeptId()).isEqualTo("dept");
+            assertThat(result.getRoles()).isEmpty();
+            var roles = context.getBean(RoleGateway.class);
+            verify(roles).findByUserId("new");
+            Mockito.verifyNoMoreInteractions(roles);
+        });
+        enabled.withPropertyValues("loadup.modules.upms.registration.default-role-code=MISSING")
+                .run(context -> {
+                    assertThatExceptionOfType(CommonException.class)
+                            .isThrownBy(() ->
+                                    context.getBean(AuthenticationService.class).register(command))
+                            .satisfies(error ->
+                                    assertThat(error.getResultCode()).isEqualTo(UpmsResultCodeEnum.ROLE_NOT_FOUND));
+                    Mockito.verifyNoInteractions(context.getBean(UserGateway.class));
+                });
+    }
+
+    @Test
+    void rejectsMalformedRegistrationBeforeCallingGateways() {
+        runner.withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
+                .withPropertyValues(
+                        "loadup.modules.upms.registration.enabled=true",
+                        "loadup.modules.upms.registration.default-department-id=dept")
+                .run(context -> {
+                    var service = context.getBean(AuthenticationService.class);
+                    for (var command : List.of(
+                            new UserRegisterCommand("ab", "Valid12345", null, null, null),
+                            new UserRegisterCommand("a b", "Valid12345", null, null, null),
+                            new UserRegisterCommand("new_user", "Valid12345", "x".repeat(51), null, null),
+                            new UserRegisterCommand("new_user", "Valid12345", null, "invalid", null),
+                            new UserRegisterCommand("new_user", "Valid12345", null, null, "123"))) {
+                        assertThatExceptionOfType(CommonException.class)
+                                .isThrownBy(() -> service.register(command))
+                                .satisfies(error -> assertThat(error.getResultCode())
+                                        .isEqualTo(CommonResultCodeEnum.PARAM_ILLEGAL));
+                    }
+                    Mockito.verifyNoInteractions(
+                            context.getBean(UserGateway.class), context.getBean(RoleGateway.class));
+                });
     }
 
     @Test
@@ -161,7 +238,8 @@ class UpmsAutoConfigurationTest {
             var roles = context.getBean(RoleGateway.class);
             var permissions = context.getBean(PermissionGateway.class);
             when(roles.findByUserId("operator-user")).thenReturn(List.of(role));
-            when(permissions.findByRoleId(role.getId())).thenReturn(List.of(transfer, hidden, files));
+            when(roles.findPermissionIdsByRoleIds(List.of(role.getId())))
+                    .thenReturn(Map.of(role.getId(), List.of(transfer.getId(), hidden.getId(), files.getId())));
             when(permissions.findByPermissionType((short) 1))
                     .thenReturn(List.of(approval, transfer, hidden, files, group));
 
@@ -264,6 +342,61 @@ class UpmsAutoConfigurationTest {
             verify(roles, never()).findById(any());
             verify(roles, never()).findDepartmentIdsByRoleId(any());
             verify(permissions, never()).findByRoleId(any());
+        });
+    }
+
+    @Test
+    void userPageBatchesSharedRolesAndDepartmentsAndSkipsEmptyPages() {
+        runner.run(context -> {
+            var users = context.getBean(UserGateway.class);
+            var roles = context.getBean(RoleGateway.class);
+            var departments = context.getBean(DepartmentGateway.class);
+            var service = context.getBean(UserService.class);
+            var query = new UserPageQuery();
+            var records = List.of("b", "a", "c").stream()
+                    .map(id -> {
+                        var user = new User();
+                        user.setId(id);
+                        user.setDeptId("d");
+                        return user;
+                    })
+                    .toList();
+            when(users.search(any(), any()))
+                    .thenReturn(PageResult.of(records, 3L, 1, 20))
+                    .thenReturn(PageResult.of(List.of(), 3L, 2, 20));
+            var ids = IntStream.range(0, 257).mapToObj(i -> "role" + i).toList();
+            when(roles.findRoleIdsByUserIds(List.of("b", "a", "c")))
+                    .thenReturn(Map.of("a", List.of("role0"), "b", ids));
+            when(roles.findByIds(anyList())).thenAnswer(call -> {
+                List<String> batch = call.getArgument(0);
+                return batch.reversed().stream()
+                        .map(id -> {
+                            var role = new Role();
+                            role.setId(id);
+                            role.setStatus((short) 0);
+                            return role;
+                        })
+                        .toList();
+            });
+            when(departments.findNamesByIds(List.of("d"))).thenReturn(Map.of("d", "Operations"));
+            var page = List.copyOf(service.queryUsers(query).getData());
+            assertThat(page).extracting(user -> user.getId()).containsExactly("b", "a", "c");
+            assertThat(page).allSatisfy(user -> assertThat(user.getDeptName()).isEqualTo("Operations"));
+            assertThat(page.get(0).getRoles()).extracting(role -> role.getId()).containsExactlyElementsOf(ids);
+            assertThat(page.get(1).getRoles()).singleElement().satisfies(role -> {
+                assertThat(role.getId()).isEqualTo("role0");
+                assertThat(role.getStatus()).isEqualTo((short) 0);
+            });
+            assertThat(page.get(2).getRoles()).isEmpty();
+            query.setPage(2);
+            var empty = service.queryUsers(query);
+            assertThat(empty.getData()).isEmpty();
+            assertThat(empty.getPageInfo().totalCount()).isEqualTo(3L);
+            verify(roles).findRoleIdsByUserIds(List.of("b", "a", "c"));
+            verify(roles).findByIds(ids.subList(0, 256));
+            verify(roles).findByIds(ids.subList(256, 257));
+            verify(departments).findNamesByIds(List.of("d"));
+            Mockito.verifyNoMoreInteractions(roles, departments);
         });
     }
 
