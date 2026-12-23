@@ -82,6 +82,12 @@ Client Service / Web Controller → 应用服务编排 → 领域服务 / Gatewa
 
 个人历史查询使用 `user_id` 等值过滤。PostgreSQL 和 MySQL 的初始脚本以 `idx_login_user_time_id (user_id, login_time DESC, id DESC)` 替换原用户单列索引，保留按时间清理和按状态筛选的独立索引。已有库升级时需评审索引替换与 Flyway 校验和。
 
+## OAuth 首次开户
+
+`OAuthLoginStrategy.authenticate` 挂起外层事务，完成提供方调用及绑定查询。独立 Spring Bean `OAuthRegistrationService` 在本地事务中读取注册策略，委托 `UserProvisioning` 校验资料、保存账号并写入初始角色，最后保存绑定。自定义用户、角色和绑定 Gateway 须加入同一事务，绑定须保证 `(provider, open_id)` 唯一。保存失败会回滚全部写入。重查未找到原绑定时拒绝登录。
+
+外部身份必须非空且不超过 128 个字符，不截断 openId。可选昵称、头像和 unionId 为空或超出存储上限时忽略。验证结论仅用于新用户的对应联系方式，已有绑定登录不覆盖本地资料。
+
 ## 账号写入与锁定
 
 用户资料、改密、登录成功、登录失败和管理员锁定操作各自更新对应列。登录写入与改密核对当前密码摘要及账号可用状态，过期快照无法覆盖已提交的改密或锁定。登录成功还核对联系方式，并清零失败次数。自定义 `UserGateway` 实现须遵循相同的条件更新和事务边界。

@@ -17,6 +17,8 @@ package io.github.loadup.modules.upms.app.strategy;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
+import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
+import io.github.loadup.modules.upms.app.service.OAuthRegistrationService;
 import io.github.loadup.modules.upms.app.strategy.oauth.OAuthProvider;
 import io.github.loadup.modules.upms.app.strategy.oauth.OAuthToken;
 import io.github.loadup.modules.upms.app.strategy.oauth.OAuthUserInfo;
@@ -31,32 +33,36 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Login strategy authenticating through an external OAuth provider. */
 @Component
 public class OAuthLoginStrategy implements LoginStrategy {
+    private final UpmsDTOConverter converter;
     private final Clock clock;
 
     private final Map<String, OAuthProvider> providerMap = new ConcurrentHashMap<>();
     private final UserOAuthBindingGateway bindingGateway;
     private final UserGateway userGateway;
-    private final PasswordEncoder passwordEncoder;
+    private final OAuthRegistrationService registration;
 
     public OAuthLoginStrategy(
             List<OAuthProvider> providers,
             UserOAuthBindingGateway bindingGateway,
             UserGateway userGateway,
-            PasswordEncoder passwordEncoder,
+            OAuthRegistrationService registration,
+            UpmsDTOConverter converter,
             Clock clock) {
+        this.converter = converter;
         this.clock = clock;
         this.bindingGateway = bindingGateway;
         this.userGateway = userGateway;
-        this.passwordEncoder = passwordEncoder;
+        this.registration = registration;
 
         if (providers != null && !providers.isEmpty()) {
             providers.forEach(provider -> {
@@ -72,9 +78,11 @@ public class OAuthLoginStrategy implements LoginStrategy {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AuthenticatedUserDTO authenticate(LoginCredentials credentials) {
 
-        if (StringUtils.isBlank(credentials.getProvider())) {
+        if (StringUtils.isBlank(credentials.getProvider())
+                || credentials.getProvider().length() > 32) {
             throw new CommonException(UpmsResultCodeEnum.OPERATION_FAILED);
         }
         if (StringUtils.isBlank(credentials.getCode())) {
@@ -88,106 +96,62 @@ public class OAuthLoginStrategy implements LoginStrategy {
 
         OAuthToken token = provider.exchangeToken(credentials.getCode(), credentials.getRedirectUri());
 
+        if (token == null || StringUtils.isBlank(token.getAccessToken())) {
+            throw new CommonException(UpmsResultCodeEnum.OPERATION_FAILED);
+        }
         OAuthUserInfo oauthUser = provider.getUserInfo(token.getAccessToken());
 
+        if (oauthUser == null
+                || StringUtils.isBlank(oauthUser.getOpenId())
+                || oauthUser.getOpenId().length() > 128
+                || !oauthUser.getOpenId().equals(oauthUser.getOpenId().strip())) {
+            throw new CommonException(UpmsResultCodeEnum.OPERATION_FAILED);
+        }
         Optional<UserOAuthBinding> binding =
                 bindingGateway.findByProviderAndOpenId(credentials.getProvider(), oauthUser.getOpenId());
 
         if (binding.isPresent()) {
-
-            User user = userGateway
-                    .findById(binding.get().getUserId())
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.OPERATION_FAILED));
-
-            if (!user.isActive()) {
-                throw new CommonException(UpmsResultCodeEnum.ACCOUNT_IS_LOCKED_OR_DISABLED);
+            return loginBound(binding.get(), credentials, oauthUser);
+        }
+        try {
+            var user = registration.register(oauthUser, credentials.getProvider(), token);
+            return converter.toOAuthLogin(user, user.getAvatar(), true);
+        } catch (DuplicateKeyException collision) {
+            return afterConflict(credentials, oauthUser, collision);
+        } catch (CommonException failure) {
+            // A competing registration can also commit before the uniqueness pre-check.
+            var code = failure.getResultCode();
+            if (code != UpmsResultCodeEnum.USERNAME_ALREADY_EXISTS
+                    && code != UpmsResultCodeEnum.EMAIL_IS_ALREADY_REGISTERED
+                    && code != UpmsResultCodeEnum.PHONE_NUMBER_IS_ALREADY_REGISTERED) {
+                throw failure;
             }
-
-            if (!userGateway.recordLoginSuccess(user, credentials.getIpAddress(), LocalDateTime.now(clock))) {
-                throw new CommonException(UpmsResultCodeEnum.INVALID_LOGIN_CREDENTIALS);
-            }
-
-            return AuthenticatedUserDTO.builder()
-                    .userId(user.getId())
-                    .username(user.getUsername())
-                    .nickname(user.getNickname())
-                    .avatar(oauthUser.getAvatar())
-                    .email(user.getEmail())
-                    .mobile(user.getMobile())
-                    .newUser(false)
-                    .build();
-        } else {
-
-            User newUser = autoRegisterUser(oauthUser, credentials.getProvider(), token);
-
-            return AuthenticatedUserDTO.builder()
-                    .userId(newUser.getId())
-                    .username(newUser.getUsername())
-                    .nickname(oauthUser.getNickname())
-                    .avatar(oauthUser.getAvatar())
-                    .email(newUser.getEmail())
-                    .mobile(newUser.getMobile())
-                    .newUser(true)
-                    .build();
+            return afterConflict(credentials, oauthUser, failure);
         }
     }
 
-    private User autoRegisterUser(OAuthUserInfo oauthUser, String provider, OAuthToken token) {
+    private AuthenticatedUserDTO afterConflict(LoginCredentials credentials, OAuthUserInfo oauthUser, Throwable cause) {
+        // The losing registration has rolled back. Never match an account by contact or username.
+        var winner = bindingGateway
+                .findByProviderAndOpenId(credentials.getProvider(), oauthUser.getOpenId())
+                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.OPERATION_FAILED, cause));
+        return loginBound(winner, credentials, oauthUser);
+    }
 
-        String username = provider
-                + "_"
-                + oauthUser
-                        .getOpenId()
-                        .substring(0, Math.min(8, oauthUser.getOpenId().length()));
+    private AuthenticatedUserDTO loginBound(
+            UserOAuthBinding binding, LoginCredentials credentials, OAuthUserInfo oauthUser) {
+        User user = userGateway
+                .findById(binding.getUserId())
+                .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.OPERATION_FAILED));
 
-        int suffix = 1;
-        String finalUsername = username;
-        while (userGateway.existsByUsername(finalUsername)) {
-            finalUsername = username + "_" + suffix++;
+        if (!user.isActive()) {
+            throw new CommonException(UpmsResultCodeEnum.ACCOUNT_IS_LOCKED_OR_DISABLED);
         }
 
-        User user = new User();
-        user.setUsername(finalUsername);
-        user.setNickname(oauthUser.getNickname());
-        user.setAvatar(oauthUser.getAvatar());
-        user.setEmail(oauthUser.getEmail());
-        user.setMobile(oauthUser.getMobile());
-        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-        user.setDeptId("1");
-        user.setStatus((short) 1);
-        user.setAccountNonExpired(true);
-        user.setAccountNonLocked(true);
-        user.setCredentialsNonExpired(true);
-        user.setEmailVerified(StringUtils.isNotBlank(oauthUser.getEmail()));
-        user.setMobileVerified(StringUtils.isNotBlank(oauthUser.getMobile()));
-        user.setCreatedBy("0");
+        if (!userGateway.recordLoginSuccess(user, credentials.getIpAddress(), LocalDateTime.now(clock))) {
+            throw new CommonException(UpmsResultCodeEnum.INVALID_LOGIN_CREDENTIALS);
+        }
 
-        user = userGateway.save(user);
-
-        UserOAuthBinding binding = new UserOAuthBinding();
-        binding.setUserId(user.getId());
-        binding.setProvider(provider);
-        binding.setOpenId(oauthUser.getOpenId());
-        binding.setUnionId(oauthUser.getUnionId());
-        binding.setNickname(oauthUser.getNickname());
-        binding.setAvatar(oauthUser.getAvatar());
-        binding.setAccessToken(token.getAccessToken());
-        binding.setRefreshToken(token.getRefreshToken());
-        binding.setExpiresAt(
-                token.getExpiresIn() != null
-                        ? LocalDateTime.ofInstant(clock.instant(), clock.getZone())
-                                .plusSeconds(token.getExpiresIn())
-                        : null);
-        binding.setBoundAt(LocalDateTime.ofInstant(clock.instant(), clock.getZone()));
-
-        bindingGateway.save(binding);
-
-        LogUtil.info(
-                OAuthLoginStrategy.class,
-                "Auto registered new user via OAuth: username={}, provider={}",
-                user.getUsername(),
-                provider);
-
-        return user;
+        return converter.toOAuthLogin(user, oauthUser.getAvatar(), false);
     }
 }

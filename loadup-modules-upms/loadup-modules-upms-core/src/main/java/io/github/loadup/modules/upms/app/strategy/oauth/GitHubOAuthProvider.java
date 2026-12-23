@@ -93,6 +93,9 @@ public class GitHubOAuthProvider implements OAuthProvider {
                     .body(String.class);
             JsonNode jsonNode = objectMapper.readTree(response);
 
+            if (!jsonNode.hasNonNull("access_token")) {
+                throw new CommonException(UpmsResultCodeEnum.OPERATION_FAILED);
+            }
             return OAuthToken.builder()
                     .accessToken(jsonNode.get("access_token").asString())
                     .scope(jsonNode.has("scope") ? jsonNode.get("scope").asString() : null)
@@ -117,17 +120,20 @@ public class GitHubOAuthProvider implements OAuthProvider {
                     .body(String.class);
             JsonNode jsonNode = objectMapper.readTree(response);
 
+            if (!jsonNode.hasNonNull("id")) {
+                throw new CommonException(UpmsResultCodeEnum.OPERATION_FAILED);
+            }
             return OAuthUserInfo.builder()
                     .openId(jsonNode.get("id").asString())
                     .nickname(
-                            jsonNode.has("name")
+                            jsonNode.hasNonNull("name")
                                     ? jsonNode.get("name").asString()
                                     : jsonNode.get("login").asString())
                     .avatar(
-                            jsonNode.has("avatar_url")
+                            jsonNode.hasNonNull("avatar_url")
                                     ? jsonNode.get("avatar_url").asString()
                                     : null)
-                    .email(jsonNode.has("email") ? jsonNode.get("email").asString() : null)
+                    .email(jsonNode.hasNonNull("email") ? jsonNode.get("email").asString() : null)
                     .build();
 
         } catch (Exception e) {

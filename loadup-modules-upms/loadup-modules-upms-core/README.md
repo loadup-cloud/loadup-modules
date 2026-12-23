@@ -25,6 +25,8 @@
 
 [自助注册](../README.md#自助注册) 默认关闭。通过 `loadup.modules.upms.registration` 配置初始部门和可选角色。启用后使用 Bean Validation 校验 Facade 请求，Boot 自动装配提供 `jakarta.validation.Validator`，手工装配时也需提供该 Bean。
 
+自定义 `OAuthProvider` 仅在提供方明确确认当前联系方式时设置 `OAuthUserInfo.builder().email(address).emailVerified(true)` 或 `mobileVerified(true)`。缺少证明时默认为未验证。GitHub 公开资料中的邮箱不授予验证状态。邮箱和手机号按自助注册规则校验，空白值按缺失处理。更换联系方式会清除原验证标记。
+
 默认验证码存储为有界本地缓存。跨副本共享时配置 `loadup.modules.upms.verification.store=redis`，按[验证码存储](../README.md#验证码存储)引入 Redis 并设置共享密钥。
 自定义装配且不加载持久化自动配置时，需自行提供 `VerificationCodeStore`。
 

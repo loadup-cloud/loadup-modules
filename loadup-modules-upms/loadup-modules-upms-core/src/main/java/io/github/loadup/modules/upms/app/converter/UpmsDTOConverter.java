@@ -17,10 +17,12 @@ package io.github.loadup.modules.upms.app.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.modules.upms.app.strategy.LoginCredentials;
+import io.github.loadup.modules.upms.app.strategy.oauth.OAuthToken;
 import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.command.UserLoginCommand;
 import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.dto.AccessDecisionDTO;
+import io.github.loadup.modules.upms.client.dto.AuthenticatedUserDTO;
 import io.github.loadup.modules.upms.client.dto.DepartmentDTO;
 import io.github.loadup.modules.upms.client.dto.LoginEntryDTO;
 import io.github.loadup.modules.upms.client.dto.PermissionDTO;
@@ -32,7 +34,9 @@ import io.github.loadup.modules.upms.domain.model.LoginLog;
 import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.model.User;
+import io.github.loadup.modules.upms.domain.model.UserOAuthBinding;
 import io.github.loadup.modules.upms.domain.valueobject.AccessDecision;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -51,6 +55,44 @@ public interface UpmsDTOConverter {
     @Mapping(target = "createdBy", constant = "0")
     @Mapping(target = "roleIds", source = "roleIds")
     UserCreateCommand toRegistration(UserRegisterCommand command, String departmentId, List<String> roleIds);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "username", source = "profile.username")
+    @Mapping(target = "password", source = "profile.password")
+    @Mapping(target = "nickname", source = "profile.nickname")
+    @Mapping(target = "email", source = "profile.email")
+    @Mapping(target = "mobile", source = "profile.mobile")
+    @Mapping(target = "avatar", source = "avatar")
+    @Mapping(target = "deptId", source = "departmentId")
+    @Mapping(target = "createdBy", constant = "0")
+    @Mapping(target = "roleIds", source = "roleIds")
+    UserCreateCommand toOAuthRegistration(
+            UserRegisterCommand profile, String avatar, String departmentId, List<String> roleIds);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "provider", source = "provider")
+    @Mapping(target = "openId", source = "openId")
+    @Mapping(target = "unionId", source = "unionId")
+    @Mapping(target = "nickname", source = "user.nickname")
+    @Mapping(target = "avatar", source = "user.avatar")
+    @Mapping(target = "accessToken", source = "token.accessToken")
+    @Mapping(target = "refreshToken", source = "token.refreshToken")
+    @Mapping(target = "expiresAt", source = "expiresAt")
+    @Mapping(target = "boundAt", source = "boundAt")
+    UserOAuthBinding toOAuthBinding(
+            User user,
+            String provider,
+            String openId,
+            String unionId,
+            OAuthToken token,
+            LocalDateTime boundAt,
+            LocalDateTime expiresAt);
+
+    @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "avatar", source = "avatar")
+    @Mapping(target = "attributes", ignore = true)
+    AuthenticatedUserDTO toOAuthLogin(User user, String avatar, boolean newUser);
 
     @Mapping(target = "extra", ignore = true)
     LoginCredentials toCredentials(UserLoginCommand command);

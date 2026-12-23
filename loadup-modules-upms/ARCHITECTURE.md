@@ -7,6 +7,8 @@ JWT 的 `LoadUpUser.userId` 取当前用户，不从请求读取用户 ID。`Upm
 
 自助注册由 `AuthenticationService.register` 检查宿主策略及请求，使用服务端部门和可选角色构造 `UserCreateCommand`，在同一事务内调用 `UserFacade.createUser`。默认 JDBC 实现在插入前锁定启用部门，新增授权时锁定并复核角色。角色分配失败会回滚用户写入。管理员创建用户独立于注册开关。
 
+OAuth 登录先在本地事务外换取令牌并读取提供方资料。若已有绑定，检查账号状态并记录登录。未绑定时，`OAuthRegistrationService` 在同一事务内创建用户、分配初始角色并写入绑定。两种注册入口共用 `RegistrationPolicy` 和 `UserProvisioning`。若并发注册触发唯一性冲突，当前事务回滚后仅按原提供方与 openId 重查绑定，再按已有账号处理。
+
 ## 授权快照
 
 应用入口通过 `@AuthorizationSnapshot` 开启独立的 `REPEATABLE_READ` 只读事务。角色、权限、部门和用户来自同一事务数据源。直接调用领域服务不会自动开启快照。单次判定可以看到并发提交前或提交后的完整规则，后一次判定重新取快照。

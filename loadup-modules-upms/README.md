@@ -60,6 +60,8 @@ loadup:
 
 启用时必须配置部门 ID。省略 `default-role-code` 表示不授予角色。注册时部门必须存在且启用。若配置了角色，角色也必须存在且启用，分配失败将回滚用户写入。邮箱和手机号不会自动验证。HTTP 放行与请求示例见 [Web 注册](loadup-modules-upms-web/README.md#自助注册)。
 
+OAuth 首次登录与普通注册共用 `loadup.modules.upms.registration`。关闭注册后，已绑定的有效账号仍可登录，未绑定身份无法开户。启用后，两种入口使用相同的默认部门和初始角色。不会凭邮箱或手机号自动关联已有账号。
+
 业务代码注入 `AccessCheckService`，调用
 `check(new AccessCheckCommand(userId, permissionCode, ownerUserId, departmentId))`
 。结果默认拒绝；仅当有效角色授予该权限，且该角色的数据范围匹配资源属性时放行。`@PreAuthorize` 可校验静态权限，资源级 ABAC

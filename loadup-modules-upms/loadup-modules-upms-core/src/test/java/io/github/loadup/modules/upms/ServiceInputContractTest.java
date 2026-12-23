@@ -34,6 +34,8 @@ import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
 import io.github.loadup.modules.upms.app.security.PasswordPolicySettings;
 import io.github.loadup.modules.upms.app.service.AuthenticationService;
 import io.github.loadup.modules.upms.app.service.PasswordResetService;
+import io.github.loadup.modules.upms.app.service.RegistrationPolicy;
+import io.github.loadup.modules.upms.app.service.UserProvisioning;
 import io.github.loadup.modules.upms.app.service.UserService;
 import io.github.loadup.modules.upms.app.service.VerificationCodeService;
 import io.github.loadup.modules.upms.app.strategy.LoginStrategyManager;
@@ -71,14 +73,16 @@ class ServiceInputContractTest {
     }
 
     private UserService service(PasswordPolicySettings policy) {
+        var departments = mock(DepartmentGateway.class);
         return new UserService(
                 users,
                 roles,
-                mock(DepartmentGateway.class),
+                departments,
                 passwords,
                 mock(UpmsDTOConverter.class),
                 Clock.systemUTC(),
-                policy);
+                policy,
+                new UserProvisioning(users, roles, departments, passwords));
     }
 
     @Test
@@ -118,9 +122,8 @@ class ServiceInputContractTest {
                 new PasswordResetService(users, codes, passwords, policy, Optional.empty(), Optional.empty());
         var auth = new AuthenticationService(
                 users,
-                roles,
                 mock(LoginLogGateway.class),
-                new RegistrationProperties(true, "dept", null),
+                new RegistrationPolicy(new RegistrationProperties(true, "dept", null), roles),
                 new DefaultListableBeanFactory().getBeanProvider(Validator.class),
                 mock(LoginStrategyManager.class),
                 service,

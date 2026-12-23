@@ -23,6 +23,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.modules.upms.app.autoconfigure.UpmsSecurityProperties;
 import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
 import io.github.loadup.modules.upms.app.security.PasswordPolicySettings;
+import io.github.loadup.modules.upms.app.service.UserProvisioning;
 import io.github.loadup.modules.upms.app.service.UserService;
 import io.github.loadup.modules.upms.client.command.UserCreateCommand;
 import io.github.loadup.modules.upms.client.command.UserUpdateCommand;
@@ -47,7 +48,8 @@ class UserMaskedWriteTest {
                 passwords,
                 mock(UpmsDTOConverter.class),
                 Clock.systemUTC(),
-                new PasswordPolicySettings(new UpmsSecurityProperties()));
+                new PasswordPolicySettings(new UpmsSecurityProperties()),
+                new UserProvisioning(users, roles, departments, passwords));
         var create = new UserCreateCommand();
         create.setPassword("Valid12345");
         create.setMobile("138****5678");

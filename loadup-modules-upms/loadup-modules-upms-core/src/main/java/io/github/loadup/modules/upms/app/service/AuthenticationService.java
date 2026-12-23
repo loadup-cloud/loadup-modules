@@ -18,7 +18,6 @@ package io.github.loadup.modules.upms.app.service;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
-import io.github.loadup.modules.upms.app.autoconfigure.RegistrationProperties;
 import io.github.loadup.modules.upms.app.converter.UpmsDTOConverter;
 import io.github.loadup.modules.upms.app.strategy.LoginCredentials;
 import io.github.loadup.modules.upms.app.strategy.LoginStrategyManager;
@@ -32,14 +31,12 @@ import io.github.loadup.modules.upms.client.facade.AuthenticationFacade;
 import io.github.loadup.modules.upms.client.facade.PasswordPolicyFacade;
 import io.github.loadup.modules.upms.client.facade.UserFacade;
 import io.github.loadup.modules.upms.domain.gateway.LoginLogGateway;
-import io.github.loadup.modules.upms.domain.gateway.RoleGateway;
 import io.github.loadup.modules.upms.domain.gateway.UserGateway;
 import io.github.loadup.modules.upms.domain.model.LoginLog;
 import io.github.loadup.modules.upms.domain.model.User;
 import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -52,9 +49,8 @@ public class AuthenticationService implements AuthenticationFacade {
     private final UpmsDTOConverter dtoConverter;
 
     private final UserGateway userGateway;
-    private final RoleGateway roleGateway;
     private final LoginLogGateway loginLogGateway;
-    private final RegistrationProperties registration;
+    private final RegistrationPolicy registration;
     private final ObjectProvider<Validator> validator;
     private final PasswordPolicyFacade passwordPolicies;
     private final LoginStrategyManager loginStrategyManager;
@@ -62,9 +58,8 @@ public class AuthenticationService implements AuthenticationFacade {
 
     public AuthenticationService(
             UserGateway userGateway,
-            RoleGateway roleGateway,
             LoginLogGateway loginLogGateway,
-            RegistrationProperties registration,
+            RegistrationPolicy registration,
             ObjectProvider<Validator> validator,
             LoginStrategyManager loginStrategyManager,
             UserFacade userService,
@@ -74,7 +69,6 @@ public class AuthenticationService implements AuthenticationFacade {
         this.clock = clock;
         this.dtoConverter = dtoConverter;
         this.userGateway = userGateway;
-        this.roleGateway = roleGateway;
         this.loginLogGateway = loginLogGateway;
         this.registration = registration;
         this.validator = validator;
@@ -128,9 +122,7 @@ public class AuthenticationService implements AuthenticationFacade {
     @Transactional
     @Override
     public UserDetailDTO register(UserRegisterCommand command) {
-        if (!registration.enabled()) {
-            throw new CommonException(UpmsResultCodeEnum.REGISTRATION_DISABLED);
-        }
+        var departmentId = registration.requireDepartmentId();
         if (command == null) {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
@@ -138,17 +130,8 @@ public class AuthenticationService implements AuthenticationFacade {
         if (!validator.getObject().validate(command).isEmpty()) {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
-        List<String> roleIds = List.of();
-        if (registration.defaultRoleCode() != null) {
-            var role = roleGateway
-                    .findByRoleCode(registration.defaultRoleCode())
-                    .filter(value -> registration.defaultRoleCode().equals(value.getRoleCode()))
-                    .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.ROLE_NOT_FOUND));
-            // The membership write locks the role and checks its current status in this transaction.
-            roleIds = List.of(role.getId());
-        }
         return userService.createUser(
-                dtoConverter.toRegistration(command, registration.defaultDepartmentId(), roleIds));
+                dtoConverter.toRegistration(command, departmentId, registration.initialRoleIds()));
     }
 
     /** Record login success */

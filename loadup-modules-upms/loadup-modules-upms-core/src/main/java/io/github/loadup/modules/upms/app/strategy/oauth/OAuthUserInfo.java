@@ -36,6 +36,8 @@ public class OAuthUserInfo implements Serializable {
     private String email;
 
     private String mobile;
+    private boolean emailVerified;
+    private boolean mobileVerified;
 
     public OAuthUserInfo(String openId, String unionId, String nickname, String avatar, String email, String mobile) {
         this.openId = openId;
@@ -89,6 +91,7 @@ public class OAuthUserInfo implements Serializable {
     }
 
     public void setEmail(String email) {
+        this.emailVerified = false;
         this.email = email;
     }
 
@@ -97,7 +100,16 @@ public class OAuthUserInfo implements Serializable {
     }
 
     public void setMobile(String mobile) {
+        this.mobileVerified = false;
         this.mobile = mobile;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public boolean isMobileVerified() {
+        return mobileVerified;
     }
 
     @Override
@@ -113,6 +125,8 @@ public class OAuthUserInfo implements Serializable {
         private String avatar;
         private String email;
         private String mobile;
+        private boolean emailVerified;
+        private boolean mobileVerified;
 
         public Builder openId(String openId) {
             this.openId = openId;
@@ -135,17 +149,39 @@ public class OAuthUserInfo implements Serializable {
         }
 
         public Builder email(String email) {
+            if (this.email != null && !this.email.equals(email)) {
+                this.emailVerified = false;
+            }
             this.email = email;
             return this;
         }
 
         public Builder mobile(String mobile) {
+            if (this.mobile != null && !this.mobile.equals(mobile)) {
+                this.mobileVerified = false;
+            }
             this.mobile = mobile;
             return this;
         }
 
+        /** Only set for an explicit provider attestation covering the returned email. */
+        public Builder emailVerified(boolean verified) {
+            this.emailVerified = verified;
+            return this;
+        }
+
+        /** Only set for an explicit provider attestation covering the returned mobile. */
+        public Builder mobileVerified(boolean verified) {
+            this.mobileVerified = verified;
+            return this;
+        }
+
         public OAuthUserInfo build() {
-            return new OAuthUserInfo(this.openId, this.unionId, this.nickname, this.avatar, this.email, this.mobile);
+            var profile =
+                    new OAuthUserInfo(this.openId, this.unionId, this.nickname, this.avatar, this.email, this.mobile);
+            profile.emailVerified = emailVerified && email != null && !email.isBlank();
+            profile.mobileVerified = mobileVerified && mobile != null && !mobile.isBlank();
+            return profile;
         }
     }
 }

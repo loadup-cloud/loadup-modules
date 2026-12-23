@@ -51,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** User lifecycle facade backed by upms domain services. */
 @Service
 public class UserService implements UserFacade {
+    private final UserProvisioning provisioning;
     private final Clock clock;
     private final UpmsDTOConverter dtoConverter;
 
@@ -67,7 +68,9 @@ public class UserService implements UserFacade {
             PasswordEncoder passwordEncoder,
             UpmsDTOConverter dtoConverter,
             Clock clock,
-            PasswordPolicyFacade passwordPolicies) {
+            PasswordPolicyFacade passwordPolicies,
+            UserProvisioning provisioning) {
+        this.provisioning = provisioning;
         this.clock = clock;
         this.dtoConverter = dtoConverter;
         this.userGateway = userGateway;
@@ -75,14 +78,6 @@ public class UserService implements UserFacade {
         this.departmentGateway = departmentGateway;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicies = passwordPolicies;
-    }
-
-    private static void rejectMaskedValues(String... values) {
-        for (String value : values) {
-            if (value != null && value.contains("*")) {
-                throw new CommonException(UpmsResultCodeEnum.MASKED_VALUES_CANNOT_BE_SAVED);
-            }
-        }
     }
 
     /** Create user */
@@ -93,51 +88,7 @@ public class UserService implements UserFacade {
         }
         requireProfileStatus(command.getStatus());
         passwordPolicies.currentPolicy().requireValid(command.getPassword());
-        rejectMaskedValues(command.getRealName(), command.getEmail(), command.getMobile());
-        // Validate username uniqueness
-        if (userGateway.existsByUsername(command.getUsername())) {
-            throw new CommonException(UpmsResultCodeEnum.USERNAME_ALREADY_EXISTS);
-        }
-
-        // Validate email uniqueness
-        if (command.getEmail() != null && userGateway.existsByEmail(command.getEmail())) {
-            throw new CommonException(UpmsResultCodeEnum.EMAIL_IS_ALREADY_REGISTERED);
-        }
-
-        // Validate phone uniqueness
-        if (command.getMobile() != null && userGateway.existsByMobile(command.getMobile())) {
-            throw new CommonException(UpmsResultCodeEnum.PHONE_NUMBER_IS_ALREADY_REGISTERED);
-        }
-        validateDepartment(command.getDeptId());
-
-        // Create user entity
-        User user = new User();
-        user.setUsername(command.getUsername());
-        user.setPassword(passwordEncoder.encode(command.getPassword()));
-        user.setNickname(command.getNickname());
-        user.setRealName(command.getRealName());
-        user.setDeptId(command.getDeptId());
-        user.setEmail(command.getEmail());
-        user.setMobile(command.getMobile());
-        user.setAvatar(command.getAvatar());
-        user.setGender(command.getGender());
-        user.setBirthday(command.getBirthday());
-        user.setStatus(command.getStatus() != null ? command.getStatus() : UserStatus.NORMAL);
-        user.setAccountNonExpired(true);
-        user.setAccountNonLocked(true);
-        user.setCredentialsNonExpired(true);
-        user.setEmailVerified(false);
-        user.setMobileVerified(false);
-        user.setLoginFailCount(0);
-        user.setRemark(command.getRemark());
-        user.setCreatedBy(command.getCreatedBy());
-
-        user = userGateway.save(user);
-
-        if (command.getRoleIds() != null && !command.getRoleIds().isEmpty()) {
-            roleGateway.replaceUserRoles(user.getId(), command.getRoleIds(), List.of(), command.getCreatedBy());
-        }
-
+        var user = provisioning.create(command, false, false);
         return convertToDetailDTO(user);
     }
 
@@ -150,7 +101,7 @@ public class UserService implements UserFacade {
     /** Update user */
     @Transactional
     public UserDetailDTO updateUser(UserUpdateCommand command) {
-        rejectMaskedValues(command.getRealName(), command.getEmail(), command.getMobile());
+        UserProvisioning.rejectMaskedValues(command.getRealName(), command.getEmail(), command.getMobile());
         User user = userGateway
                 .findById(command.getId())
                 .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
@@ -161,7 +112,7 @@ public class UserService implements UserFacade {
         changes.setRealName(
                 command.getRealName() != null && command.getRealName().isBlank() ? "" : command.getRealName());
         if (command.getDeptId() != null) {
-            validateDepartment(command.getDeptId());
+            provisioning.validateDepartment(command.getDeptId());
             changes.setDeptId(command.getDeptId());
         }
 
@@ -212,17 +163,6 @@ public class UserService implements UserFacade {
     @Transactional
     public void deleteUser(String id) {
         userGateway.deleteById(id);
-    }
-
-    private void validateDepartment(String deptId) {
-        if (deptId == null
-                || deptId.isBlank()
-                || departmentGateway
-                        .findById(deptId)
-                        .filter(Department::isEnabled)
-                        .isEmpty()) {
-            throw new CommonException(UpmsResultCodeEnum.DEPARTMENT_DOES_NOT_EXIST_OR_IS_DISABLED);
-        }
     }
 
     @Override

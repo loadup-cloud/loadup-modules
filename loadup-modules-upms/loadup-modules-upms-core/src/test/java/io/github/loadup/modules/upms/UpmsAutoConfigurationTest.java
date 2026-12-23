@@ -38,7 +38,12 @@ import io.github.loadup.modules.upms.app.service.AuthenticationService;
 import io.github.loadup.modules.upms.app.service.PermissionService;
 import io.github.loadup.modules.upms.app.service.RoleService;
 import io.github.loadup.modules.upms.app.service.UserService;
+import io.github.loadup.modules.upms.app.strategy.LoginCredentials;
 import io.github.loadup.modules.upms.app.strategy.LoginStrategyManager;
+import io.github.loadup.modules.upms.app.strategy.LoginType;
+import io.github.loadup.modules.upms.app.strategy.oauth.OAuthProvider;
+import io.github.loadup.modules.upms.app.strategy.oauth.OAuthToken;
+import io.github.loadup.modules.upms.app.strategy.oauth.OAuthUserInfo;
 import io.github.loadup.modules.upms.client.command.UserRegisterCommand;
 import io.github.loadup.modules.upms.client.dto.PermissionDTO;
 import io.github.loadup.modules.upms.client.error.UpmsResultCodeEnum;
@@ -56,6 +61,7 @@ import io.github.loadup.modules.upms.domain.model.Department;
 import io.github.loadup.modules.upms.domain.model.Permission;
 import io.github.loadup.modules.upms.domain.model.Role;
 import io.github.loadup.modules.upms.domain.model.User;
+import io.github.loadup.modules.upms.domain.model.UserOAuthBinding;
 import io.github.loadup.modules.upms.domain.service.AccessDecisionService;
 import io.github.loadup.modules.upms.domain.service.UserPermissionService;
 import java.time.Clock;
@@ -97,6 +103,45 @@ class UpmsAutoConfigurationTest {
             assertThat(context).hasSingleBean(UserService.class).hasSingleBean(LoginStrategyManager.class);
             assertThat(context).hasSingleBean(AccessDecisionService.class).hasSingleBean(UserPermissionService.class);
             assertThat(context).doesNotHaveBean("userGatewayImpl").doesNotHaveBean("upmsPersistenceAutoConfiguration");
+        });
+    }
+
+    @Test
+    void disabledRegistrationRejectsOnlyUnboundOAuthIdentities() {
+        var provider = mock(OAuthProvider.class);
+        when(provider.getProviderName()).thenReturn("test");
+        when(provider.exchangeToken("code", null)).thenReturn(new OAuthToken("token", null, null, null));
+        when(provider.getUserInfo("token"))
+                .thenReturn(OAuthUserInfo.builder().openId("subject").build());
+        runner.withBean(OAuthProvider.class, () -> provider).run(context -> {
+            var strategy = context.getBean(LoginStrategyManager.class).getStrategy(LoginType.OAUTH);
+            var credentials =
+                    LoginCredentials.builder().provider("test").code("code").build();
+            var users = context.getBean(UserGateway.class);
+            assertThatExceptionOfType(CommonException.class)
+                    .isThrownBy(() -> strategy.authenticate(credentials))
+                    .satisfies(error ->
+                            assertThat(error.getResultCode()).isEqualTo(UpmsResultCodeEnum.REGISTRATION_DISABLED));
+            Mockito.verifyNoInteractions(
+                    users, context.getBean(DepartmentGateway.class), context.getBean(RoleGateway.class));
+
+            var binding = new UserOAuthBinding();
+            binding.setUserId("existing");
+            when(context.getBean(UserOAuthBindingGateway.class).findByProviderAndOpenId("test", "subject"))
+                    .thenReturn(Optional.of(binding));
+            var user = new User();
+            user.setId("existing");
+            user.setStatus((short) 1);
+            user.setAccountNonExpired(true);
+            user.setAccountNonLocked(true);
+            user.setCredentialsNonExpired(true);
+            when(users.findById("existing")).thenReturn(Optional.of(user));
+            when(users.recordLoginSuccess(Mockito.eq(user), Mockito.isNull(), any()))
+                    .thenReturn(true);
+            var login = strategy.authenticate(credentials);
+            assertThat(login.getUserId()).isEqualTo("existing");
+            assertThat(login.isNewUser()).isFalse();
+            verify(users, Mockito.never()).save(any());
         });
     }
 
