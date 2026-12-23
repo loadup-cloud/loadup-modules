@@ -87,10 +87,14 @@ public class User extends BaseEntity {
         return status != null && status == 1;
     }
 
-    /** Check if user account is active (enabled and not locked) */
+    /** Check both enablement and the account security flags. */
     public boolean isActive() {
-        return isEnabled()
-                && Boolean.TRUE.equals(accountNonExpired)
+        return isEnabled() && isEligibleWhenEnabled();
+    }
+
+    /** Enabling a disabled account does not clear locks or renew expired credentials. */
+    public boolean isEligibleWhenEnabled() {
+        return Boolean.TRUE.equals(accountNonExpired)
                 && Boolean.TRUE.equals(accountNonLocked)
                 && Boolean.TRUE.equals(credentialsNonExpired);
     }

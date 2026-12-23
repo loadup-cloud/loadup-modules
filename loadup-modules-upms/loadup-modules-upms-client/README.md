@@ -45,7 +45,7 @@ resets.resetPassword(new UserPasswordResetCommand(username, code, password, conf
 
 ## 用户分页
 
-列表和详情返回 `accountNonLocked` 和可空的锁定时间 `lockedTime`。`status=2` 表示临时锁定。手动锁定保留原启停状态，`accountNonLocked=false`。新增角色需同时满足 `status=1` 和 `accountNonLocked=true`。
+列表和详情返回 `accountNonLocked` 和可空的锁定时间 `lockedTime`。`status=2` 表示临时锁定。手动锁定保留原启停状态，`accountNonLocked=false`。`canAssignRoles` 表示当前账号能否新增角色，要求账号已启用、未锁定、账号和凭据均未过期。仅在同次编辑将停用账号改为启用时，使用 `canAssignRolesWhenEnabled` 预判启用后的资格。两个字段均为只读提示，最终由后端在用户行锁内复核。保留或移除已有角色不受该资格限制。
 
 `UserFacade.queryUsers(UserPageQuery)` 将所有非空条件按 AND 组合，字符串去除首尾空白，空白条件忽略。
 

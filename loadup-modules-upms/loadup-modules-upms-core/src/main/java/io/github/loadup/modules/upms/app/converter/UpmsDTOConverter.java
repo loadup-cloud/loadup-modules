@@ -57,6 +57,8 @@ public interface UpmsDTOConverter {
 
     @Mapping(target = "accountNonLocked", source = "user.accountNonLocked")
     @Mapping(target = "lockedTime", source = "user.lockedTime")
+    @Mapping(target = "canAssignRoles", source = "user.active")
+    @Mapping(target = "canAssignRolesWhenEnabled", source = "user.eligibleWhenEnabled")
     @Mapping(target = "deptName", source = "departmentName")
     @Mapping(target = "roles", source = "roles")
     UserDetailDTO toUser(User user, String departmentName, List<RoleDTO> roles);

@@ -76,6 +76,14 @@ public class UserDetailDTO {
     @JsonInclude(JsonInclude.Include.ALWAYS)
     private Boolean accountNonLocked;
 
+    @Schema(description = "Whether this account currently qualifies for new role assignments")
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    private boolean canAssignRoles;
+
+    @Schema(description = "Whether the account qualifies for new roles with status set to enabled")
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    private boolean canAssignRolesWhenEnabled;
+
     @Schema(description = "Time the current lock began in the application local time zone")
     private LocalDateTime lockedTime;
 
@@ -113,6 +121,8 @@ public class UserDetailDTO {
             LocalDate birthday,
             Short status,
             Boolean accountNonLocked,
+            boolean canAssignRoles,
+            boolean canAssignRolesWhenEnabled,
             LocalDateTime lockedTime,
             LocalDateTime lastLoginTime,
             String lastLoginIp,
@@ -135,6 +145,8 @@ public class UserDetailDTO {
         this.birthday = birthday;
         this.status = status;
         this.accountNonLocked = accountNonLocked;
+        this.canAssignRoles = canAssignRoles;
+        this.canAssignRolesWhenEnabled = canAssignRolesWhenEnabled;
         this.lockedTime = lockedTime;
         this.lastLoginTime = lastLoginTime;
         this.lastLoginIp = lastLoginIp;
@@ -254,6 +266,22 @@ public class UserDetailDTO {
         this.status = status;
     }
 
+    public boolean getCanAssignRoles() {
+        return canAssignRoles;
+    }
+
+    public void setCanAssignRoles(boolean canAssignRoles) {
+        this.canAssignRoles = canAssignRoles;
+    }
+
+    public boolean getCanAssignRolesWhenEnabled() {
+        return canAssignRolesWhenEnabled;
+    }
+
+    public void setCanAssignRolesWhenEnabled(boolean canAssignRolesWhenEnabled) {
+        this.canAssignRolesWhenEnabled = canAssignRolesWhenEnabled;
+    }
+
     public Boolean getAccountNonLocked() {
         return accountNonLocked;
     }
@@ -348,6 +376,8 @@ public class UserDetailDTO {
         private LocalDate birthday;
         private Short status;
         private Boolean accountNonLocked;
+        private boolean canAssignRoles;
+        private boolean canAssignRolesWhenEnabled;
         private LocalDateTime lockedTime;
         private LocalDateTime lastLoginTime;
         private String lastLoginIp;
@@ -426,6 +456,16 @@ public class UserDetailDTO {
             return this;
         }
 
+        public Builder canAssignRoles(boolean canAssignRoles) {
+            this.canAssignRoles = canAssignRoles;
+            return this;
+        }
+
+        public Builder canAssignRolesWhenEnabled(boolean canAssignRolesWhenEnabled) {
+            this.canAssignRolesWhenEnabled = canAssignRolesWhenEnabled;
+            return this;
+        }
+
         public Builder accountNonLocked(Boolean accountNonLocked) {
             this.accountNonLocked = accountNonLocked;
             return this;
@@ -483,6 +523,8 @@ public class UserDetailDTO {
                     this.birthday,
                     this.status,
                     this.accountNonLocked,
+                    this.canAssignRoles,
+                    this.canAssignRolesWhenEnabled,
                     this.lockedTime,
                     this.lastLoginTime,
                     this.lastLoginIp,

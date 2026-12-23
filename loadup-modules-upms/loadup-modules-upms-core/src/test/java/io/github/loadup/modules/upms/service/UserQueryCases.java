@@ -58,10 +58,14 @@ abstract class UserQueryCases {
             var query = UserPageQuery.builder().deptId(dept).username(name).build();
             var before = users.queryUsers(query).getData().iterator().next();
             assertThat(before.getAccountNonLocked()).isTrue();
+            assertThat(before.getCanAssignRoles()).isEqualTo(name.equals("beta"));
+            assertThat(before.getCanAssignRolesWhenEnabled()).isTrue();
             users.lockUser(before.getId());
             var detail = users.getUserById(before.getId());
             assertThat(detail.getStatus()).isEqualTo(before.getStatus());
             assertThat(detail.getAccountNonLocked()).isFalse();
+            assertThat(detail.getCanAssignRoles()).isFalse();
+            assertThat(detail.getCanAssignRolesWhenEnabled()).isFalse();
             assertThat(detail.getLockedTime()).isNotNull();
             assertThat(users.queryUsers(query).getData()).singleElement().satisfies(row -> {
                 assertThat(row.getStatus()).isEqualTo(before.getStatus());
@@ -73,6 +77,30 @@ abstract class UserQueryCases {
             assertThat(unlocked.getStatus()).isEqualTo(before.getStatus());
             assertThat(unlocked.getAccountNonLocked()).isTrue();
             assertThat(unlocked.getLockedTime()).isNull();
+        }
+    }
+
+    @Test
+    void expiredAccountsAndCredentialsPreventNewRolesEvenAfterEnabling(FixtureSession db) {
+        var dept = seed(db);
+        for (var name : List.of("alpha", "beta")) {
+            var query = UserPageQuery.builder().deptId(dept).username(name).build();
+            var id = users.queryUsers(query).getData().iterator().next().getId();
+            for (boolean accountValid : List.of(true, false)) {
+                jdbc.update(
+                        "UPDATE upms_user SET account_non_expired = ?, credentials_non_expired = ? WHERE id = ?",
+                        accountValid,
+                        !accountValid,
+                        id);
+                var detail = users.getUserById(id);
+                assertThat(detail.getAccountNonLocked()).isTrue();
+                assertThat(detail.getCanAssignRoles()).isFalse();
+                assertThat(detail.getCanAssignRolesWhenEnabled()).isFalse();
+                assertThat(users.queryUsers(query).getData()).singleElement().satisfies(row -> {
+                    assertThat(row.getCanAssignRoles()).isFalse();
+                    assertThat(row.getCanAssignRolesWhenEnabled()).isFalse();
+                });
+            }
         }
     }
 
