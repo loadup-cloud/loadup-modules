@@ -28,7 +28,7 @@ ID。适用于单体应用中的附件、头像和导出文件。
 API。
 
 `requestDeletion` 将无引用文件置为 `PENDING_DELETE`，事务提交后调用 `cleanup` 删除 DFS 对象并标记 `DELETED`。DFS 清理失败时可调用
-`cleanupPending(limit)` 重试。需要自动清理的应用可用已有调度组件定期调用它。没有租户上下文时使用 `__default__`。
+`cleanupPending(limit)` 重试。宿主启用 Scheduler 后，`file.resource.cleanup` 每分钟重试删除并回收超期上传。
 
 Web API 与配置见 [Web 适配说明](loadup-modules-file-web/README.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 

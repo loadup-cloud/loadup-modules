@@ -18,6 +18,7 @@ package io.github.loadup.modules.file.app.autoconfigure;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.autoconfigure.DfsAutoConfiguration;
+import io.github.loadup.components.scheduler.ScheduledTask;
 import io.github.loadup.modules.file.app.converter.FileDTOConverter;
 import io.github.loadup.modules.file.app.converter.FileDTOConverterImpl;
 import io.github.loadup.modules.file.app.service.FileResourceService;
@@ -42,6 +43,30 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ConditionalOnBean({FileResourceGateway.class, DfsTemplate.class})
 @ConditionalOnProperty(prefix = "loadup.modules.file", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class FileResourceAutoConfiguration {
+
+    @Bean
+    public ScheduledTask fileResourceCleanup(FileResourceFacade files) {
+        return new ScheduledTask() {
+            @Override
+            public String name() {
+                return "file.resource.cleanup";
+            }
+
+            @Override
+            public String defaultCron() {
+                return "45 * * * * *";
+            }
+
+            @Override
+            public void execute() {
+                try {
+                    files.cleanupPending(100);
+                } finally {
+                    files.purgeStaged(100);
+                }
+            }
+        };
+    }
 
     @Bean
     @ConditionalOnMissingBean(FileResourceFacade.class)

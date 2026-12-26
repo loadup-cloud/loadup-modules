@@ -79,6 +79,17 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
     }
 
     @Override
+    public void finishUpload(FileResource file) {
+        if (jdbc.update("""
+            UPDATE file_resource SET state = ?, updated_at = ?
+            WHERE id = ? AND storage_id = ? AND provider = ? AND state = 'UPLOADING'
+            """, file.state(), LocalDateTime.now(clock), file.id(), file.storageId(), file.provider())
+                != 1) {
+            throw new CommonException(FileResultCodeEnum.FILE_NOT_FOUND);
+        }
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void publishStaged(String id, String owner) {
         if (jdbc.update("""
@@ -92,7 +103,7 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
     @Override
     public List<String> staleOutputs(int limit) {
         return jdbc.queryForList("""
-            SELECT id FROM file_resource WHERE state = 'STAGED' AND updated_at < ?
+            SELECT id FROM file_resource WHERE state IN ('STAGED', 'UPLOADING') AND updated_at < ?
             ORDER BY updated_at, id LIMIT ?
             """, String.class, LocalDateTime.now(clock).minusHours(24), limit);
     }
@@ -102,7 +113,7 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
         var now = LocalDateTime.now(clock);
         return jdbc.update("""
             UPDATE file_resource SET state = 'PENDING_DELETE', updated_at = ?
-            WHERE id = ? AND state = 'STAGED' AND updated_at < ?
+            WHERE id = ? AND state IN ('STAGED', 'UPLOADING') AND updated_at < ?
             """, now, id, now.minusHours(24)) == 1;
     }
 
@@ -172,6 +183,14 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
         if (changed != 1) {
             throw new CommonException(FileResultCodeEnum.FILE_IS_NOT_PENDING_DELETION);
         }
+    }
+
+    @Override
+    public void deferDeletion(String id) {
+        jdbc.update(
+                "UPDATE file_resource SET updated_at = ? WHERE id = ? AND state = 'PENDING_DELETE'",
+                LocalDateTime.now(clock),
+                id);
     }
 
     @Override

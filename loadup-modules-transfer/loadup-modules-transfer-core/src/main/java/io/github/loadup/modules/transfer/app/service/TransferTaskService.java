@@ -347,7 +347,6 @@ public class TransferTaskService implements TransferTaskFacade {
                 }
             });
         }
-        files.purgeStaged(properties.getDispatchBatchSize());
     }
 
     private void prepareArchivedSources() {

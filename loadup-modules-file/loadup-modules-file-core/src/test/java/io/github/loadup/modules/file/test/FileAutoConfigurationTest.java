@@ -23,6 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsDirectUpload;
 import io.github.loadup.components.dfs.DfsTemplate;
@@ -46,9 +47,13 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import javax.sql.DataSource;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -91,7 +96,9 @@ class FileAutoConfigurationTest {
                 .withBean(DfsDirectUpload.class, () -> mock(DfsDirectUpload.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(FileUploadFacade.class);
-                    assertThat(context.getBean(ScheduledTask.class).name()).isEqualTo("file.upload.maintenance");
+                    assertThat(context.getBeansOfType(ScheduledTask.class).values())
+                            .extracting(ScheduledTask::name)
+                            .contains("file.upload.maintenance", "file.resource.cleanup");
                 });
     }
 
@@ -139,17 +146,39 @@ class FileAutoConfigurationTest {
         var gateway = mock(FileResourceGateway.class);
         var dfs = mock(DfsTemplate.class);
         var service = fileService(gateway, dfs, mock(PlatformTransactionManager.class));
-        when(dfs.upload(any()))
-                .thenReturn(new FileMetadata("storage", "name", 0, "text/plain", "local", null, Map.of(), Instant.EPOCH));
+        when(dfs.upload(any(), any())).thenAnswer(call -> {
+            call.<BiConsumer<String, String>>getArgument(1).accept("local", "storage");
+            return new FileMetadata("storage", "name", 0, "text/plain", "local", null, Map.of(), Instant.EPOCH);
+        });
         String id = service.stageOutput("owner", "name", "text/plain", 0, InputStream.nullInputStream());
-        var stored = org.mockito.ArgumentCaptor.forClass(FileResource.class);
+        var stored = ArgumentCaptor.forClass(FileResource.class);
         verify(gateway).insert(stored.capture());
-        assertThat(stored.getValue().state()).isEqualTo("STAGED");
+        assertThat(stored.getValue().state()).isEqualTo("UPLOADING");
+        verify(gateway).finishUpload(ArgumentMatchers.argThat(file -> "STAGED".equals(file.state())));
         when(gateway.find(id)).thenReturn(Optional.of(stored.getValue()));
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.download(id, "owner", false))
-                .isInstanceOf(io.github.loadup.commons.error.CommonException.class);
+        Assertions.assertThatThrownBy(() -> service.download(id, "owner", false))
+                .isInstanceOf(CommonException.class);
         service.publishStaged(id, "owner");
         verify(gateway).publishStaged(id, "owner");
+    }
+
+    @Test
+    void ambiguousPublicationMustNotDeleteTheObject() {
+        var gateway = mock(FileResourceGateway.class);
+        var dfs = mock(DfsTemplate.class);
+        var service = fileService(gateway, dfs, mock(PlatformTransactionManager.class));
+        when(dfs.upload(any(), any())).thenAnswer(call -> {
+            call.<BiConsumer<String, String>>getArgument(1).accept("local", "storage");
+            verify(gateway).insert(ArgumentMatchers.argThat(file -> "UPLOADING".equals(file.state())));
+            return new FileMetadata("storage", "name", 0, "text/plain", "local", null, Map.of(), Instant.EPOCH);
+        });
+        Mockito.doThrow(new IllegalStateException("publication result unknown"))
+                .when(gateway)
+                .finishUpload(any());
+        Assertions.assertThatThrownBy(
+                        () -> service.upload("owner", "name", "text/plain", 0, InputStream.nullInputStream()))
+                .isInstanceOf(IllegalStateException.class);
+        verify(dfs, never()).delete(any());
     }
 
     @Test
@@ -195,14 +224,15 @@ class FileAutoConfigurationTest {
     }
 
     @Test
-    void removesUploadedObjectAfterOuterTransactionRollsBack() throws Exception {
+    void leavesDurableIntentForCleanupAfterOuterRollback() throws Exception {
         var gateway = mock(FileResourceGateway.class);
         var dfs = mock(DfsTemplate.class);
         var manager = transactionManager();
         var service = fileService(gateway, dfs, manager);
-        when(dfs.upload(any()))
-                .thenReturn(
-                        new FileMetadata("storage", "name", 0, "text/plain", "local", null, Map.of(), Instant.EPOCH));
+        when(dfs.upload(any(), any())).thenAnswer(call -> {
+            call.<BiConsumer<String, String>>getArgument(1).accept("local", "storage");
+            return new FileMetadata("storage", "name", 0, "text/plain", "local", null, Map.of(), Instant.EPOCH);
+        });
 
         new TransactionTemplate(manager).executeWithoutResult(status -> {
             service.upload("owner", "name", "text/plain", 0, InputStream.nullInputStream());
@@ -210,7 +240,8 @@ class FileAutoConfigurationTest {
             status.setRollbackOnly();
         });
 
-        verify(dfs).delete("storage");
+        verify(dfs, never()).delete("storage");
+        verify(gateway).insert(ArgumentMatchers.argThat(file -> "UPLOADING".equals(file.state())));
     }
 
     @Test
