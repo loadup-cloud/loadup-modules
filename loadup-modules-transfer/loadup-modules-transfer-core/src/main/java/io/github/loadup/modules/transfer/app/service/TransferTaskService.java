@@ -347,6 +347,7 @@ public class TransferTaskService implements TransferTaskFacade {
                 }
             });
         }
+        files.purgeStaged(properties.getDispatchBatchSize());
     }
 
     private void prepareArchivedSources() {
@@ -465,18 +466,16 @@ public class TransferTaskService implements TransferTaskFacade {
             long length = Files.size(output);
             if (task.kind() == TransferKind.EXPORT || length > 0) {
                 try (InputStream generated = Files.newInputStream(output)) {
-                    uploadedId = files.upload(
-                                    task.ownerId(),
-                                    handler.outputFilename(),
-                                    handler.outputContentType(),
-                                    length,
-                                    generated)
-                            .id();
+                    uploadedId = java.util.Objects.requireNonNull(files.stageOutput(
+                            task.ownerId(), handler.outputFilename(), handler.outputContentType(), length, generated));
                 }
             }
             String resultFileId = uploadedId;
             transactions.executeWithoutResult(status -> {
                 fence(execution, guard);
+                if (resultFileId != null) {
+                    files.publishStaged(resultFileId, task.ownerId());
+                }
                 repository.succeed(execution, resultFileId);
                 releaseSource(task);
             });
@@ -495,10 +494,7 @@ public class TransferTaskService implements TransferTaskFacade {
                         releaseSource(task);
                     }
                 });
-                // Cleanup is safe only after the terminal state was committed under this execution's identity.
-                if (uploadedId != null) {
-                    deleteUnlinkedOutput(task, uploadedId);
-                }
+                // Staged outputs stay hidden. The sweeper only claims rows still in STAGED.
             } catch (RuntimeException stateFailure) {
                 failure.addSuppressed(stateFailure);
                 throw failure;
@@ -557,20 +553,6 @@ public class TransferTaskService implements TransferTaskFacade {
     private void releaseSource(TransferTask task) {
         if (task.sourceFileId() != null) {
             files.detach(task.sourceFileId(), task.ownerId(), false, REF_TYPE, task.id());
-        }
-    }
-
-    private void deleteUnlinkedOutput(TransferTask task, String fileId) {
-        try {
-            files.requestDeletion(fileId, task.ownerId(), false);
-            files.cleanup(fileId);
-        } catch (RuntimeException cleanupFailure) {
-            LogUtil.warn(
-                    TransferTaskService.class,
-                    "Unable to remove orphan output {} for task {}",
-                    fileId,
-                    task.id(),
-                    cleanupFailure);
         }
     }
 

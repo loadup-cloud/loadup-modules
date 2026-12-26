@@ -44,6 +44,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -96,6 +97,36 @@ public class FileResourceService implements FileResourceFacade {
     }
 
     public FileResourceDTO upload(String ownerId, String filename, String contentType, long size, InputStream content) {
+        return converter.toDTO(store(ownerId, filename, contentType, size, content, "ACTIVE"));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public String stageOutput(String ownerId, String filename, String contentType, long size, InputStream content) {
+        return store(ownerId, filename, contentType, size, content, "STAGED").id();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void publishStaged(String id, String ownerId) {
+        repository.publishStaged(required(id, 64), required(ownerId, 64));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public void purgeStaged(int limit) {
+        if (limit < 1 || limit > 1000) {
+            throw new CommonException(FileResultCodeEnum.LIMIT_MUST_BE_BETWEEN_1_AND_1000);
+        }
+        for (String id : repository.staleOutputs(limit)) {
+            if (repository.discardStaged(id)) {
+                cleanup(id);
+            }
+        }
+    }
+
+    private FileResource store(
+            String ownerId, String filename, String contentType, long size, InputStream content, String state) {
         String owner = required(ownerId, 64);
         String safeName = required(filename, 255);
         if (safeName.contains("/")
@@ -114,7 +145,7 @@ public class FileResourceService implements FileResourceFacade {
                 new FileUploadRequest(safeName, content, size, type, "resources/" + UUID.randomUUID(), Map.of()));
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
         FileResource file = new FileResource(
-                id, owner, stored.fileId(), safeName, type, stored.size(), stored.provider(), "ACTIVE", now, now);
+                id, owner, stored.fileId(), safeName, type, stored.size(), stored.provider(), state, now, now);
         try {
             repository.insert(file);
         } catch (RuntimeException failure) {
@@ -132,7 +163,7 @@ public class FileResourceService implements FileResourceFacade {
         if (transactional) {
             registerUploadCleanup(id, stored.fileId(), false);
         }
-        return converter.toDTO(file);
+        return file;
     }
 
     private static boolean hasTransactionSynchronization() {

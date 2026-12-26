@@ -30,6 +30,10 @@ public interface FileUploadPort {
 
     Optional<Upload> lockClaim(String id, String token);
 
+    boolean claimCompletion(String id, String token, LocalDateTime now, LocalDateTime until);
+
+    void releaseCompletion(String id, String token);
+
     void ready(String id, LocalDateTime now);
 
     void queue(String id, String type, String referenceId, LocalDateTime now);

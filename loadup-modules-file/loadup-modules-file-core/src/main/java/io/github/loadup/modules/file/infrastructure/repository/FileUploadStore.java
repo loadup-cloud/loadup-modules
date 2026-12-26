@@ -108,8 +108,29 @@ public final class FileUploadStore implements FileUploadPort {
                 .optional();
     }
 
+    @Override
+    public boolean claimCompletion(String id, String token, LocalDateTime now, LocalDateTime until) {
+        requireBusinessTransaction();
+        return jdbc.sql("""
+            UPDATE file_upload SET maintenance_token = ?, maintenance_until = ?
+            WHERE id = ? AND status = 'OPEN' AND temp_cleaned = FALSE
+              AND (maintenance_until IS NULL OR maintenance_until <= ?)
+            """).params(token, until, id, now).update() == 1;
+    }
+
+    @Override
+    public void releaseCompletion(String id, String token) {
+        jdbc.sql("""
+            UPDATE file_upload SET maintenance_token = NULL, maintenance_until = NULL
+            WHERE id = ? AND status = 'OPEN' AND maintenance_token = ?
+            """).params(id, token).update();
+    }
+
     public void ready(String id, LocalDateTime now) {
-        jdbc.sql("UPDATE file_upload SET status = 'READY', updated_at = ? WHERE id = ?")
+        jdbc.sql("""
+            UPDATE file_upload SET status = 'READY', updated_at = ?, maintenance_token = NULL,
+                maintenance_until = NULL WHERE id = ? AND status = 'OPEN'
+            """)
                 .params(now, id)
                 .update();
     }

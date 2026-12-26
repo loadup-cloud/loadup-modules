@@ -58,7 +58,23 @@ class FileUploadServiceTest {
     private static final long PART_SIZE = 16L * 1024 * 1024;
     private final FileUploadPort uploads = mock(FileUploadPort.class);
     private final DfsDirectUpload storage = mock(DfsDirectUpload.class);
-    private final FileUploadService service = new FileUploadService(uploads, storage, CLOCK);
+    private final FileUploadService service = new FileUploadService(uploads, storage, CLOCK, manager());
+
+    @Test
+    void completesOutsideRowLockAndRejectsSupersededClaim() {
+        var open = upload("token", Status.OPEN, NOW.plusHours(1), null, null);
+        when(uploads.lock("token")).thenReturn(Optional.of(open));
+        when(uploads.claimCompletion(eq("token"), anyString(), eq(NOW), eq(NOW.plusMinutes(5)))).thenReturn(true);
+        when(storage.complete("token", "mpu", PART_SIZE + 3, PART_SIZE)).thenAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return true;
+        });
+        when(uploads.lockClaim(eq("token"), anyString())).thenReturn(Optional.empty(), Optional.of(open));
+        assertThatThrownBy(() -> service.complete("owner", "token")).isInstanceOf(CommonException.class);
+        verify(uploads, never()).ready(any(), any());
+        service.complete("owner", "token");
+        verify(uploads).ready("token", NOW);
+    }
 
     @Test
     void grantsOnlyTheOwnersDeclaredPart() {
@@ -243,6 +259,10 @@ class FileUploadServiceTest {
     }
 
     private FileUploadMaintenance worker(FileResourceGateway files) {
+        return new FileUploadMaintenance(uploads, files, storage, CLOCK, () -> "ref-id", manager());
+    }
+
+    private PlatformTransactionManager manager() {
         var transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenAnswer(ignored -> {
             TransactionSynchronizationManager.setActualTransactionActive(true);
@@ -260,7 +280,7 @@ class FileUploadServiceTest {
                 })
                 .when(transactions)
                 .rollback(any());
-        return new FileUploadMaintenance(uploads, files, storage, CLOCK, () -> "ref-id", transactions);
+        return transactions;
     }
 
     private static Upload upload(String id, Status status, LocalDateTime expiration, String type, String referenceId) {

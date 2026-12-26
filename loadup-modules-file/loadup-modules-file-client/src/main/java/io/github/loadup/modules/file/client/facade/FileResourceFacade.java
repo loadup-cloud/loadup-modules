@@ -26,6 +26,17 @@ import java.util.List;
 public interface FileResourceFacade {
     FileResourceDTO upload(String ownerId, String filename, String contentType, long size, InputStream content);
 
+    /** Private until publishStaged joins the owning business transaction. */
+    default String stageOutput(String ownerId, String filename, String contentType, long size, InputStream content) {
+        throw new UnsupportedOperationException("Staged output storage is required");
+    }
+
+    default void publishStaged(String id, String ownerId) {
+        throw new UnsupportedOperationException("Staged output storage is required");
+    }
+
+    default void purgeStaged(int limit) {}
+
     FileResourceDTO get(String id, String actorId, boolean admin);
 
     FileDownload download(String id, String actorId, boolean admin);

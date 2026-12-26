@@ -518,6 +518,34 @@ class TransferDispatchTest {
     }
 
     @Test
+    void takeoverAfterExportUploadCannotPublishTheStagedFile() throws Exception {
+        var gateway = mock(TransferGateway.class);
+        var files = mock(FileResourceFacade.class);
+        var handler = mock(TransferHandler.class);
+        when(handler.kind()).thenReturn(io.github.loadup.modules.transfer.client.enums.TransferKind.EXPORT);
+        when(handler.key()).thenReturn("test");
+        var queued = execution(1, 0, TransferStatus.QUEUED, null);
+        var claimed = execution(1, 1, TransferStatus.RUNNING, null);
+        var newer = execution(1, 2, TransferStatus.RUNNING, null);
+        when(gateway.find("task")).thenReturn(Optional.of(task("task")));
+        when(gateway.lockExecution("task")).thenReturn(queued, newer);
+        when(gateway.start(queued)).thenReturn(claimed);
+        when(gateway.options("task")).thenReturn(Map.of());
+        when(files.stageOutput(eq("owner"), any(), any(), anyLong(), any())).thenReturn("staged");
+        var service = new TransferTaskService(
+                gateway, files, List.of(handler), new TransferTaskProperties(), mock(TransferDTOConverter.class),
+                Clock.systemUTC(), () -> "task", mock(PlatformTransactionManager.class), null, mock(TaskTemplate.class));
+        var event = mock(TaskExecution.class);
+        when(event.id()).thenReturn("queue");
+        when(event.payload()).thenReturn("task");
+
+        assertThatThrownBy(() -> service.execute(event, () -> {})).isInstanceOf(CommonException.class);
+        verify(files).stageOutput(eq("owner"), any(), any(), anyLong(), any());
+        verify(files, never()).publishStaged(any(), any());
+        verify(gateway, never()).succeed(any(), any());
+    }
+
+    @Test
     void epochChangeAfterTakeoverBlocksTheChunkWrite() throws Exception {
         var gateway = mock(TransferGateway.class);
         var files = mock(FileResourceFacade.class);

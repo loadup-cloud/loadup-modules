@@ -135,6 +135,24 @@ class FileAutoConfigurationTest {
     }
 
     @Test
+    void stagedOutputStaysPrivateUntilItsOwnerPublishes() {
+        var gateway = mock(FileResourceGateway.class);
+        var dfs = mock(DfsTemplate.class);
+        var service = fileService(gateway, dfs, mock(PlatformTransactionManager.class));
+        when(dfs.upload(any()))
+                .thenReturn(new FileMetadata("storage", "name", 0, "text/plain", "local", null, Map.of(), Instant.EPOCH));
+        String id = service.stageOutput("owner", "name", "text/plain", 0, InputStream.nullInputStream());
+        var stored = org.mockito.ArgumentCaptor.forClass(FileResource.class);
+        verify(gateway).insert(stored.capture());
+        assertThat(stored.getValue().state()).isEqualTo("STAGED");
+        when(gateway.find(id)).thenReturn(Optional.of(stored.getValue()));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.download(id, "owner", false))
+                .isInstanceOf(io.github.loadup.commons.error.CommonException.class);
+        service.publishStaged(id, "owner");
+        verify(gateway).publishStaged(id, "owner");
+    }
+
+    @Test
     void downloadUsesTheFixedStorageNamespace() {
         var gateway = mock(FileResourceGateway.class);
         var dfs = mock(DfsTemplate.class);

@@ -79,6 +79,34 @@ public class FileResourceGatewayImpl implements FileResourceGateway {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void publishStaged(String id, String owner) {
+        if (jdbc.update("""
+            UPDATE file_resource SET state = 'ACTIVE', updated_at = ?
+            WHERE id = ? AND owner_id = ? AND state = 'STAGED'
+            """, LocalDateTime.now(clock), id, owner) != 1) {
+            throw new CommonException(FileResultCodeEnum.FILE_NOT_FOUND);
+        }
+    }
+
+    @Override
+    public List<String> staleOutputs(int limit) {
+        return jdbc.queryForList("""
+            SELECT id FROM file_resource WHERE state = 'STAGED' AND updated_at < ?
+            ORDER BY updated_at, id LIMIT ?
+            """, String.class, LocalDateTime.now(clock).minusHours(24), limit);
+    }
+
+    @Override
+    public boolean discardStaged(String id) {
+        var now = LocalDateTime.now(clock);
+        return jdbc.update("""
+            UPDATE file_resource SET state = 'PENDING_DELETE', updated_at = ?
+            WHERE id = ? AND state = 'STAGED' AND updated_at < ?
+            """, now, id, now.minusHours(24)) == 1;
+    }
+
+    @Override
     public Optional<FileResource> find(String id) {
         return jdbc.query("SELECT * FROM file_resource WHERE id = ?", FileResourceGatewayImpl::file, id).stream()
                 .findFirst();

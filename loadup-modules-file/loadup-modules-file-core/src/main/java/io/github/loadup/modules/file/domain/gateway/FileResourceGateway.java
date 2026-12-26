@@ -31,6 +31,12 @@ public interface FileResourceGateway {
 
     PageResult<FileResource> list(String ownerId, int page, int size);
 
+    void publishStaged(String id, String owner);
+
+    List<String> staleOutputs(int limit);
+
+    boolean discardStaged(String id);
+
     void markPending(String id);
 
     void markDeleted(String id);

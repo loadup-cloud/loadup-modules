@@ -37,8 +37,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Direct upload facade coordinating sessions, grants, and finalization. */
 public class FileUploadService implements FileUploadFacade {
@@ -49,14 +51,18 @@ public class FileUploadService implements FileUploadFacade {
     private final DfsDirectUpload storage;
     private final Clock clock;
 
-    public FileUploadService(FileUploadPort uploads, DfsDirectUpload storage, Clock clock) {
+    private final TransactionTemplate transactions;
+
+    public FileUploadService(
+            FileUploadPort uploads, DfsDirectUpload storage, Clock clock, PlatformTransactionManager manager) {
+        this.transactions = new TransactionTemplate(manager);
         this.uploads = uploads;
         this.storage = storage;
         this.clock = clock;
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Session start(String owner, Start command) {
         if (owner == null
                 || owner.isBlank()
@@ -86,28 +92,38 @@ public class FileUploadService implements FileUploadFacade {
         var instant = clock.instant();
         var expiry = instant.plus(SESSION_TTL);
         String multipartId = command.size() > PART_SIZE ? storage.startMultipart(token, type) : null;
-        uploads.insert(
-                new Upload(
-                        token,
-                        owner,
-                        filename,
-                        type,
-                        command.size(),
-                        multipartId,
-                        expiry,
-                        Status.OPEN,
-                        null,
-                        null,
-                        false),
-                LocalDateTime.ofInstant(instant, clock.getZone()));
+        var row = new Upload(
+                token,
+                owner,
+                filename,
+                type,
+                command.size(),
+                multipartId,
+                expiry,
+                Status.OPEN,
+                null,
+                null,
+                false);
+        try {
+            transactions.executeWithoutResult(tx -> uploads.insert(row, LocalDateTime.ofInstant(instant, clock.getZone())));
+        } catch (RuntimeException failure) {
+            if (multipartId != null) {
+                try {
+                    storage.discard(token, multipartId);
+                } catch (RuntimeException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
+        }
         return new Session(
                 token, multipartId == null ? 0 : PART_SIZE, multipartId == null ? 1 : parts(command.size()), expiry);
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Grant sign(String owner, String token, Integer partNumber) {
-        Upload upload = owned(owner, token);
+        Upload upload = Objects.requireNonNull(transactions.execute(tx -> owned(owner, token)));
         requireLive(upload);
         if (upload.status() != Status.OPEN) {
             throw new CommonException(UPLOAD_CONFLICT);
@@ -133,20 +149,47 @@ public class FileUploadService implements FileUploadFacade {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void complete(String owner, String token) {
-        Upload upload = owned(owner, token);
-        if (upload.status() == Status.ARCHIVE_FAILED) {
-            throw new CommonException(UPLOAD_CONFLICT);
-        }
-        if (upload.status() != Status.OPEN) {
+        String claim = UUID.randomUUID().toString();
+        Upload upload = transactions.execute(tx -> {
+            var current = owned(owner, token);
+            if (current.status() == Status.ARCHIVE_FAILED) {
+                throw new CommonException(UPLOAD_CONFLICT);
+            }
+            if (current.status() != Status.OPEN) {
+                return null;
+            }
+            requireLive(current);
+            var at = now();
+            if (!uploads.claimCompletion(token, claim, at, at.plusMinutes(5))) {
+                throw new CommonException(UPLOAD_CONFLICT);
+            }
+            return current;
+        });
+        if (upload == null) {
             return;
         }
-        requireLive(upload);
-        if (!storage.complete(token, upload.multipartId(), upload.size(), PART_SIZE)) {
-            throw new CommonException(UPLOAD_INCOMPLETE);
+        try {
+            if (!storage.complete(token, upload.multipartId(), upload.size(), PART_SIZE)) {
+                throw new CommonException(UPLOAD_INCOMPLETE);
+            }
+            transactions.executeWithoutResult(tx -> {
+                var current = uploads.lockClaim(token, claim).orElseThrow(() -> new CommonException(UPLOAD_CONFLICT));
+                if (!upload.equals(current)) {
+                    throw new CommonException(UPLOAD_CONFLICT);
+                }
+                requireLive(current);
+                uploads.ready(token, now());
+            });
+        } catch (RuntimeException failure) {
+            try {
+                transactions.executeWithoutResult(tx -> uploads.releaseCompletion(token, claim));
+            } catch (RuntimeException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
         }
-        uploads.ready(token, now());
     }
 
     @Override

@@ -47,8 +47,9 @@ public class FileUploadAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(FileUploadFacade.class)
-    FileUploadService fileUploadService(FileUploadPort uploads, DfsDirectUpload storage, Clock clock) {
-        return new FileUploadService(uploads, storage, clock);
+    FileUploadService fileUploadService(
+            FileUploadPort uploads, DfsDirectUpload storage, Clock clock, PlatformTransactionManager manager) {
+        return new FileUploadService(uploads, storage, clock, manager);
     }
 
     @Bean
