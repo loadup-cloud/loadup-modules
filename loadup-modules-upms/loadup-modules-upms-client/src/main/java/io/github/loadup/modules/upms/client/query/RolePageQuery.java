@@ -24,125 +24,41 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
 /** Paged query for roles. */
-public class RolePageQuery {
+public record RolePageQuery(
+        @Schema(description = "Role name") String roleName,
 
-    @Schema(description = "Role name")
-    private String roleName;
+        @Schema(description = "Role code") String roleCode,
 
-    @Schema(description = "Role code")
-    private String roleCode;
+        @Schema(description = "Parent id") String parentId,
 
-    @Schema(description = "Parent id")
-    private String parentId;
+        @Schema(description = "Current lifecycle status") Short status,
 
-    @Schema(description = "Current lifecycle status")
-    private Short status;
+        // Pagination
+        @Min(1) @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")
+        Integer page,
 
-    // Pagination
-    @Min(1) @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")
-    private Integer page = 1;
+        @Min(1) @Max(100) @Schema(description = "Page size", minimum = "1", maximum = "100", defaultValue = "20")
+        Integer size,
 
-    @Min(1) @Max(100) @Schema(description = "Page size", minimum = "1", maximum = "100", defaultValue = "20")
-    private Integer size = 20;
+        @Pattern(regexp = "sortOrder|roleName|roleCode") @Schema(
+                description = "Whitelisted sort field",
+                allowableValues = {"sortOrder", "roleName", "roleCode"})
+        String sortBy,
 
-    @Pattern(regexp = "sortOrder|roleName|roleCode") @Schema(
-            description = "Whitelisted sort field",
-            allowableValues = {"sortOrder", "roleName", "roleCode"})
-    private String sortBy = "sortOrder";
-
-    @Pattern(regexp = "(?i)ASC|DESC")
-    @Schema(
-            description = "Sort direction",
-            allowableValues = {"ASC", "DESC"})
-    private String sortOrder = "ASC";
-
-    public RolePageQuery(
-            String roleName,
-            String roleCode,
-            String parentId,
-            Short status,
-            @Min(1) Integer page,
-            @Min(1) @Max(100) Integer size,
-            String sortBy,
-            String sortOrder) {
-        this.roleName = roleName;
-        this.roleCode = roleCode;
-        this.parentId = parentId;
-        this.status = status;
-        this.page = page;
-        this.size = size;
-        this.sortBy = sortBy;
-        this.sortOrder = sortOrder;
+        @Pattern(regexp = "(?i)ASC|DESC")
+        @Schema(
+                description = "Sort direction",
+                allowableValues = {"ASC", "DESC"})
+        String sortOrder) {
+    public RolePageQuery {
+        page = page == null ? 1 : page;
+        size = size == null ? 20 : size;
+        sortBy = sortBy == null ? "sortOrder" : sortBy;
+        sortOrder = sortOrder == null ? "ASC" : sortOrder;
     }
-
-    public RolePageQuery() {}
 
     public static Builder builder() {
         return new Builder();
-    }
-
-    public String getRoleName() {
-        return this.roleName;
-    }
-
-    public void setRoleName(String roleName) {
-        this.roleName = roleName;
-    }
-
-    public String getRoleCode() {
-        return this.roleCode;
-    }
-
-    public void setRoleCode(String roleCode) {
-        this.roleCode = roleCode;
-    }
-
-    public String getParentId() {
-        return this.parentId;
-    }
-
-    public void setParentId(String parentId) {
-        this.parentId = parentId;
-    }
-
-    public Short getStatus() {
-        return this.status;
-    }
-
-    public void setStatus(Short status) {
-        this.status = status;
-    }
-
-    public Integer getPage() {
-        return this.page;
-    }
-
-    public void setPage(Integer page) {
-        this.page = page;
-    }
-
-    public Integer getSize() {
-        return this.size;
-    }
-
-    public void setSize(Integer size) {
-        this.size = size;
-    }
-
-    public String getSortBy() {
-        return this.sortBy;
-    }
-
-    public void setSortBy(String sortBy) {
-        this.sortBy = sortBy;
-    }
-
-    public String getSortOrder() {
-        return this.sortOrder;
-    }
-
-    public void setSortOrder(String sortOrder) {
-        this.sortOrder = sortOrder;
     }
 
     public PageQuery pagination() {
@@ -161,13 +77,13 @@ public class RolePageQuery {
         private String parentId;
         private Short status;
 
-        @Min(1) private Integer page = 1;
+        private Integer page;
 
-        @Min(1) @Max(100) private Integer size = 20;
+        private Integer size;
 
-        private String sortBy = "sortOrder";
+        private String sortBy;
 
-        private String sortOrder = "ASC";
+        private String sortOrder;
 
         public Builder roleName(String roleName) {
             this.roleName = roleName;

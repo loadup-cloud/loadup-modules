@@ -110,12 +110,8 @@ class ServiceInputContractTest {
         var service = service(policy);
         var create = new UserCreateCommand();
         create.setPassword(value);
-        var change = new UserPasswordChangeCommand();
-        change.setOldPassword("old");
-        change.setNewPassword(value);
-        change.setConfirmPassword(value);
-        var reset = new UserPasswordResetCommand();
-        reset.setNewPassword(value);
+        var change = new UserPasswordChangeCommand(null, "old", value, value);
+        var reset = new UserPasswordResetCommand(null, null, value, null, null);
         var register = new UserRegisterCommand("new_user", value, null, null, null);
         var codes = mock(VerificationCodeService.class);
         var resetService =
@@ -169,21 +165,26 @@ class ServiceInputContractTest {
         assertThat(sentCode.get()).isNull();
 
         user.setEmailVerified(true);
-        var command = new UserPasswordResetCommand(
+        var original = new UserPasswordResetCommand(
                 "account",
                 verification.generateEmailCode(user.getEmail()),
                 "a-new-password",
                 "a-new-password",
                 "EMAIL");
-        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.resetPassword(command));
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.resetPassword(original));
         verify(users, never()).resetPasswordWithVerifiedEmail(any(), any(), any(), any());
 
         service.sendEmailVerificationCode(user.getEmail());
         assertThat(sentCode.get()).matches("[0-9]{6}");
-        assertThat(verification.verifyEmailCode(user.getEmail(), command.getVerificationCode()))
+        assertThat(verification.verifyEmailCode(user.getEmail(), original.verificationCode()))
                 .isTrue();
-        command.setVerificationCode(sentCode.get());
-        when(passwords.encode(command.getNewPassword())).thenReturn("new-hash");
+        var command = new UserPasswordResetCommand(
+                original.username(),
+                sentCode.get(),
+                original.newPassword(),
+                original.confirmPassword(),
+                original.verificationType());
+        when(passwords.encode(command.newPassword())).thenReturn("new-hash");
         when(users.resetPasswordWithVerifiedEmail(user.getId(), user.getEmail(), "old-hash", "new-hash"))
                 .thenReturn(true);
 
@@ -224,7 +225,7 @@ class ServiceInputContractTest {
         assertThat(sent.get()).matches("[0-9]{6}");
         assertThat(codes.verifySmsCode(mobile, sent.get())).isFalse();
         var command = new UserPasswordResetCommand("account", sent.get(), "a-new-password", "a-new-password", "SMS");
-        when(passwords.encode(command.getNewPassword())).thenReturn("new-hash");
+        when(passwords.encode(command.newPassword())).thenReturn("new-hash");
         when(users.resetPasswordWithVerifiedMobile(user.getId(), mobile, "old-hash", "new-hash"))
                 .thenReturn(true);
         service.resetPassword(command);
@@ -273,20 +274,19 @@ class ServiceInputContractTest {
                 .mobile("13800000001")
                 .email("example@example.org")
                 .build();
-        assertThat(query.toString())
-                .doesNotContain(query.getKeyword(), query.getRealName(), query.getEmail(), query.getMobile());
+        assertThat(query.toString()).doesNotContain(query.keyword(), query.realName(), query.email(), query.mobile());
     }
 
     @Test
     void defaultsPaginationAndPassesWhitelistedSortToPersistencePort() {
         var service = service();
-        var query = new UserPageQuery();
-        query.setPage(null);
-        query.setSize(null);
-        query.setSortBy("username");
-        query.setSortOrder("ASC");
+        var query = UserPageQuery.builder();
+        query.page(null);
+        query.size(null);
+        query.sortBy("username");
+        query.sortOrder("ASC");
         when(users.search(any(), any())).thenReturn(PageResult.of(List.of(), 0, 1, 20));
-        var page = service.queryUsers(query);
+        var page = service.queryUsers(query.build());
         assertThat(page.getPageInfo().pageIndex()).isEqualTo(1);
         assertThat(page.getPageInfo().pageSize()).isEqualTo(20);
         verify(users)
@@ -295,17 +295,17 @@ class ServiceInputContractTest {
                         argThat(filter -> filter.sort() == UserGateway.SortField.USERNAME && !filter.descending()));
         verifyNoInteractions(roles);
         clearInvocations(users);
-        query.setSortBy("id DESC; DROP TABLE users");
-        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
-        query.setSortBy("id");
-        query.setSortOrder("sideways");
-        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
-        query.setSortOrder("DESC");
-        query.setStatus((short) 3);
-        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
-        query.setStatus(null);
-        query.setSize(101);
-        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query));
+        query.sortBy("id DESC; DROP TABLE users");
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query.build()));
+        query.sortBy("id");
+        query.sortOrder("sideways");
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query.build()));
+        query.sortOrder("DESC");
+        query.status((short) 3);
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query.build()));
+        query.status(null);
+        query.size(101);
+        assertThatExceptionOfType(CommonException.class).isThrownBy(() -> service.queryUsers(query.build()));
         verifyNoInteractions(users);
     }
 }

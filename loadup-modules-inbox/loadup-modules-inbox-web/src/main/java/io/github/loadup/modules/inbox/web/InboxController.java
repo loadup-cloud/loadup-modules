@@ -15,10 +15,9 @@
  */
 package io.github.loadup.modules.inbox.web;
 
-import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageResponse;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.authorization.model.LoadUpUser;
+import io.github.loadup.components.authorization.context.UserContext;
 import io.github.loadup.modules.inbox.client.command.NotificationArchiveCommand;
 import io.github.loadup.modules.inbox.client.command.NotificationReadAllCommand;
 import io.github.loadup.modules.inbox.client.command.NotificationReadCommand;
@@ -52,14 +51,7 @@ public class InboxController {
     }
 
     private static String actor(Authentication authentication) {
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof LoadUpUser user)
-                || user.getUserId() == null
-                || user.getUserId().isBlank()) {
-            throw new CommonException(InboxResultCode.AUTHENTICATED_USER_IS_REQUIRED);
-        }
-        return user.getUserId();
+        return UserContext.requireUserId(authentication, InboxResultCode.AUTHENTICATED_USER_IS_REQUIRED);
     }
 
     @PostMapping("/list")

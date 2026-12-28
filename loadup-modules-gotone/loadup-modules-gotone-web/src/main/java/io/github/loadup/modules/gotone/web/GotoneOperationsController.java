@@ -15,9 +15,8 @@
  */
 package io.github.loadup.modules.gotone.web;
 
-import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.authorization.model.LoadUpUser;
+import io.github.loadup.components.authorization.context.UserContext;
 import io.github.loadup.modules.gotone.client.Gotone.Account;
 import io.github.loadup.modules.gotone.client.Gotone.Receipt;
 import io.github.loadup.modules.gotone.client.Gotone.Request;
@@ -59,14 +58,7 @@ public class GotoneOperationsController {
     }
 
     private static String actor(Authentication authentication) {
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof LoadUpUser user)
-                || user.getUserId() == null
-                || user.getUserId().isBlank()) {
-            throw new CommonException(GotoneResultCode.AUTHENTICATED_USER_IS_REQUIRED);
-        }
-        return user.getUserId();
+        return UserContext.requireUserId(authentication, GotoneResultCode.AUTHENTICATED_USER_IS_REQUIRED);
     }
 
     @GetMapping("/routes")

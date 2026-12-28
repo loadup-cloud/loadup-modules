@@ -80,43 +80,43 @@ public class RoleService implements RoleFacade {
     @Transactional
     public RoleDTO createRole(RoleCreateCommand command) {
         // Validate role code uniqueness
-        if (roleGateway.existsByRoleCode(command.getRoleCode())) {
+        if (roleGateway.existsByRoleCode(command.roleCode())) {
             throw new CommonException(UpmsResultCodeEnum.ROLE_CODE_ALREADY_EXISTS);
         }
 
-        validateStatus(command.getStatus());
-        validateScope(command.getDataScope());
-        if (command.getDataScope() != DataScope.CUSTOM_DEPARTMENTS.code()
-                && command.getDepartmentIds() != null
-                && !command.getDepartmentIds().isEmpty()) {
+        validateStatus(command.status());
+        validateScope(command.dataScope());
+        if (command.dataScope() != DataScope.CUSTOM_DEPARTMENTS.code()
+                && command.departmentIds() != null
+                && !command.departmentIds().isEmpty()) {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
 
         // Create role entity
         Role role = new Role();
-        role.setRoleName(command.getRoleName());
-        role.setRoleCode(command.getRoleCode());
-        role.setParentId(command.getParentId());
-        role.setDataScope(command.getDataScope());
-        role.setSortOrder(command.getSortOrder());
-        role.setStatus(command.getStatus() != null ? command.getStatus() : (short) 1);
-        role.setRemark(command.getRemark());
-        role.setCreatedBy(command.getCreatedBy());
+        role.setRoleName(command.roleName());
+        role.setRoleCode(command.roleCode());
+        role.setParentId(command.parentId());
+        role.setDataScope(command.dataScope());
+        role.setSortOrder(command.sortOrder());
+        role.setStatus(command.status() != null ? command.status() : (short) 1);
+        role.setRemark(command.remark());
+        role.setCreatedBy(command.createdBy());
 
         role = roleGateway.save(role);
 
         // Assign permissions
-        if (command.getPermissionIds() != null && !command.getPermissionIds().isEmpty()) {
-            validatePermissions(command.getPermissionIds());
-            roleGateway.assignPermissionsToRole(role.getId(), command.getPermissionIds());
+        if (command.permissionIds() != null && !command.permissionIds().isEmpty()) {
+            validatePermissions(command.permissionIds());
+            roleGateway.assignPermissionsToRole(role.getId(), command.permissionIds());
         }
 
         // Assign departments (for custom data scope)
-        if (command.getDataScope() == DataScope.CUSTOM_DEPARTMENTS.code()
-                && command.getDepartmentIds() != null
-                && !command.getDepartmentIds().isEmpty()) {
-            validateDepartments(command.getDepartmentIds());
-            roleGateway.assignDepartmentsToRole(role.getId(), command.getDepartmentIds());
+        if (command.dataScope() == DataScope.CUSTOM_DEPARTMENTS.code()
+                && command.departmentIds() != null
+                && !command.departmentIds().isEmpty()) {
+            validateDepartments(command.departmentIds());
+            roleGateway.assignDepartmentsToRole(role.getId(), command.departmentIds());
         }
 
         return convertToDTO(role);
@@ -181,25 +181,23 @@ public class RoleService implements RoleFacade {
     /** Query roles with pagination */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageDTO<RoleDTO> queryRoles(RolePageQuery query) {
-        if (query.getSortOrder() != null
-                && !query.getSortOrder().equalsIgnoreCase("ASC")
-                && !query.getSortOrder().equalsIgnoreCase("DESC")) {
+        if (!query.sortOrder().equalsIgnoreCase("ASC") && !query.sortOrder().equalsIgnoreCase("DESC")) {
             throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_SORT_DIRECTION);
         }
         var pagination = query.pagination();
-        var sort = switch (query.getSortBy() == null ? "sortOrder" : query.getSortBy()) {
+        var sort = switch (query.sortBy()) {
             case "roleName" -> RoleGateway.SortField.NAME;
             case "roleCode" -> RoleGateway.SortField.CODE;
             case "sortOrder" -> RoleGateway.SortField.DISPLAY_ORDER;
             default -> throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_ROLE_SORT_FIELD);
         };
         var filter = new RoleGateway.Filter(
-                query.getRoleName(),
-                query.getRoleCode(),
-                query.getParentId(),
-                query.getStatus(),
+                query.roleName(),
+                query.roleCode(),
+                query.parentId(),
+                query.status(),
                 sort,
-                "DESC".equalsIgnoreCase(query.getSortOrder()));
+                "DESC".equalsIgnoreCase(query.sortOrder()));
         var page = roleGateway.search(pagination, filter);
         return PageDTO.of(assemble(page.records()), page.total(), page.page(), page.size());
     }

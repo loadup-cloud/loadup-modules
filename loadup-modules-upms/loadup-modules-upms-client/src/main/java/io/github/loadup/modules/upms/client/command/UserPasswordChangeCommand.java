@@ -23,67 +23,23 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /** Command to change a user's password using the current password. */
-public class UserPasswordChangeCommand {
+public record UserPasswordChangeCommand(
+        @NotNull() @Schema(description = "User id") String userId,
 
-    @NotNull() @Schema(description = "User id")
-    private String userId;
+        @NotBlank() @Schema(description = "Current password", accessMode = Schema.AccessMode.WRITE_ONLY)
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        String oldPassword,
 
-    @NotBlank() @Schema(description = "Current password", accessMode = Schema.AccessMode.WRITE_ONLY)
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String oldPassword;
+        @NotBlank() @Schema(
+                description = "New password: at least 8 Unicode characters, at most 72 UTF-8 bytes",
+                accessMode = Schema.AccessMode.WRITE_ONLY)
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        @ValidPassword
+        String newPassword,
 
-    @NotBlank() @Schema(
-            description = "New password: at least 8 Unicode characters, at most 72 UTF-8 bytes",
-            accessMode = Schema.AccessMode.WRITE_ONLY)
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @ValidPassword
-    private String newPassword;
-
-    @NotBlank() @Schema(description = "Confirmation of the new password", accessMode = Schema.AccessMode.WRITE_ONLY)
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String confirmPassword;
-
-    public UserPasswordChangeCommand(String userId, String oldPassword, String newPassword, String confirmPassword) {
-        this.userId = userId;
-        this.oldPassword = oldPassword;
-        this.newPassword = newPassword;
-        this.confirmPassword = confirmPassword;
-    }
-
-    public UserPasswordChangeCommand() {}
-
-    public String getUserId() {
-        return this.userId;
-    }
-
-    public void setUserId(String userId) {
-        this.userId = userId;
-    }
-
-    public String getOldPassword() {
-        return this.oldPassword;
-    }
-
-    public void setOldPassword(String oldPassword) {
-        this.oldPassword = oldPassword;
-    }
-
-    public String getNewPassword() {
-        return this.newPassword;
-    }
-
-    public void setNewPassword(String newPassword) {
-        this.newPassword = newPassword;
-    }
-
-    public String getConfirmPassword() {
-        return this.confirmPassword;
-    }
-
-    public void setConfirmPassword(String confirmPassword) {
-        this.confirmPassword = confirmPassword;
-    }
-
+        @NotBlank() @Schema(description = "Confirmation of the new password", accessMode = Schema.AccessMode.WRITE_ONLY)
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        String confirmPassword) {
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

@@ -39,6 +39,8 @@ Web → App → Domain Gateway → Infrastructure；认证适配连接 UPMS 凭�
 
 ## 扩展契约
 
+`UserPageQuery` 和 `RolePageQuery` 在构造时补齐页码 1、每页 20 条和各自排序默认值。构造器保留扁平 JSON 字段，分页合法性仍由校验注解与 `pagination()` 检查。密码和验证码仅用于输入。
+
 - [`AccessCheckFacade`](src/main/java/io/github/loadup/modules/upms/client/facade/AccessCheckFacade.java)
   ：由实现方或调用方按接口定义对接。
 - [`AuthenticationFacade`](src/main/java/io/github/loadup/modules/upms/client/facade/AuthenticationFacade.java)

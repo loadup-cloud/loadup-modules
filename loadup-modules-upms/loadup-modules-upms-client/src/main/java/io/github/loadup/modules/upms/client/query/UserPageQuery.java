@@ -25,181 +25,53 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
 /** Paged query for users. */
-public class UserPageQuery {
+public record UserPageQuery(
+        @Schema(description = "Literal substring of username, nickname or real name") @DiagnosticHidden
+        String keyword,
 
-    @Schema(description = "Literal substring of username, nickname or real name")
-    @DiagnosticHidden
-    private String keyword;
+        @Schema(description = "Literal username substring") String username,
 
-    @Schema(description = "Literal username substring")
-    private String username;
+        @Schema(description = "Literal nickname substring") String nickname,
 
-    @Schema(description = "Literal nickname substring")
-    private String nickname;
+        @Schema(description = "Literal real name substring") @DiagnosticHidden
+        String realName,
 
-    @Schema(description = "Literal real name substring")
-    @DiagnosticHidden
-    private String realName;
+        @Schema(description = "Exact email") @DiagnosticHidden
+        String email,
 
-    @Schema(description = "Exact email")
-    @DiagnosticHidden
-    private String email;
+        @Schema(description = "Exact mobile") @DiagnosticHidden
+        String mobile,
 
-    @Schema(description = "Exact mobile")
-    @DiagnosticHidden
-    private String mobile;
+        @Schema(description = "Exact department ID") String deptId,
 
-    @Schema(description = "Exact department ID")
-    private String deptId;
+        @Schema(description = "Account status: 0 disabled, 1 enabled, 2 temporarily locked") @Min(0) @Max(2) Short status,
 
-    @Schema(description = "Account status: 0 disabled, 1 enabled, 2 temporarily locked")
-    @Min(0) @Max(2) private Short status;
+        // Pagination
+        @Min(1) @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")
+        Integer page,
 
-    // Pagination
-    @Min(1) @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")
-    private Integer page = 1;
+        @Min(1) @Max(100) @Schema(description = "Page size", minimum = "1", maximum = "100", defaultValue = "20")
+        Integer size,
 
-    @Min(1) @Max(100) @Schema(description = "Page size", minimum = "1", maximum = "100", defaultValue = "20")
-    private Integer size = 20;
+        @Pattern(regexp = "createdAt|username|nickname|id") @Schema(
+                description = "Whitelisted sort field",
+                allowableValues = {"createdAt", "username", "nickname", "id"})
+        String sortBy,
 
-    @Pattern(regexp = "createdAt|username|nickname|id") @Schema(
-            description = "Whitelisted sort field",
-            allowableValues = {"createdAt", "username", "nickname", "id"})
-    private String sortBy = "createdAt";
-
-    @Pattern(regexp = "(?i)ASC|DESC")
-    @Schema(
-            description = "Sort direction",
-            allowableValues = {"ASC", "DESC"})
-    private String sortOrder = "DESC";
-
-    public UserPageQuery(
-            String keyword,
-            String username,
-            String nickname,
-            String realName,
-            String email,
-            String mobile,
-            String deptId,
-            Short status,
-            @Min(1) Integer page,
-            @Min(1) @Max(100) Integer size,
-            String sortBy,
-            String sortOrder) {
-        this.keyword = keyword;
-        this.username = username;
-        this.nickname = nickname;
-        this.realName = realName;
-        this.email = email;
-        this.mobile = mobile;
-        this.deptId = deptId;
-        this.status = status;
-        this.page = page;
-        this.size = size;
-        this.sortBy = sortBy;
-        this.sortOrder = sortOrder;
+        @Pattern(regexp = "(?i)ASC|DESC")
+        @Schema(
+                description = "Sort direction",
+                allowableValues = {"ASC", "DESC"})
+        String sortOrder) {
+    public UserPageQuery {
+        page = page == null ? 1 : page;
+        size = size == null ? 20 : size;
+        sortBy = sortBy == null ? "createdAt" : sortBy;
+        sortOrder = sortOrder == null ? "DESC" : sortOrder;
     }
-
-    public UserPageQuery() {}
 
     public static Builder builder() {
         return new Builder();
-    }
-
-    public String getKeyword() {
-        return keyword;
-    }
-
-    public void setKeyword(String keyword) {
-        this.keyword = keyword;
-    }
-
-    public String getUsername() {
-        return this.username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public String getNickname() {
-        return this.nickname;
-    }
-
-    public void setNickname(String nickname) {
-        this.nickname = nickname;
-    }
-
-    public String getRealName() {
-        return this.realName;
-    }
-
-    public void setRealName(String realName) {
-        this.realName = realName;
-    }
-
-    public String getEmail() {
-        return this.email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getMobile() {
-        return this.mobile;
-    }
-
-    public void setMobile(String mobile) {
-        this.mobile = mobile;
-    }
-
-    public String getDeptId() {
-        return this.deptId;
-    }
-
-    public void setDeptId(String deptId) {
-        this.deptId = deptId;
-    }
-
-    public Short getStatus() {
-        return this.status;
-    }
-
-    public void setStatus(Short status) {
-        this.status = status;
-    }
-
-    public Integer getPage() {
-        return this.page;
-    }
-
-    public void setPage(Integer page) {
-        this.page = page;
-    }
-
-    public Integer getSize() {
-        return this.size;
-    }
-
-    public void setSize(Integer size) {
-        this.size = size;
-    }
-
-    public String getSortBy() {
-        return this.sortBy;
-    }
-
-    public void setSortBy(String sortBy) {
-        this.sortBy = sortBy;
-    }
-
-    public String getSortOrder() {
-        return this.sortOrder;
-    }
-
-    public void setSortOrder(String sortOrder) {
-        this.sortOrder = sortOrder;
     }
 
     public PageQuery pagination() {
@@ -222,13 +94,13 @@ public class UserPageQuery {
         private String deptId;
         private Short status;
 
-        @Min(1) private Integer page = 1;
+        private Integer page;
 
-        @Min(1) @Max(100) private Integer size = 20;
+        private Integer size;
 
-        private String sortBy = "createdAt";
+        private String sortBy;
 
-        private String sortOrder = "DESC";
+        private String sortOrder;
 
         public Builder keyword(String keyword) {
             this.keyword = keyword;

@@ -23,144 +23,33 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** Command to create a role. */
-public class RoleCreateCommand {
+public record RoleCreateCommand(
+        @NotBlank() @Size(max = 50) @Schema(description = "Role name")
+        String roleName,
 
-    @NotBlank() @Size(max = 50) @Schema(description = "Role name")
-    private String roleName;
+        @NotBlank() @Size(max = 50) @Pattern(regexp = "^[A-Z_]+$") @Schema(description = "Role code")
+        String roleCode,
 
-    @NotBlank() @Size(max = 50) @Pattern(regexp = "^[A-Z_]+$") @Schema(description = "Role code")
-    private String roleCode;
+        @Schema(description = "Parent id") String parentId,
 
-    /** Parent role ID for role inheritance (RBAC3 feature) */
-    @Schema(description = "Parent id")
-    private String parentId;
+        @Schema(description = "Data scope") Short dataScope,
 
-    /** Data scope: 1-All, 2-Custom, 3-Dept, 4-Dept and children, 5-Self only */
-    @Schema(description = "Data scope")
-    private Short dataScope;
+        @Schema(description = "Display order; smaller values appear first")
+        Integer sortOrder,
 
-    @Schema(description = "Display order; smaller values appear first")
-    private Integer sortOrder;
+        @Schema(description = "Current lifecycle status") Short status,
 
-    /** Status: 1-Normal, 0-Disabled */
-    @Schema(description = "Current lifecycle status")
-    private Short status;
+        @Schema(description = "Permission ids") List<String> permissionIds,
 
-    @Schema(description = "Permission ids")
-    private List<String> permissionIds;
+        @Schema(description = "Department ids") List<String> departmentIds,
 
-    @Schema(description = "Department ids")
-    private List<String> departmentIds; // For custom data scope
+        @Schema(description = "Remark") String remark,
 
-    @Schema(description = "Remark")
-    private String remark;
-
-    @Schema(description = "Created by")
-    private String createdBy;
-
-    public RoleCreateCommand(
-            String roleName,
-            String roleCode,
-            String parentId,
-            Short dataScope,
-            Integer sortOrder,
-            Short status,
-            List<String> permissionIds,
-            List<String> departmentIds,
-            String remark,
-            String createdBy) {
-        this.roleName = roleName;
-        this.roleCode = roleCode;
-        this.parentId = parentId;
-        this.dataScope = dataScope;
-        this.sortOrder = sortOrder;
-        this.status = status;
-        this.permissionIds = permissionIds;
-        this.departmentIds = departmentIds;
-        this.remark = remark;
-        this.createdBy = createdBy;
-    }
-
-    public RoleCreateCommand() {}
-
-    public String getRoleName() {
-        return this.roleName;
-    }
-
-    public void setRoleName(String roleName) {
-        this.roleName = roleName;
-    }
-
-    public String getRoleCode() {
-        return this.roleCode;
-    }
-
-    public void setRoleCode(String roleCode) {
-        this.roleCode = roleCode;
-    }
-
-    public String getParentId() {
-        return this.parentId;
-    }
-
-    public void setParentId(String parentId) {
-        this.parentId = parentId;
-    }
-
-    public Short getDataScope() {
-        return this.dataScope;
-    }
-
-    public void setDataScope(Short dataScope) {
-        this.dataScope = dataScope;
-    }
-
-    public Integer getSortOrder() {
-        return this.sortOrder;
-    }
-
-    public void setSortOrder(Integer sortOrder) {
-        this.sortOrder = sortOrder;
-    }
-
-    public Short getStatus() {
-        return this.status;
-    }
-
-    public void setStatus(Short status) {
-        this.status = status;
-    }
-
-    public List<String> getPermissionIds() {
-        return this.permissionIds;
-    }
-
-    public void setPermissionIds(List<String> permissionIds) {
-        this.permissionIds = permissionIds;
-    }
-
-    public List<String> getDepartmentIds() {
-        return this.departmentIds;
-    }
-
-    public void setDepartmentIds(List<String> departmentIds) {
-        this.departmentIds = departmentIds;
-    }
-
-    public String getRemark() {
-        return this.remark;
-    }
-
-    public void setRemark(String remark) {
-        this.remark = remark;
-    }
-
-    public String getCreatedBy() {
-        return this.createdBy;
-    }
-
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
+        @Schema(description = "Created by") String createdBy) {
+    /** Create a top-level role with default status and display order. */
+    public static RoleCreateCommand root(
+            String name, String code, short scope, List<String> permissions, String createdBy) {
+        return new RoleCreateCommand(name, code, null, scope, null, null, permissions, null, null, createdBy);
     }
 
     @Override

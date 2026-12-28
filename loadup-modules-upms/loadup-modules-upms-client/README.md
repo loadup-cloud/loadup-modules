@@ -2,6 +2,8 @@
 
 UPMS 对外 DTO、Command 与 Query 契约。
 
+角色创建、密码修改与重置、角色和用户分页使用 record。Java 调用示例为 `RolePageQuery.builder().roleCode("ADMIN").build()`，读取字段使用 `query.roleCode()`。
+
 ## 引入
 
 ```xml

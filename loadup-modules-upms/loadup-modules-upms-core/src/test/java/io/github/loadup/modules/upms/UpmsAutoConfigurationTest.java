@@ -397,7 +397,7 @@ class UpmsAutoConfigurationTest {
             var roles = context.getBean(RoleGateway.class);
             var departments = context.getBean(DepartmentGateway.class);
             var service = context.getBean(UserService.class);
-            var query = new UserPageQuery();
+            var query = UserPageQuery.builder();
             var records = List.of("b", "a", "c").stream()
                     .map(id -> {
                         var user = new User();
@@ -424,7 +424,7 @@ class UpmsAutoConfigurationTest {
                         .toList();
             });
             when(departments.findNamesByIds(List.of("d"))).thenReturn(Map.of("d", "Operations"));
-            var page = List.copyOf(service.queryUsers(query).getData());
+            var page = List.copyOf(service.queryUsers(query.build()).getData());
             assertThat(page).extracting(user -> user.getId()).containsExactly("b", "a", "c");
             assertThat(page).allSatisfy(user -> assertThat(user.getDeptName()).isEqualTo("Operations"));
             assertThat(page.get(0).getRoles()).extracting(role -> role.getId()).containsExactlyElementsOf(ids);
@@ -433,8 +433,8 @@ class UpmsAutoConfigurationTest {
                 assertThat(role.getStatus()).isEqualTo((short) 0);
             });
             assertThat(page.get(2).getRoles()).isEmpty();
-            query.setPage(2);
-            var empty = service.queryUsers(query);
+            query.page(2);
+            var empty = service.queryUsers(query.build());
             assertThat(empty.getData()).isEmpty();
             assertThat(empty.getPageInfo().totalCount()).isEqualTo(3L);
             verify(roles).findRoleIdsByUserIds(List.of("b", "a", "c"));
@@ -466,8 +466,8 @@ class UpmsAutoConfigurationTest {
                 assertThat(item.getDepartmentIds()).containsExactly("dept");
                 assertThat(item.getPermissions()).isEmpty();
             });
-            query.setPage(3);
-            var empty = service.queryRoles(query);
+            var empty =
+                    service.queryRoles(RolePageQuery.builder().size(1).page(3).build());
             assertThat(empty.getData()).isEmpty();
             assertThat(empty.getPageInfo().totalCount()).isEqualTo(2L);
             verify(roles, never()).findAll();

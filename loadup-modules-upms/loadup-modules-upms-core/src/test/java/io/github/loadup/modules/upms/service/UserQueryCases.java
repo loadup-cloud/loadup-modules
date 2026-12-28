@@ -121,48 +121,48 @@ abstract class UserQueryCases {
     @Test
     void combinesLiteralNameFiltersAndExactContacts(FixtureSession db) {
         var dept = seed(db);
-        var query = UserPageQuery.builder().keyword("  %_  ").deptId(dept).build();
-        assertThat(users.queryUsers(query).getData())
+        var query = UserPageQuery.builder().keyword("  %_  ").deptId(dept);
+        assertThat(users.queryUsers(query.build()).getData())
                 .extracting(UserDetailDTO::getUsername)
                 .containsExactly("beta", "alpha");
-        query.setUsername("alp");
-        assertThat(users.queryUsers(query).getData())
+        query.username("alp");
+        assertThat(users.queryUsers(query.build()).getData())
                 .extracting(UserDetailDTO::getUsername)
                 .containsExactly("alpha");
-        query.setUsername(null);
-        query.setNickname("Twin");
-        query.setRealName("Ada");
-        query.setStatus((short) 0);
-        query.setEmail(" alpha@example.org ");
-        query.setMobile("13800000001");
-        assertThat(users.queryUsers(query).getPageInfo().totalCount()).isOne();
-        query.setRealName("Bea");
-        assertThat(users.queryUsers(query).getData()).isEmpty();
-        query.setRealName(null);
-        query.setNickname("Ada");
-        assertThat(users.queryUsers(query).getData()).isEmpty();
-        query.setNickname(null);
-        query.setEmail("alpha@");
-        assertThat(users.queryUsers(query).getData()).isEmpty();
-        query.setEmail(null);
-        query.setMobile("1380000000");
-        assertThat(users.queryUsers(query).getData()).isEmpty();
-        query.setMobile(null);
-        query.setStatus((short) 1);
-        assertThat(users.queryUsers(query).getData())
+        query.username(null);
+        query.nickname("Twin");
+        query.realName("Ada");
+        query.status((short) 0);
+        query.email(" alpha@example.org ");
+        query.mobile("13800000001");
+        assertThat(users.queryUsers(query.build()).getPageInfo().totalCount()).isOne();
+        query.realName("Bea");
+        assertThat(users.queryUsers(query.build()).getData()).isEmpty();
+        query.realName(null);
+        query.nickname("Ada");
+        assertThat(users.queryUsers(query.build()).getData()).isEmpty();
+        query.nickname(null);
+        query.email("alpha@");
+        assertThat(users.queryUsers(query.build()).getData()).isEmpty();
+        query.email(null);
+        query.mobile("1380000000");
+        assertThat(users.queryUsers(query.build()).getData()).isEmpty();
+        query.mobile(null);
+        query.status((short) 1);
+        assertThat(users.queryUsers(query.build()).getData())
                 .extracting(UserDetailDTO::getUsername)
                 .containsExactly("beta");
-        query.setStatus(null);
-        query.setKeyword("example.org");
-        assertThat(users.queryUsers(query).getData()).isEmpty();
-        query.setKeyword("Ada");
-        query.setDeptId("missing");
-        assertThat(users.queryUsers(query).getData()).isEmpty();
-        query.setDeptId(dept);
-        assertThat(users.queryUsers(query).getData()).hasSize(1);
-        query.setKeyword(null);
-        query.setUsername("Ada");
-        assertThat(users.queryUsers(query).getData()).isEmpty();
+        query.status(null);
+        query.keyword("example.org");
+        assertThat(users.queryUsers(query.build()).getData()).isEmpty();
+        query.keyword("Ada");
+        query.deptId("missing");
+        assertThat(users.queryUsers(query.build()).getData()).isEmpty();
+        query.deptId(dept);
+        assertThat(users.queryUsers(query.build()).getData()).hasSize(1);
+        query.keyword(null);
+        query.username("Ada");
+        assertThat(users.queryUsers(query.build()).getData()).isEmpty();
     }
 
     @Test
@@ -171,22 +171,21 @@ abstract class UserQueryCases {
                 .deptId(seed(db))
                 .size(1)
                 .sortBy("nickname")
-                .sortOrder("asc")
-                .build();
-        assertThat(users.queryUsers(query).getData())
+                .sortOrder("asc");
+        assertThat(users.queryUsers(query.build()).getData())
                 .extracting(UserDetailDTO::getUsername)
                 .containsExactly("alpha");
-        query.setPage(2);
-        assertThat(users.queryUsers(query).getData())
+        query.page(2);
+        assertThat(users.queryUsers(query.build()).getData())
                 .extracting(UserDetailDTO::getUsername)
                 .containsExactly("beta");
-        query.setSortBy("createdAt");
-        query.setSortOrder("DESC");
-        assertThat(users.queryUsers(query).getData())
+        query.sortBy("createdAt");
+        query.sortOrder("DESC");
+        assertThat(users.queryUsers(query.build()).getData())
                 .extracting(UserDetailDTO::getUsername)
                 .containsExactly("beta");
-        query.setPage(4);
-        var page = users.queryUsers(query);
+        query.page(4);
+        var page = users.queryUsers(query.build());
         assertThat(page.getData()).isEmpty();
         assertThat(page.getPageInfo().totalCount()).isEqualTo(3L);
     }

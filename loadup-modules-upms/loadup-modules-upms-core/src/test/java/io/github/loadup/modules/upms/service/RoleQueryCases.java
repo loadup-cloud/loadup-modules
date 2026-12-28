@@ -52,13 +52,12 @@ abstract class RoleQueryCases {
                 .parentId(parent)
                 .status((short) 1)
                 .sortOrder("DESC")
-                .size(1)
-                .build();
-        var first = roles.queryRoles(query);
+                .size(1);
+        var first = roles.queryRoles(query.build());
         assertThat(first.getPageInfo().totalCount()).isEqualTo(2L);
         assertThat(first.getPageInfo().pageSize()).isEqualTo(1L);
-        query.setPage(2);
-        var second = roles.queryRoles(query);
+        query.page(2);
+        var second = roles.queryRoles(query.build());
         var left = first.getData().iterator().next();
         var right = second.getData().iterator().next();
         assertThat(left.getId()).isLessThan(right.getId());
@@ -75,18 +74,22 @@ abstract class RoleQueryCases {
         });
         assertThat(empty.getPermissions()).isEmpty();
         assertThat(empty.getDepartmentIds()).isEmpty();
-        query.setPage(3);
-        var beyond = roles.queryRoles(query);
+        query.page(3);
+        var beyond = roles.queryRoles(query.build());
         assertThat(beyond.getData()).isEmpty();
         assertThat(beyond.getPageInfo().totalCount()).isEqualTo(2L);
-        query.setPage(1);
-        query.setSortBy("roleName");
-        assertThat(roles.queryRoles(query).getData()).extracting(RoleDTO::getId).containsExactly(b);
-        query.setRoleCode(a);
-        query.setSortBy("roleCode");
-        assertThat(roles.queryRoles(query).getData()).extracting(RoleDTO::getId).containsExactly(a);
-        query.setSortBy("unsupported");
-        assertThatThrownBy(() -> roles.queryRoles(query))
+        query.page(1);
+        query.sortBy("roleName");
+        assertThat(roles.queryRoles(query.build()).getData())
+                .extracting(RoleDTO::getId)
+                .containsExactly(b);
+        query.roleCode(a);
+        query.sortBy("roleCode");
+        assertThat(roles.queryRoles(query.build()).getData())
+                .extracting(RoleDTO::getId)
+                .containsExactly(a);
+        query.sortBy("unsupported");
+        assertThatThrownBy(() -> roles.queryRoles(query.build()))
                 .isInstanceOfSatisfying(
                         CommonException.class,
                         e -> assertThat(e.getResultCode()).isEqualTo(UpmsResultCodeEnum.UNSUPPORTED_ROLE_SORT_FIELD));

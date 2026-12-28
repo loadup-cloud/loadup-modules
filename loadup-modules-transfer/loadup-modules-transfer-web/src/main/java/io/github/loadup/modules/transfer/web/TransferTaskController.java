@@ -19,7 +19,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageResponse;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.authorization.model.LoadUpUser;
+import io.github.loadup.components.authorization.context.UserContext;
 import io.github.loadup.modules.transfer.client.command.TransferTaskRetryCommand;
 import io.github.loadup.modules.transfer.client.command.TransferTaskSubmitCommand;
 import io.github.loadup.modules.transfer.client.dto.ResultFileDTO;
@@ -54,14 +54,7 @@ public class TransferTaskController {
     }
 
     private static String actor(Authentication authentication) {
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof LoadUpUser user)
-                || user.getUserId() == null
-                || user.getUserId().isBlank()) {
-            throw new CommonException(TransferResultCodeEnum.AUTHENTICATED_USER_IS_REQUIRED);
-        }
-        return user.getUserId();
+        return UserContext.requireUserId(authentication, TransferResultCodeEnum.AUTHENTICATED_USER_IS_REQUIRED);
     }
 
     private static boolean admin(Authentication authentication) {

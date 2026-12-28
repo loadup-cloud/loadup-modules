@@ -19,7 +19,7 @@ import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageResponse;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.authorization.model.LoadUpUser;
+import io.github.loadup.components.authorization.context.UserContext;
 import io.github.loadup.modules.upms.client.command.AccountPasswordChangeCommand;
 import io.github.loadup.modules.upms.client.dto.LoginEntryDTO;
 import io.github.loadup.modules.upms.client.dto.SecurityOverviewDTO;
@@ -47,14 +47,7 @@ public class AccountSecurityController {
     }
 
     private static String actor(Authentication authentication) {
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof LoadUpUser user)
-                || user.getUserId() == null
-                || user.getUserId().isBlank()) {
-            throw new CommonException(UpmsResultCodeEnum.AUTHENTICATED_USER_IS_REQUIRED);
-        }
-        return user.getUserId();
+        return UserContext.requireUserId(authentication, UpmsResultCodeEnum.AUTHENTICATED_USER_IS_REQUIRED);
     }
 
     @PostMapping("/overview")

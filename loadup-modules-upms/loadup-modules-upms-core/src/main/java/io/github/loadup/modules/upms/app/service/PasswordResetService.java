@@ -114,29 +114,29 @@ public class PasswordResetService implements PasswordResetFacade {
         if (command == null) {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
-        passwordPolicies.currentPolicy().requireValid(command.getNewPassword());
+        passwordPolicies.currentPolicy().requireValid(command.newPassword());
         // Check new password confirmation
-        if (!command.getNewPassword().equals(command.getConfirmPassword())) {
+        if (!command.newPassword().equals(command.confirmPassword())) {
             throw new CommonException(UpmsResultCodeEnum.PASSWORD_CONFIRMATION_DOES_NOT_MATCH);
         }
 
-        boolean email = EMAIL.equalsIgnoreCase(command.getVerificationType());
-        if (!email && !SMS.equalsIgnoreCase(command.getVerificationType())) {
+        boolean email = EMAIL.equalsIgnoreCase(command.verificationType());
+        if (!email && !SMS.equalsIgnoreCase(command.verificationType())) {
             throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_VERIFICATION_METHOD);
         }
         User user = userGateway
-                .findByUsername(command.getUsername())
+                .findByUsername(command.username())
                 .filter(User::isEnabled)
                 .orElseThrow(PasswordResetService::invalidCode);
         String target = email ? user.getEmail() : user.getMobile();
         if (target == null
                 || !Boolean.TRUE.equals(email ? user.getEmailVerified() : user.getMobileVerified())
                 || !verificationCodeService.consumeResetCode(
-                        user.getId(), target, email ? EMAIL : SMS, command.getVerificationCode())) {
+                        user.getId(), target, email ? EMAIL : SMS, command.verificationCode())) {
             throw invalidCode();
         }
 
-        String hash = passwordEncoder.encode(command.getNewPassword());
+        String hash = passwordEncoder.encode(command.newPassword());
         boolean updated = email
                 ? userGateway.resetPasswordWithVerifiedEmail(user.getId(), target, user.getPassword(), hash)
                 : userGateway.resetPasswordWithVerifiedMobile(user.getId(), target, user.getPassword(), hash);

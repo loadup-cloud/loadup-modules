@@ -25,88 +25,29 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /** Command to reset a user's password using a verification code. */
-public class UserPasswordResetCommand {
+public record UserPasswordResetCommand(
+        @NotBlank @Size(max = 50) @Schema(description = "Username")
+        String username,
 
-    @NotBlank @Size(max = 50) @Schema(description = "Username")
-    private String username;
+        @NotBlank @Pattern(regexp = "[0-9]{6}") @Schema(description = "Six-digit verification code", accessMode = Schema.AccessMode.WRITE_ONLY)
+        @DiagnosticHidden
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        String verificationCode,
 
-    @NotBlank @Pattern(regexp = "[0-9]{6}") @Schema(description = "Six-digit verification code", accessMode = Schema.AccessMode.WRITE_ONLY)
-    @DiagnosticHidden
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String verificationCode;
+        @NotBlank() @Schema(
+                description = "New password: at least 8 Unicode characters, at most 72 UTF-8 bytes",
+                accessMode = Schema.AccessMode.WRITE_ONLY)
+        @DiagnosticHidden
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        @ValidPassword
+        String newPassword,
 
-    @NotBlank() @Schema(
-            description = "New password: at least 8 Unicode characters, at most 72 UTF-8 bytes",
-            accessMode = Schema.AccessMode.WRITE_ONLY)
-    @DiagnosticHidden
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @ValidPassword
-    private String newPassword;
+        @NotBlank() @Schema(description = "Confirmation of the new password", accessMode = Schema.AccessMode.WRITE_ONLY)
+        @DiagnosticHidden
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        String confirmPassword,
 
-    @NotBlank() @Schema(description = "Confirmation of the new password", accessMode = Schema.AccessMode.WRITE_ONLY)
-    @DiagnosticHidden
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String confirmPassword;
-
-    /** Verification type: EMAIL or SMS */
-    @Schema(description = "Verification type")
-    private String verificationType;
-
-    public UserPasswordResetCommand(
-            String username,
-            String verificationCode,
-            String newPassword,
-            String confirmPassword,
-            String verificationType) {
-        this.username = username;
-        this.verificationCode = verificationCode;
-        this.newPassword = newPassword;
-        this.confirmPassword = confirmPassword;
-        this.verificationType = verificationType;
-    }
-
-    public UserPasswordResetCommand() {}
-
-    public String getUsername() {
-        return this.username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public String getVerificationCode() {
-        return this.verificationCode;
-    }
-
-    public void setVerificationCode(String verificationCode) {
-        this.verificationCode = verificationCode;
-    }
-
-    public String getNewPassword() {
-        return this.newPassword;
-    }
-
-    public void setNewPassword(String newPassword) {
-        this.newPassword = newPassword;
-    }
-
-    public String getConfirmPassword() {
-        return this.confirmPassword;
-    }
-
-    public void setConfirmPassword(String confirmPassword) {
-        this.confirmPassword = confirmPassword;
-    }
-
-    public String getVerificationType() {
-        return this.verificationType;
-    }
-
-    public void setVerificationType(String verificationType) {
-        this.verificationType = verificationType;
-    }
-
+        @Schema(description = "Verification type") String verificationType) {
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

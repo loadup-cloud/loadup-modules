@@ -191,29 +191,29 @@ public class UserService implements UserFacade {
             throw new CommonException(CommonResultCodeEnum.PARAM_ILLEGAL);
         }
         var pagination = query.pagination();
-        var status = query.getStatus();
+        var status = query.status();
         if (status != null && status != UserStatus.LOCKED) {
             requireProfileStatus(status);
         }
-        var sort = switch (query.getSortBy() == null ? "createdAt" : query.getSortBy()) {
+        var sort = switch (query.sortBy()) {
             case "createdAt" -> UserGateway.SortField.CREATED_AT;
             case "username" -> UserGateway.SortField.USERNAME;
             case "nickname" -> UserGateway.SortField.NICKNAME;
             case "id" -> UserGateway.SortField.ID;
             default -> throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_USER_SORT_FIELD_OR_DIRECTION);
         };
-        String order = query.getSortOrder() == null ? "DESC" : query.getSortOrder();
+        String order = query.sortOrder();
         if (!"ASC".equalsIgnoreCase(order) && !"DESC".equalsIgnoreCase(order)) {
             throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_USER_SORT_FIELD_OR_DIRECTION);
         }
         var filter = new UserGateway.Filter(
-                term(query.getKeyword()),
-                term(query.getUsername()),
-                term(query.getNickname()),
-                term(query.getRealName()),
-                term(query.getEmail()),
-                term(query.getMobile()),
-                term(query.getDeptId()),
+                term(query.keyword()),
+                term(query.username()),
+                term(query.nickname()),
+                term(query.realName()),
+                term(query.email()),
+                term(query.mobile()),
+                term(query.deptId()),
                 status,
                 sort,
                 "DESC".equalsIgnoreCase(order));
@@ -265,15 +265,15 @@ public class UserService implements UserFacade {
     @Transactional
     public void changePassword(UserPasswordChangeCommand command) {
         if (command == null
-                || command.getOldPassword() == null
-                || command.getOldPassword().isBlank()
-                || command.getNewPassword() == null
-                || command.getConfirmPassword() == null) {
+                || command.oldPassword() == null
+                || command.oldPassword().isBlank()
+                || command.newPassword() == null
+                || command.confirmPassword() == null) {
             throw new CommonException(UpmsResultCodeEnum.INVALID_PASSWORD_CHANGE_REQUEST);
         }
-        passwordPolicies.currentPolicy().requireValid(command.getNewPassword());
+        passwordPolicies.currentPolicy().requireValid(command.newPassword());
         User user = userGateway
-                .findById(command.getUserId())
+                .findById(command.userId())
                 .orElseThrow(() -> new CommonException(UpmsResultCodeEnum.USER_NOT_FOUND));
 
         if (!user.isActive()) {
@@ -281,20 +281,20 @@ public class UserService implements UserFacade {
         }
 
         // Verify old password
-        if (!passwordEncoder.matches(command.getOldPassword(), user.getPassword())) {
+        if (!passwordEncoder.matches(command.oldPassword(), user.getPassword())) {
             throw new CommonException(UpmsResultCodeEnum.CURRENT_PASSWORD_IS_INCORRECT);
         }
 
         // Check new password confirmation
-        if (!command.getNewPassword().equals(command.getConfirmPassword())) {
+        if (!command.newPassword().equals(command.confirmPassword())) {
             throw new CommonException(UpmsResultCodeEnum.PASSWORD_CONFIRMATION_DOES_NOT_MATCH);
         }
-        if (passwordEncoder.matches(command.getNewPassword(), user.getPassword())) {
+        if (passwordEncoder.matches(command.newPassword(), user.getPassword())) {
             throw new CommonException(UpmsResultCodeEnum.PASSWORD_REUSE_FORBIDDEN);
         }
 
         if (!userGateway.changePassword(
-                user.getId(), user.getPassword(), passwordEncoder.encode(command.getNewPassword()))) {
+                user.getId(), user.getPassword(), passwordEncoder.encode(command.newPassword()))) {
             throw new CommonException(UpmsResultCodeEnum.CURRENT_PASSWORD_IS_INCORRECT);
         }
     }

@@ -19,7 +19,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageResponse;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.authorization.model.LoadUpUser;
+import io.github.loadup.components.authorization.context.UserContext;
 import io.github.loadup.modules.file.client.command.FileCleanupCommand;
 import io.github.loadup.modules.file.client.command.FileDeleteCommand;
 import io.github.loadup.modules.file.client.dto.FileReferenceDTO;
@@ -69,14 +69,7 @@ public class FileResourceController {
     }
 
     static String actor(Authentication authentication) {
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof LoadUpUser user)
-                || user.getUserId() == null
-                || user.getUserId().isBlank()) {
-            throw new CommonException(FileResultCodeEnum.AUTHENTICATED_USER_IS_REQUIRED);
-        }
-        return user.getUserId();
+        return UserContext.requireUserId(authentication, FileResultCodeEnum.AUTHENTICATED_USER_IS_REQUIRED);
     }
 
     private static boolean admin(Authentication authentication) {
