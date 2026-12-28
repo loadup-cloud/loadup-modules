@@ -98,7 +98,7 @@ OAuth 首次登录与普通注册共用 `loadup.modules.upms.registration`。关
 ```
 
 purpose 只允许 `PROFILE_CORRECTION`、`CUSTOMER_SUPPORT`、`SECURITY_REVIEW`。接口没有超级管理员绕过规则；需要显式配置权限及相应角色数据范围，不自动授予现有账号。返回
-`result/data`，data 只含 id、realName、email、mobile；响应为 `Cache-Control: no-store`。
+`result/data`，data 只含 id、realName、email、mobile；宿主通过 `loadup.webmvc.response-headers` 为该路径配置 `Cache-Control: no-store`。
 
 明文返回前必须有 `SensitiveReadAudit` 同步持久化访问记录。消费工程显式引入 `loadup-modules-audit` 后，Web
 适配器提供默认桥接，以独立事务记录 actor、目标 ID、用途与 traceId，不记录字段原文。缺失审计组件或写入/提交失败则拒绝明文；也可提供自己的可靠

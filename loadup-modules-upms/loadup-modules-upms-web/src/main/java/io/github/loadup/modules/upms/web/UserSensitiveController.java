@@ -22,7 +22,6 @@ import io.github.loadup.modules.upms.client.facade.UserSensitiveReadFacade;
 import io.github.loadup.modules.upms.client.query.UserSensitiveQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -47,8 +46,7 @@ public class UserSensitiveController {
     @PreAuthorize("hasAuthority('upms:user:sensitive:read')")
     @Operation(summary = "Read plaintext personal data with authorization and durable audit")
     public SuccessResponse<UserSensitiveDTO> read(
-            @Valid @RequestBody UserSensitiveQuery query, Authentication authentication, HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
+            @Valid @RequestBody UserSensitiveQuery query, Authentication authentication) {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof LoadUpUser user)) {

@@ -93,19 +93,10 @@ public class FileUploadService implements FileUploadFacade {
         var expiry = instant.plus(SESSION_TTL);
         String multipartId = command.size() > PART_SIZE ? storage.startMultipart(token, type) : null;
         var row = new Upload(
-                token,
-                owner,
-                filename,
-                type,
-                command.size(),
-                multipartId,
-                expiry,
-                Status.OPEN,
-                null,
-                null,
-                false);
+                token, owner, filename, type, command.size(), multipartId, expiry, Status.OPEN, null, null, false);
         try {
-            transactions.executeWithoutResult(tx -> uploads.insert(row, LocalDateTime.ofInstant(instant, clock.getZone())));
+            transactions.executeWithoutResult(
+                    tx -> uploads.insert(row, LocalDateTime.ofInstant(instant, clock.getZone())));
         } catch (RuntimeException failure) {
             if (multipartId != null) {
                 try {

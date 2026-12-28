@@ -64,9 +64,11 @@ class FileUploadServiceTest {
     void completesOutsideRowLockAndRejectsSupersededClaim() {
         var open = upload("token", Status.OPEN, NOW.plusHours(1), null, null);
         when(uploads.lock("token")).thenReturn(Optional.of(open));
-        when(uploads.claimCompletion(eq("token"), anyString(), eq(NOW), eq(NOW.plusMinutes(5)))).thenReturn(true);
+        when(uploads.claimCompletion(eq("token"), anyString(), eq(NOW), eq(NOW.plusMinutes(5))))
+                .thenReturn(true);
         when(storage.complete("token", "mpu", PART_SIZE + 3, PART_SIZE)).thenAnswer(call -> {
-            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive())
+                    .isFalse();
             return true;
         });
         when(uploads.lockClaim(eq("token"), anyString())).thenReturn(Optional.empty(), Optional.of(open));

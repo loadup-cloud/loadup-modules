@@ -130,9 +130,7 @@ public final class FileUploadStore implements FileUploadPort {
         jdbc.sql("""
             UPDATE file_upload SET status = 'READY', updated_at = ?, maintenance_token = NULL,
                 maintenance_until = NULL WHERE id = ? AND status = 'OPEN'
-            """)
-                .params(now, id)
-                .update();
+            """).params(now, id).update();
     }
 
     public void queue(String id, String type, String referenceId, LocalDateTime now) {

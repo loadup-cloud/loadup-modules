@@ -22,8 +22,6 @@ import io.github.loadup.modules.file.client.dto.DirectFileUpload.Start;
 import io.github.loadup.modules.file.client.dto.DirectFileUpload.Status;
 import io.github.loadup.modules.file.client.facade.FileUploadFacade;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,21 +45,16 @@ public class FileUploadController {
     }
 
     @PostMapping
-    public ResponseEntity<SuccessResponse<Session>> start(@RequestBody Start command, Authentication authentication) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(uploads.start(FileResourceController.actor(authentication), command)));
+    public SuccessResponse<Session> start(@RequestBody Start command, Authentication authentication) {
+        return SuccessResponse.of(uploads.start(FileResourceController.actor(authentication), command));
     }
 
     @PostMapping("/{token}/grant")
-    public ResponseEntity<SuccessResponse<Grant>> grant(
+    public SuccessResponse<Grant> grant(
             @PathVariable String token,
             @RequestParam(required = false) Integer partNumber,
             Authentication authentication) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(
-                        uploads.sign(FileResourceController.actor(authentication), token, partNumber)));
+        return SuccessResponse.of(uploads.sign(FileResourceController.actor(authentication), token, partNumber));
     }
 
     @PostMapping("/{token}/complete")

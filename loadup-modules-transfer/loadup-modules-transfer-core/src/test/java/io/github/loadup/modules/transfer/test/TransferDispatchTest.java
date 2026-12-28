@@ -533,8 +533,16 @@ class TransferDispatchTest {
         when(gateway.options("task")).thenReturn(Map.of());
         when(files.stageOutput(eq("owner"), any(), any(), anyLong(), any())).thenReturn("staged");
         var service = new TransferTaskService(
-                gateway, files, List.of(handler), new TransferTaskProperties(), mock(TransferDTOConverter.class),
-                Clock.systemUTC(), () -> "task", mock(PlatformTransactionManager.class), null, mock(TaskTemplate.class));
+                gateway,
+                files,
+                List.of(handler),
+                new TransferTaskProperties(),
+                mock(TransferDTOConverter.class),
+                Clock.systemUTC(),
+                () -> "task",
+                mock(PlatformTransactionManager.class),
+                null,
+                mock(TaskTemplate.class));
         var event = mock(TaskExecution.class);
         when(event.id()).thenReturn("queue");
         when(event.payload()).thenReturn("task");
