@@ -16,6 +16,7 @@
 package io.github.loadup.modules.gotone.app.service;
 
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
@@ -33,12 +34,12 @@ public final class InboxDeliveryHandler extends GotoneDeliveryHandler {
     }
 
     @Override
-    protected void deliver(String id, TaskExecution task) {
-        tx.executeWithoutResult(status -> sendInbox(id));
+    protected void deliver(String id, TaskExecution task, TaskLeaseGuard guard) {
+        tx.executeWithoutResult(status -> sendInbox(id, guard));
     }
 
-    private void sendInbox(String id) {
-        Work work = readWork(id);
+    private void sendInbox(String id, TaskLeaseGuard guard) {
+        Work work = readWork(id, guard);
         if (work == null) {
             return;
         }

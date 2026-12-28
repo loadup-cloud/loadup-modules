@@ -428,7 +428,7 @@ class GotoneDeliveryIT {
                 null);
         var failure = new IllegalStateException("Fixture: unable to finish the inbox delivery");
         doThrow(failure).when(deliveryStore).finish(deliveryId, 1, "SENT", null, null);
-        assertThatThrownBy(() -> inboxHandler.handle(task)).isSameAs(failure);
+        assertThatThrownBy(() -> inboxHandler.handle(task, () -> {})).isSameAs(failure);
         assertThat(inbox.unreadCount("user-42")).isZero();
         assertThat(jdbc.queryForObject("SELECT status FROM gotone_delivery WHERE id = ?", String.class, deliveryId))
                 .isEqualTo("PENDING");
@@ -502,7 +502,7 @@ class GotoneDeliveryIT {
                 }
             }));
             assertThat(rowLocked.await(5, TimeUnit.SECONDS)).isTrue();
-            var handled = executor.submit(() -> pushHandler.handle(pushTask(deliveryId, suffix + "-task")));
+            var handled = executor.submit(() -> pushHandler.handle(pushTask(deliveryId, suffix + "-task"), () -> {}));
             awaitCondition(() -> jdbc.queryForObject(
                             "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
                                     + "AND query ILIKE '%gotone_delivery%'",
@@ -531,7 +531,7 @@ class GotoneDeliveryIT {
         String deliveryId = deliveryId(suffix, receipt);
         long startedAt = System.nanoTime();
         try {
-            pushHandler.handle(pushTask(deliveryId, suffix + "-task"));
+            pushHandler.handle(pushTask(deliveryId, suffix + "-task"), () -> {});
             long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
             assertThat(elapsedMillis).isLessThan(5000);
             assertThat(gate.entered.await(1, TimeUnit.SECONDS)).isTrue();
@@ -556,12 +556,12 @@ class GotoneDeliveryIT {
         Receipt receipt = submitPush(suffix, "stale-key", appId, null);
         String deliveryId = deliveryId(suffix, receipt);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var first = executor.submit(() -> pushHandler.handle(pushTask(deliveryId, suffix + "-first")));
+            var first = executor.submit(() -> pushHandler.handle(pushTask(deliveryId, suffix + "-first"), () -> {}));
             assertThat(gate.entered.await(5, TimeUnit.SECONDS)).isTrue();
             assertThat(jdbc.queryForObject("SELECT status FROM gotone_delivery WHERE id = ?", String.class, deliveryId))
                     .isEqualTo("SENDING");
 
-            pushHandler.handle(pushTask(deliveryId, suffix + "-second"));
+            pushHandler.handle(pushTask(deliveryId, suffix + "-second"), () -> {});
 
             assertDelivery(suffix, receipt, "UNKNOWN", "UNKNOWN", "WORKER_LOST", null);
             gate.release.countDown();
@@ -647,11 +647,13 @@ class GotoneDeliveryIT {
     }
 
     private void deliverInbox(String deliveryId, String taskId) {
-        inboxHandler.handle(new TaskExecution(
-                taskId,
-                TaskSubmission.immediate(inboxHandler.taskType(), deliveryId, deliveryId),
-                clock.instant(),
-                null));
+        inboxHandler.handle(
+                new TaskExecution(
+                        taskId,
+                        TaskSubmission.immediate(inboxHandler.taskType(), deliveryId, deliveryId),
+                        clock.instant(),
+                        null),
+                () -> {});
     }
 
     private String deliveryId(String source, Receipt receipt) {

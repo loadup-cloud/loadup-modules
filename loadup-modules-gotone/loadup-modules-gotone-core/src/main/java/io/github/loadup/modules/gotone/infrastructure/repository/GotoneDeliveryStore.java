@@ -19,6 +19,7 @@ import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.GOTO
 import static io.github.loadup.modules.gotone.client.error.GotoneResultCode.REQUEST_CONFLICT;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.client.Gotone.Attempt;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
@@ -256,6 +257,12 @@ public final class GotoneDeliveryStore implements GotoneDeliveryPort {
     public void finish(
             String id, int attempt, String deliveryStatus, String attemptStatus, String reason, String remoteId) {
         if (updateAttemptStatus(id, attempt, "SENDING", deliveryStatus) == 0) {
+            LogUtil.warn(
+                    GotoneDeliveryStore.class,
+                    "Ignored late Gotone result delivery={} attempt={} status={}",
+                    id,
+                    attempt,
+                    attemptStatus);
             return;
         }
         var now = now();

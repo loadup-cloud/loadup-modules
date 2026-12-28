@@ -16,6 +16,7 @@
 package io.github.loadup.modules.gotone.app.service;
 
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider.Outcome;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider.Result;
@@ -70,12 +71,12 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
     }
 
     @Override
-    protected final void deliver(String id, TaskExecution task) {
-        Work work = tx.execute(status -> readWork(id));
+    protected final void deliver(String id, TaskExecution task, TaskLeaseGuard guard) {
+        Work work = tx.execute(status -> readWork(id, guard));
         if (work == null) {
             return;
         }
-        Attempts attempts = new Attempts();
+        Attempts attempts = new Attempts(guard);
         Future<Boolean> future = transport.submit(() -> {
             if (!capacity.tryAcquire()) {
                 return recordDeferred(work, task, "CHANNEL_BUSY", attempts);
@@ -157,6 +158,7 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
             String expectedState = expectedStatus;
             Pending pending = attempts.start(() -> tx.execute(status -> {
                 Work latest = store.lock(original.id()).orElseThrow();
+                attempts.guard.lock();
                 if (attempts.cancelled()
                         || Thread.currentThread().isInterrupted()
                         || latest.attemptNo() != expectedAttempt
@@ -230,6 +232,7 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
         int started = attempts.started();
         boolean retry = Boolean.TRUE.equals(tx.execute(status -> {
             Work work = store.lock(id).orElseThrow();
+            attempts.guard.lock();
             if (work.status().equals("SENDING")) {
                 if (started == 0 || work.attemptNo() != started) {
                     return false;
@@ -261,6 +264,7 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
     private boolean recordDeferred(Work work, TaskExecution task, String reason, Attempts attempts) {
         return Boolean.TRUE.equals(tx.execute(status -> {
             Work latest = store.lock(work.id()).orElseThrow();
+            attempts.guard.lock();
             if (attempts.cancelled() || Thread.currentThread().isInterrupted()) {
                 return false;
             }
@@ -305,6 +309,12 @@ abstract class ExternalDeliveryHandler extends GotoneDeliveryHandler {
     }
 
     private static final class Attempts {
+        private final TaskLeaseGuard guard;
+
+        Attempts(TaskLeaseGuard guard) {
+            this.guard = guard;
+        }
+
         private volatile boolean cancelled;
         private int started;
 

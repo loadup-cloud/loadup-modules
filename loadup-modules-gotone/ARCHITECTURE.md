@@ -70,3 +70,5 @@ Mapper 与 Framework Task 共享 Spring 管理的连接与事务。
 [接入方式](README.md) · [详细设计](DESIGN.md)
 
 应用通过 GotoneConfigurationPort、GotoneDeliveryPort 使用配置和投递数据。端口持有用例模型，JDBC Store 实现端口，自动配置负责装配。
+
+投递和接管先锁投递行，再在同一事务内核对 Task 领取令牌和租约。每次外发登记、准备失败和超时处理都重验领取权。已发送的结果按尝试序号和 SENDING 状态条件回写。

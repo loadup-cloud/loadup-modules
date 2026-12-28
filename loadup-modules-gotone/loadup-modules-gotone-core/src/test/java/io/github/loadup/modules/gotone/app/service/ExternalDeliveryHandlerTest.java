@@ -103,12 +103,23 @@ class ExternalDeliveryHandlerTest {
     }
 
     @Test
+    void lostClaimCannotMarkAnotherSendUnknown() {
+        when(store.lock(ID)).thenReturn(Optional.of(work(1, "SENDING")));
+        var worker = handler(executorReturning(new CompletableFuture<>()), Map.of());
+        assertThatThrownBy(() -> worker.handle(task, () -> {
+                    throw new IllegalStateException("lease lost");
+                }))
+                .hasMessage("lease lost");
+        verify(store, never()).finish(any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
     void timeoutLeavesAnotherExecutionsSendingAttemptUntouched() throws Exception {
         // PENDING attempt 0 in this execution, SENDING attempt 1 owned by another execution.
         when(store.lock(ID)).thenReturn(Optional.of(work(0, "PENDING")), Optional.of(work(1, "SENDING")));
         Future<Boolean> future = timedOutFuture(new AtomicReference<>());
 
-        handler(executorReturning(future), Map.of()).handle(task);
+        handler(executorReturning(future), Map.of()).handle(task, () -> {});
 
         verify(store, never()).start(any(), any(), any());
         verify(store, never()).finish(any(), anyInt(), any(), any(), any());
@@ -133,7 +144,7 @@ class ExternalDeliveryHandlerTest {
                     await(release);
                     return Outcome.unknown("TEST");
                 }))
-                .handle(task);
+                .handle(task, () -> {});
         release.countDown();
         assertThat(result.get(5, TimeUnit.SECONDS)).isFalse();
 
@@ -161,7 +172,7 @@ class ExternalDeliveryHandlerTest {
                     await(release);
                     return Outcome.unknown("TEST");
                 }))
-                .handle(task);
+                .handle(task, () -> {});
         release.countDown();
         assertThat(result.get(5, TimeUnit.SECONDS)).isFalse();
 
@@ -183,7 +194,7 @@ class ExternalDeliveryHandlerTest {
                         Map.of(
                                 "sms-a", () -> Outcome.retry("TRY_NEXT"),
                                 "sms-b", () -> Outcome.sent("remote-1")))
-                .handle(task);
+                .handle(task, () -> {});
 
         verify(store).start(any(), eq("sms-a"), eq(1));
         verify(store).start(any(), eq("sms-b"), eq(1));
@@ -196,7 +207,7 @@ class ExternalDeliveryHandlerTest {
         when(store.lock(ID)).thenReturn(Optional.of(work(0, "PENDING")), Optional.of(work(0, "PENDING")));
         Future<Boolean> future = timedOutFuture(new AtomicReference<>());
 
-        assertThatThrownBy(() -> handler(executorReturning(future), Map.of()).handle(task))
+        assertThatThrownBy(() -> handler(executorReturning(future), Map.of()).handle(task, () -> {}))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Gotone delivery deferred");
 
@@ -233,7 +244,7 @@ class ExternalDeliveryHandlerTest {
                                 Map.of(
                                         "sms-a", () -> Outcome.retry("TRY_NEXT"),
                                         "sms-b", () -> Outcome.sent("remote-1")))
-                        .handle(task))
+                        .handle(task, () -> {}))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Gotone delivery deferred");
         assertThat(result.get(5, TimeUnit.SECONDS)).isFalse();
@@ -268,7 +279,7 @@ class ExternalDeliveryHandlerTest {
                                             await(release);
                                             return Outcome.unknown("TEST");
                                         }))
-                .handle(task);
+                .handle(task, () -> {});
         release.countDown();
         assertThat(result.get(5, TimeUnit.SECONDS)).isFalse();
 
@@ -309,7 +320,7 @@ class ExternalDeliveryHandlerTest {
         Future<Boolean> future = timedOutFuture(worker);
         CompletableFuture<Boolean> result = new CompletableFuture<>();
 
-        handler(gatedExecutor(future, commitReached, worker, result), Map.of()).handle(task);
+        handler(gatedExecutor(future, commitReached, worker, result), Map.of()).handle(task, () -> {});
 
         verify(store, never()).finish(any(), anyInt(), any(), any(), any());
         verify(store, never()).expire(any());

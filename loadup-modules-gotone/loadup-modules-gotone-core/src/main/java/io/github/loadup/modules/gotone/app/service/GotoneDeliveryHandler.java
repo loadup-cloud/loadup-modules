@@ -15,8 +15,9 @@
  */
 package io.github.loadup.modules.gotone.app.service;
 
+import io.github.loadup.components.task.GuardedTaskHandler;
 import io.github.loadup.components.task.TaskExecution;
-import io.github.loadup.components.task.TaskHandler;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort;
 import io.github.loadup.modules.gotone.app.port.GotoneDeliveryPort.Work;
 import io.github.loadup.modules.gotone.client.Gotone.Channel;
@@ -24,7 +25,7 @@ import java.time.Clock;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Base task handler that executes one Gotone delivery. */
-public abstract class GotoneDeliveryHandler implements TaskHandler {
+public abstract class GotoneDeliveryHandler implements GuardedTaskHandler {
     protected final GotoneDeliveryPort store;
     protected final Clock clock;
     protected final TransactionTemplate tx;
@@ -43,18 +44,19 @@ public abstract class GotoneDeliveryHandler implements TaskHandler {
     }
 
     @Override
-    public final void handle(TaskExecution task) {
+    public final void handle(TaskExecution task, TaskLeaseGuard guard) {
         String id = GotoneSubmissionService.id(task.bizId());
         if (!task.bizId().equals(task.payload())) {
             throw new IllegalArgumentException("Invalid Gotone task");
         }
-        deliver(id, task);
+        deliver(id, task, guard);
     }
 
-    protected abstract void deliver(String id, TaskExecution task);
+    protected abstract void deliver(String id, TaskExecution task, TaskLeaseGuard guard);
 
-    protected final Work readWork(String id) {
+    protected final Work readWork(String id, TaskLeaseGuard guard) {
         Work work = store.lock(id).orElse(null);
+        guard.lock();
         if (work == null) {
             return null;
         }
