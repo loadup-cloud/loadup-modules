@@ -68,7 +68,7 @@ public class PasswordController {
     @PostMapping("/password-reset")
     @Operation(summary = "Reset a password using an email recovery code")
     public SuccessResponse<Void> reset(@Valid @RequestBody UserPasswordResetCommand command) {
-        if (!"EMAIL".equalsIgnoreCase(command.getVerificationType())) {
+        if (!"EMAIL".equalsIgnoreCase(command.verificationType())) {
             throw new CommonException(UpmsResultCodeEnum.UNSUPPORTED_VERIFICATION_METHOD);
         }
         resets.resetPassword(command);
