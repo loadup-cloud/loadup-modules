@@ -29,7 +29,7 @@ Pay 创建新版组合；表单后台不提供对此记录的修改、重新编�
 
 ## 3. 现有产品、组合、方案如何接入
 
-当前产品自带参数定义；组合条目引用产品版本并可预设值；销售方案按“组合别名.条目编码”展开，解析逐层覆盖和商户可填范围。目录已有草稿、发布、退役以及草稿并发版本控制。接入沿用这些编辑入口和版本标识。[目录契约](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-client/src/main/java/io/github/loadup/productcenter/client/dto/CatalogDefinitions.java) · [方案编译器](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-domain/src/main/java/io/github/loadup/productcenter/domain/model/SalesPlanCompiler.java) · [目录发布用例](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-app/src/main/java/io/github/loadup/productcenter/app/service/CatalogService.java)
+当前产品自带参数定义；组合条目引用产品版本并可预设值；销售方案按“组合别名.条目编码”展开，解析逐层覆盖和商户可填范围。目录已有草稿、发布、退役以及草稿并发版本控制。接入沿用这些编辑入口和版本标识。[目录契约](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-client/src/main/java/io/github/loadup/productcenter/client/dto/CatalogDefinitions.java) · [方案编译器](../../loadup-pay/loadup-pay-contracts/loadup-pay-contracts-commercial/src/main/java/io/github/loadup/contracts/commercial/plan/SalesPlanCompiler.java) · [目录发布用例](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-service/src/main/java/io/github/loadup/productcenter/app/service/CatalogService.java)
 
 | 接入点       | 目标改动                                                                                                                              | 防止重复维护的约束                                                                                        |
 |--------------|---------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------|
@@ -118,7 +118,7 @@ Key 取值的依据，商业快照是支付执行的依据。二者通过不可�
    `BASE.ONLINE / PAY_METHOD = H5`，通知保持未选。服务端带入锁定的 1 天。直接提交 `payType` 或把结算周期改为 7 都会被拒绝。
 5. **预览并签约。** Pay 在事务外查询可信商户资料，然后在本地事务中校验方案和商户资格、草稿版本、所选产品的依赖与互斥、支付方式与渠道模式的兼容性及既有商业条款。成功时一并冻结实例、保存合约
    `C9001 / 1`
-   和商业快照。失败保留可编辑的原草稿。并发或重复请求通过请求键、摘要、版本和唯一绑定保护，同键同内容返回原结果，同键不同内容报冲突。[现有签约服务](../../loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-contract/src/main/java/io/github/loadup/merchantcenter/contract/app/service/MerchantContractService.java)
+   和商业快照。失败保留可编辑的原草稿。并发或重复请求通过请求键、摘要、版本和唯一绑定保护，同键同内容返回原结果，同键不同内容报冲突。[现有签约服务](../../loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/java/io/github/loadup/merchantcenter/contract/app/service/MerchantContractService.java)
 6. **读取值。** 业务应用用 `C9001 / 1` 定位 `F7001`，在已选条目 `BASE.ONLINE` 读取 `PAY_METHOD`，得到 `PaymentMethod.H5`
    ，来源为“签约填写”。同处读取 `SETTLEMENT_DAYS` 得到整数 1，来源为“销售方案 V3 锁定”。V4 改默认值或改标签后，原修订结果仍相同。
 

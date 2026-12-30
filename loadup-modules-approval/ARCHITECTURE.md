@@ -201,7 +201,7 @@ ID 或自报的 `appCode` 均不能授予调用权限。
 
 本例将“合约发布”落实为商户合约正式签约。当前 ProductCenter 发布目录，MerchantCenter 负责商户签约和初始额度发布。以下为审批接入示例，尚未接入签约运行流程。签约预览与正式签约各自读取资料和组装快照，快照摘要包含合约
 ID。Pay 应在送审时确定正式合约
-ID，并冻结实际送审的条款、事实来源和时间字段，否则再次组装可能得到另一份合约。[签约用例](../../loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-contract/src/main/java/io/github/loadup/merchantcenter/contract/app/service/MerchantContractService.java) · [快照摘要](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-domain/src/main/java/io/github/loadup/productcenter/domain/model/SnapshotDigest.java) · [ProductCenter 架构](../../loadup-pay/loadup-pay-productcenter/ARCHITECTURE.md)
+ID，并冻结实际送审的条款、事实来源和时间字段，否则再次组装可能得到另一份合约。[签约用例](../../loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/java/io/github/loadup/merchantcenter/contract/app/service/MerchantContractService.java) · [快照摘要](../../loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/java/io/github/loadup/merchantcenter/contract/domain/model/SnapshotDigest.java) · [ProductCenter 架构](../../loadup-pay/loadup-pay-productcenter/ARCHITECTURE.md)
 
 **Pay 持久化。** 建议在 productcenter 保存 `contract_publish_proposal`，包括
 `proposal_id, proposal_version, contract_id, plan_version_id, snapshot_payload, snapshot_hash, applicant_id, start_key, approval_instance_id, state, last_failure`
