@@ -99,6 +99,27 @@ Pay 保存。
 4. **恢复。**
    消费方将事件去重记录与本地业务结果或待执行意图在同一事务内持久化，再确认接收。远端超时可重投；重试耗尽后显示投递状态，具备权限的人员可重放原事件。接入方也可主动查询实例并按同一业务幂等条件补偿。通知提醒失败不影响工作台待办。
 
+```mermaid
+sequenceDiagram
+    participant B as 业务应用
+    participant A as Approval
+    participant T as 可靠任务
+    B->>A: startKey、业务版本、审批人
+    A-->>B: 实例 ID
+    A->>A: 核验办理人和 revision，推进步骤
+    opt 到达终态
+        A->>T: 同事务登记结果事件
+        T->>B: 提交后按 eventId 投递
+        alt 消费成功或已处理
+            B-->>T: 确认
+        else 暂时失败
+            T->>T: 重试，耗尽后允许人工重放
+        end
+    end
+```
+
+实例终态和结果送达是两个独立状态。接入方查询补偿和消费推送时应共用业务幂等判断。
+
 ## 6. Java 和 HTTP 接入契约
 
 宿主为接入应用分配 `appCode`、应用权限和身份目录，再按需登记结果接收方。管理员在线建立并发布流程。Java 嵌入方式由宿主装配
@@ -178,9 +199,9 @@ ID 或自报的 `appCode` 均不能授予调用权限。
 
 ## 7. Pay 商户合约两级审批
 
-本例将“合约发布”落实为商户合约正式签约。当前 productcenter 分别提供目录发布、商户签约和初始额度发布。签约预览与正式签约各自读取资料和组装快照，快照摘要包含合约
+本例将“合约发布”落实为商户合约正式签约。当前 ProductCenter 发布目录，MerchantCenter 负责商户签约和初始额度发布。以下为审批接入示例，尚未接入签约运行流程。签约预览与正式签约各自读取资料和组装快照，快照摘要包含合约
 ID。Pay 应在送审时确定正式合约
-ID，并冻结实际送审的条款、事实来源和时间字段，否则再次组装可能得到另一份合约。[签约用例](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-app/src/main/java/io/github/loadup/productcenter/app/service/MerchantContractService.java) · [快照摘要](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-domain/src/main/java/io/github/loadup/productcenter/domain/model/SnapshotDigest.java) · [ProductCenter 架构](../../loadup-pay/loadup-pay-productcenter/ARCHITECTURE.md)
+ID，并冻结实际送审的条款、事实来源和时间字段，否则再次组装可能得到另一份合约。[签约用例](../../loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-contract/src/main/java/io/github/loadup/merchantcenter/contract/app/service/MerchantContractService.java) · [快照摘要](../../loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-domain/src/main/java/io/github/loadup/productcenter/domain/model/SnapshotDigest.java) · [ProductCenter 架构](../../loadup-pay/loadup-pay-productcenter/ARCHITECTURE.md)
 
 **Pay 持久化。** 建议在 productcenter 保存 `contract_publish_proposal`，包括
 `proposal_id, proposal_version, contract_id, plan_version_id, snapshot_payload, snapshot_hash, applicant_id, start_key, approval_instance_id, state, last_failure`
@@ -211,3 +232,17 @@ ID，并冻结实际送审的条款、事实来源和时间字段，否则再次
 | 人员变动         | 角色成员调离后不能办理。全部候选人失去资格时显示受阻步骤，调整或撤回后可恢复。                                                         |
 | Pay 签约证明     | 从正式合约能查到唯一生效的提案版本、H1、审批模板版本、两位实际办理人和换人原因。旧版本通知、驳回通知、重复通知均不能产生额外正式合约。 |
 | 投递故障         | 结果接收方短暂离线后可重投同一事件；业务也可按实例查询补偿。页面可区分审批完成、待签约、签约失败和已签约。                             |
+
+## Web 适配
+
+Web 层负责 HTTP 映射、身份提取和协议响应，不承载审批状态规则。
+
+#### 请求路径
+
+`ApprovalWebAutoConfiguration` 仅在 Servlet Web 环境且 `ApprovalFacade` 可用时注册 `ApprovalController`。控制器基路径为 `/v1/approval/{app}`，通过 JWT 校验主体及 `principal_type`，再把 subject、操作者类型和 authorities 转成 `Approval.Caller`。控制器将定义管理、候选查询、实例与待办操作委托给 `ApprovalFacade`。
+
+代表性路由包括：`GET /definitions/{id}`、`POST /definitions/{id}/publish`、`POST /instances`、`PATCH /instances/{id}/assignments`、`POST /tasks/{stepId}/decisions` 和 `POST /instances/{id}/withdraw`。版本写操作读取 `If-Match`，命令重试使用 `Idempotency-Key`。
+
+#### 边界
+
+Web 依赖 core 和 client，并要求宿主提供资源服务器安全配置。授权范围与业务校验由 Facade 实现；外部路由前缀和认证规则由宿主决定。共享流程、权限与数据模型见[审批架构设计](ARCHITECTURE.md)。

@@ -80,10 +80,24 @@ Push 提交每个账号实际签发的设备令牌。同一请求可为一个设
 
 更多表结构、任务状态和验收场景见 [架构设计](DESIGN.md)。
 
-## 子模块入口
-
-- 客户端契约的[接入](loadup-modules-gotone-client/README.md)与[设计](loadup-modules-gotone-client/ARCHITECTURE.md)。
-- 业务实现的[接入](loadup-modules-gotone-core/README.md)与[设计](loadup-modules-gotone-core/ARCHITECTURE.md)。
-- Web 适配的[接入](loadup-modules-gotone-web/README.md)与[设计](loadup-modules-gotone-web/ARCHITECTURE.md)。
-
 应用通过 GotoneConfigurationPort、GotoneDeliveryPort 使用配置和投递数据。端口持有用例模型，JDBC Store 实现端口，自动配置负责装配。
+
+## 工件与源码入口
+
+| 工件（io.github.loadup-cloud） | 主要入口 |
+| --- | --- |
+| [loadup-modules-gotone-client](loadup-modules-gotone-client/pom.xml) | [GotoneFacade](loadup-modules-gotone-client/src/main/java/io/github/loadup/modules/gotone/client/facade/GotoneFacade.java) |
+| [loadup-modules-gotone-core](loadup-modules-gotone-core/pom.xml) | [GotoneAutoConfiguration](loadup-modules-gotone-core/src/main/java/io/github/loadup/modules/gotone/app/autoconfigure/GotoneAutoConfiguration.java) |
+| [loadup-modules-gotone-web](loadup-modules-gotone-web/pom.xml) | [GotoneOperationsController](loadup-modules-gotone-web/src/main/java/io/github/loadup/modules/gotone/web/GotoneOperationsController.java)、[GotoneSubmissionController](loadup-modules-gotone-web/src/main/java/io/github/loadup/modules/gotone/web/GotoneSubmissionController.java) |
+
+## Web 适配
+
+`loadup-modules-gotone-web` 发布通知服务间 API 和管理 API，Maven 坐标为
+`io.github.loadup-cloud:loadup-modules-gotone-web`。宿主同时装配 Gotone core、Servlet Web、资源服务器认证和 LoadUp 授权。
+
+服务间接口类路径为 `/internal/v1/gotone`：`POST /submit` 要求 SERVICE JWT 和 `gotone:submit` 权限；`GET /requests/{id}`
+要求 `gotone:status` 权限，并限定请求属于调用来源。管理控制器类路径为 `/gotone`，要求 `ROLE_SUPER_ADMIN`
+，提供路由发布、模板预览、账号管理、请求查询和失败投递处理。默认外部前缀为 `/api`。
+
+Web 自动配置可通过 `loadup.modules.gotone.web.enabled=false`
+关闭。调用契约见Client 说明，部署和渠道配置见[模块 README](README.md)。

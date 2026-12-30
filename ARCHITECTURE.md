@@ -21,6 +21,22 @@ Gotone 管理服务编码、系统账号和异步投递，站内信副本及收�
 保存。[两者的事务与幂等边界](loadup-modules-inbox/ARCHITECTURE.md)。UPMS 在同一结构内提供用户、RBAC/ABAC 与账号安全能力，
 authserver 登录与 SAS 适配位于 `loadup-modules-upms-web` 的独立包和自动配置。
 
+## 宿主如何调用业务模块
+
+```mermaid
+flowchart LR
+    U["HTTP 请求"] --> W["web 认证与参数适配"]
+    W --> F["业务 Facade"]
+    B["同进程调用方"] --> F
+    F --> S["core 用例与事务"]
+    S --> G["Gateway"]
+    G --> J["默认 JDBC 实现"]
+    G --> X["宿主替换实现"]
+    J --> DB["模块业务表"]
+```
+
+只共享协议时引入 client。执行用例需要 core 和对应迁移，提供 HTTP 接口再引入 web。宿主负责配置安全链、数据源和 Flyway 路径。替换 Gateway 时要保持原用例的租户过滤、锁和事务语义。可对照 [Boot 装配](../loadup-boot/ARCHITECTURE.md) 和 [File 下载与清理](loadup-modules-file/ARCHITECTURE.md#web-适配)。
+
 ## 包与依赖
 
 | 包 / 模块           | 职责                                    | 依赖边界                                    |

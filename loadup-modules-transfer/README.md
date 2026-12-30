@@ -43,7 +43,7 @@ Admin 的任务详情提供「更换源文件并重试」。导出仍由服务�
 本地启动器的 `demo-csv-import` 只校验简单 `value,label` CSV 并生成报告，不写业务表；`demo-csv-export` 生成示例
 CSV。接入业务表时替换为自己的处理器。
 
-HTTP 用法见 [Web 适配](loadup-modules-transfer-web/README.md)，一致性设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+HTTP 用法见 [Web 适配](#web-适配)，一致性设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 导出字段脱敏
 
@@ -59,9 +59,9 @@ ThreadLocal 传播到任务来绕过校验。
 
 | 子模块                                               | 用途                                                                                  |
 |------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`client`](loadup-modules-transfer-client/README.md) | 对外 DTO、请求契约；不依赖 Spring 或持久化实现                                        |
-| [`core`](loadup-modules-transfer-core/README.md)     | 领域模型、用例服务、DTO 映射、默认 Spring JDBC Gateway 与 Flyway 迁移；程序化接入入口 |
-| [`web`](loadup-modules-transfer-web/README.md)       | 可选 Spring MVC 适配；自动引入 core                                                   |
+| `client` | 对外 DTO、请求契约；不依赖 Spring 或持久化实现                                        |
+| `core`     | 领域模型、用例服务、DTO 映射、默认 Spring JDBC Gateway 与 Flyway 迁移；程序化接入入口 |
+| [`web`](#web-适配)       | 可选 Spring MVC 适配；自动引入 core                                                   |
 
 `TransferTaskService` 现在位于 `io.github.loadup.modules.transfer.app.service`；公开结果位于
 `io.github.loadup.modules.transfer.client.dto`。领域 Gateway 不引用客户端 DTO，也不引用数据库或 Spring API。HTTP
@@ -109,3 +109,33 @@ PowerJob 部署使用 `binder-type: powerjob` 和相同的任务配置。任务�
 `spring.flyway.locations` 中显式加入 `classpath:db/migration/modules/{vendor}/transfer`，与应用自己的迁移共同自动执行。
 不要用共享根 `classpath:db/migration` 表达应用隔离；它也会扫描依赖 JAR。
 Transfer 依赖 File 业务模块，消费应用还需加入 `classpath:db/migration/modules/{vendor}/file`。
+
+## 工件与源码入口
+
+| 工件（io.github.loadup-cloud） | 主要入口 |
+| --- | --- |
+| [loadup-modules-transfer-client](loadup-modules-transfer-client/pom.xml) | [TransferTaskFacade](loadup-modules-transfer-client/src/main/java/io/github/loadup/modules/transfer/client/facade/TransferTaskFacade.java) |
+| [loadup-modules-transfer-core](loadup-modules-transfer-core/pom.xml) | [TransferAutoConfiguration](loadup-modules-transfer-core/src/main/java/io/github/loadup/modules/transfer/app/autoconfigure/TransferAutoConfiguration.java)、[TransferPersistenceAutoConfiguration](loadup-modules-transfer-core/src/main/java/io/github/loadup/modules/transfer/infrastructure/autoconfigure/TransferPersistenceAutoConfiguration.java) |
+| [loadup-modules-transfer-web](loadup-modules-transfer-web/pom.xml) | [TransferTaskController](loadup-modules-transfer-web/src/main/java/io/github/loadup/modules/transfer/web/TransferTaskController.java) |
+
+## Web 适配
+
+引入 `loadup-modules-transfer-web` 后，在任务服务可用时注册 `/api/transfer-tasks/**`。所有端点需要登录；普通用户只能查询和重试自己的任务，管理员可用
+`ownerId` 查询指定用户的列表。只使用 Java 接口时，宿主可省略 web 工件。
+
+| 方法 | 路径                          | 用途                                                            |
+|------|-------------------------------|-----------------------------------------------------------------|
+| GET  | `/api/transfer-tasks/import-settings` | 查询 S3 直传可用性 `directUpload` 和导入上限 `maxInputBytes` |
+| POST | `/api/transfer-tasks/imports` | 传 `handlerKey`、`options`，并在 `sourceFileId` 和 `sourceUploadToken` 中选择一个 |
+| POST | `/api/transfer-tasks/exports` | 提交导出，传 `handlerKey`、`options`                            |
+| POST | `/api/transfer-tasks/list`    | JSON 分页列表，可按 `kind`、`status` 筛选，管理员可传 `ownerId` |
+| POST | `/api/transfer-tasks/detail`  | JSON `{ "id": "..." }` 查询状态与进度                           |
+| POST | `/api/transfer-tasks/result`  | JSON `{ "id": "..." }` 获取结果文件 ID 和下载路径               |
+| POST | `/api/transfer-tasks/retry`   | JSON `{ "id": "..." }` 重发排队任务或重试失败任务               |
+
+已有文件导入使用正式文件 ID。直传导入先完成 File 上传会话，再提交其 token。任务在归档期间显示 `WAITING_SOURCE`，归档后自动排队。
+`SOURCE_FAILED` 的任务通过 `/api/transfer-tasks/retry` 提交原任务 `id` 和一个新的 `sourceFileId` 或 `sourceUploadToken`。
+结果下载继续使用 `/api/files/{resultFileId}/content`，遵循文件资源模块的权限和二进制响应。任务
+JSON 响应使用全局 `{result, data}` 包装；任务失败详情不暴露处理器异常栈。
+
+设计见 [ARCHITECTURE.md](ARCHITECTURE.md#web-适配)。

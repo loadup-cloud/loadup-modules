@@ -26,8 +26,18 @@ Gotone 的 `IN_APP` 任务传入收件人 ID、渲染内容和稳定的 `deliver
 
 [Gotone 投递说明](../loadup-modules-gotone/README.md)
 
-## 子模块入口
+## 工件与源码入口
 
-- 客户端契约的[接入](loadup-modules-inbox-client/README.md)与[设计](loadup-modules-inbox-client/ARCHITECTURE.md)。
-- 业务实现的[接入](loadup-modules-inbox-core/README.md)与[设计](loadup-modules-inbox-core/ARCHITECTURE.md)。
-- Web 适配的[接入](loadup-modules-inbox-web/README.md)与[设计](loadup-modules-inbox-web/ARCHITECTURE.md)。
+| 工件（io.github.loadup-cloud） | 主要入口 |
+| --- | --- |
+| [loadup-modules-inbox-client](loadup-modules-inbox-client/pom.xml) | [InboxFacade](loadup-modules-inbox-client/src/main/java/io/github/loadup/modules/inbox/client/facade/InboxFacade.java)、[InboxReceiver](loadup-modules-inbox-client/src/main/java/io/github/loadup/modules/inbox/client/facade/InboxReceiver.java) |
+| [loadup-modules-inbox-core](loadup-modules-inbox-core/pom.xml) | [InboxAutoConfiguration](loadup-modules-inbox-core/src/main/java/io/github/loadup/modules/inbox/app/InboxAutoConfiguration.java)、[InboxPersistenceAutoConfiguration](loadup-modules-inbox-core/src/main/java/io/github/loadup/modules/inbox/infrastructure/InboxPersistenceAutoConfiguration.java) |
+| [loadup-modules-inbox-web](loadup-modules-inbox-web/pom.xml) | [InboxController](loadup-modules-inbox-web/src/main/java/io/github/loadup/modules/inbox/web/InboxController.java) |
+
+## Web 适配
+
+`loadup-modules-inbox-web` 提供认证用户的收件箱 API，Maven 坐标为 `io.github.loadup-cloud:loadup-modules-inbox-web`。宿主同时引入 core、LoadUp WebMVC、授权组件和 Servlet Web。
+
+`InboxController` 路由基路径是 `/inbox`，提供 `POST /list`、`/unread-count`、`/read`、`/read-all` 和 `/archive`。控制器从认证的 `LoadUpUser` 获取 userId，客户端不能指定其他收件人。默认 WebMVC 外部路径为 `/api/inbox`。通过 `loadup.modules.inbox.web.enabled=false` 可关闭 Web 自动配置。
+
+自动配置条件、消息所有权和 Gotone 投递衔接见[Inbox 架构](ARCHITECTURE.md)。

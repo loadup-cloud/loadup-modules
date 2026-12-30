@@ -57,8 +57,18 @@ loadup:
 同一应用使用一个接收通道。没有回调与 Handler 的应用通过查询接口获取结果。审批端将失败投递保留在可靠任务中，可由持有 retry
 权限的用户在详情页填写原因重投。
 
-## 子模块入口
+## 工件与源码入口
 
-- 客户端契约的[接入](loadup-modules-approval-client/README.md)与[设计](loadup-modules-approval-client/ARCHITECTURE.md)。
-- 业务实现的[接入](loadup-modules-approval-core/README.md)与[设计](loadup-modules-approval-core/ARCHITECTURE.md)。
-- Web 适配的[接入](loadup-modules-approval-web/README.md)与[设计](loadup-modules-approval-web/ARCHITECTURE.md)。
+| 工件（io.github.loadup-cloud） | 主要入口 |
+| --- | --- |
+| [loadup-modules-approval-client](loadup-modules-approval-client/pom.xml) | [ApprovalFacade](loadup-modules-approval-client/src/main/java/io/github/loadup/modules/approval/client/ApprovalFacade.java) |
+| [loadup-modules-approval-core](loadup-modules-approval-core/pom.xml) | [ApprovalAutoConfiguration](loadup-modules-approval-core/src/main/java/io/github/loadup/modules/approval/app/ApprovalAutoConfiguration.java) |
+| [loadup-modules-approval-web](loadup-modules-approval-web/pom.xml) | [ApprovalController](loadup-modules-approval-web/src/main/java/io/github/loadup/modules/approval/web/ApprovalController.java) |
+
+## Web 适配
+
+`loadup-modules-approval-web` 将 `ApprovalFacade` 暴露为 Spring MVC API。Maven 坐标为 `io.github.loadup-cloud:loadup-modules-approval-web`；宿主同时加入 core、Servlet Web、资源服务器认证及 LoadUp WebMVC 和授权组件。
+
+`ApprovalController` 的类级路径为 `/v1/approval/{app}`。例如 `POST /v1/approval/{app}/instances` 发起申请，`GET /v1/approval/{app}/instances/{id}` 读取详情，`GET /v1/approval/{app}/tasks/mine` 查询本人待办。LoadUp WebMVC 的外部前缀由宿主配置决定。控制器从已认证 JWT 构造 `Caller`，请求需配置对应应用权限。
+
+详细接入权限、部署与示例见[模块 README](README.md)，完整 API 语义见[架构设计](ARCHITECTURE.md)。

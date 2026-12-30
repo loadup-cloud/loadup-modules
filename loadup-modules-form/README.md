@@ -75,13 +75,21 @@ Web 模块提供。Pay 接入方式与后续验收见 [架构设计](ARCHITECTUR
 目前组和模板共用版本表，定义正文使用类型明确的 DTO 保存。字段、字段版本、发布版本、选中条目和提交字段值都有独立记录，提交值通过字段版本 ID 定位，关联由应用校验。设计文档中的
 Pay 生成模板、合约绑定和对应管理页面属于后续接入。
 
-## 子模块入口
-
-- 客户端契约的[接入](loadup-modules-form-client/README.md)与[设计](loadup-modules-form-client/ARCHITECTURE.md)。
-- 业务实现的[接入](loadup-modules-form-core/README.md)与[设计](loadup-modules-form-core/ARCHITECTURE.md)。
-- Web 适配的[接入](loadup-modules-form-web/README.md)与[设计](loadup-modules-form-web/ARCHITECTURE.md)。
-
 ## 提交附件
 
 提交草稿时可在 `uploadTokens` 中传入最多 20 个已完成的 File 直传 token。提交事务同时登记附件归档，
 返回的 `attachmentIds` 等于这些 token，可通过 File 查询归档状态。用相同幂等键重试时提交相同的附件集合。
+
+## 工件与源码入口
+
+| 工件（io.github.loadup-cloud） | 主要入口 |
+| --- | --- |
+| [loadup-modules-form-client](loadup-modules-form-client/pom.xml) | [FormCatalog](loadup-modules-form-client/src/main/java/io/github/loadup/modules/form/client/FormCatalog.java)、[FormRuntime](loadup-modules-form-client/src/main/java/io/github/loadup/modules/form/client/FormRuntime.java) |
+| [loadup-modules-form-core](loadup-modules-form-core/pom.xml) | [FormAutoConfiguration](loadup-modules-form-core/src/main/java/io/github/loadup/modules/form/app/FormAutoConfiguration.java) |
+| [loadup-modules-form-web](loadup-modules-form-web/pom.xml) | [FormController](loadup-modules-form-web/src/main/java/io/github/loadup/modules/form/web/FormController.java) |
+
+## Web 适配
+
+`loadup-modules-form-web` 为表单目录和填写用例提供 Spring MVC API。Maven 坐标为 `io.github.loadup-cloud:loadup-modules-form-web`。宿主需安装 core、Servlet Web 和 LoadUp 授权组件；自动配置要求 `FormCatalog`、`FormRuntime` 及授权自动配置可用。
+
+`FormController` 的类级路径为 `/forms/{namespace}`。主要入口包括 `GET /fields`、`PUT /groups`、`POST /templates/{id}/publish`、`POST /instances/start`、`PUT /instances/draft` 和 `POST /instances/submit`。在 LoadUp WebMVC 默认配置下，完整外部路径前缀为 `/api/forms/{namespace}`。具体授权码和部署条件见[模块 README](README.md)。

@@ -30,7 +30,7 @@ API。
 `requestDeletion` 将无引用文件置为 `PENDING_DELETE`，事务提交后调用 `cleanup` 删除 DFS 对象并标记 `DELETED`。DFS 清理失败时可调用
 `cleanupPending(limit)` 重试。宿主启用 Scheduler 后，`file.resource.cleanup` 每分钟重试删除并回收超期上传。
 
-Web API 与配置见 [Web 适配说明](loadup-modules-file-web/README.md)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+Web API 与配置见 [Web 适配说明](#web-适配)，设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 下载返回 File 自有的 `FileDownload`，调用方使用 `try-with-resources` 关闭内容流。结果携带实际读取的存储对象 ID 与字节数，便于调用方校验快照。
 
@@ -40,9 +40,9 @@ Web API 与配置见 [Web 适配说明](loadup-modules-file-web/README.md)，设
 
 | 子模块                                           | 用途                                                                                  |
 |--------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`client`](loadup-modules-file-client/README.md) | 对外 DTO、请求契约；不依赖 Spring 或持久化实现                                        |
-| [`core`](loadup-modules-file-core/README.md)     | 领域模型、用例服务、DTO 映射、默认 Spring JDBC Gateway 与 Flyway 迁移；程序化接入入口 |
-| [`web`](loadup-modules-file-web/README.md)       | 可选 Spring MVC 适配；自动引入 core                                                   |
+| `client` | 对外 DTO、请求契约；不依赖 Spring 或持久化实现                                        |
+| `core`     | 领域模型、用例服务、DTO 映射、默认 Spring JDBC Gateway 与 Flyway 迁移；程序化接入入口 |
+| [`web`](#web-适配)       | 可选 Spring MVC 适配；自动引入 core                                                   |
 
 `FileResourceService` 现在位于 `io.github.loadup.modules.file.app.service`；公开结果位于
 `io.github.loadup.modules.file.client.dto`。领域 Gateway 不引用客户端 DTO，也不引用数据库或 Spring API。HTTP
@@ -109,3 +109,37 @@ S3 确认临时对象缺失或大小不匹配时，会话进入 `ARCHIVE_FAILED`
 
 Bucket 保持私有，CORS 允许实际前端来源进行 PUT，并允许签名所需的请求头，包括 `Content-Type` 和 `If-None-Match`。
 建议配置仅覆盖 `<key-prefix>/temp/` 的 S3 Lifecycle，回收崩溃遗留的未完成分片。若启用版本控制，也配置临时前缀的非当前版本过期。
+
+## 工件与源码入口
+
+| 工件（io.github.loadup-cloud） | 主要入口 |
+| --- | --- |
+| [loadup-modules-file-client](loadup-modules-file-client/pom.xml) | [FileResourceFacade](loadup-modules-file-client/src/main/java/io/github/loadup/modules/file/client/facade/FileResourceFacade.java)、[FileUploadFacade](loadup-modules-file-client/src/main/java/io/github/loadup/modules/file/client/facade/FileUploadFacade.java) |
+| [loadup-modules-file-core](loadup-modules-file-core/pom.xml) | [FileResourceAutoConfiguration](loadup-modules-file-core/src/main/java/io/github/loadup/modules/file/app/autoconfigure/FileResourceAutoConfiguration.java)、[FileUploadAutoConfiguration](loadup-modules-file-core/src/main/java/io/github/loadup/modules/file/app/autoconfigure/FileUploadAutoConfiguration.java)、[FilePersistenceAutoConfiguration](loadup-modules-file-core/src/main/java/io/github/loadup/modules/file/infrastructure/autoconfigure/FilePersistenceAutoConfiguration.java) |
+| [loadup-modules-file-web](loadup-modules-file-web/pom.xml) | [FileResourceController](loadup-modules-file-web/src/main/java/io/github/loadup/modules/file/web/FileResourceController.java)、[FileUploadController](loadup-modules-file-web/src/main/java/io/github/loadup/modules/file/web/FileUploadController.java) |
+
+## Web 适配
+
+可选的文件资源 MVC 适配。引入 `loadup-modules-file-web` 后，在 JDBC 与 DFS binder 可用时自动注册 `/api/files`。不引入 web
+Maven 依赖时不装配 HTTP 接口。
+
+#### 接口
+
+| 方法 | 路径                      | 用途                                                |
+|------|---------------------------|-----------------------------------------------------|
+| GET  | `/api/files/upload-mode`  | 查询当前部署是否支持 S3 直传，响应包含 `direct`    |
+| POST | `/api/files`              | 本地或数据库 binder 的 multipart 上传              |
+| POST | `/api/files/list`         | JSON 分页列出自己的文件；超级管理员可指定 `ownerId` |
+| POST | `/api/files/detail`       | JSON `{ "id": "..." }` 查询元数据                   |
+| GET  | `/api/files/{id}/content` | 下载二进制附件                                      |
+| POST | `/api/files/references`   | JSON `{ "id": "..." }` 查看业务引用                 |
+| POST | `/api/files/delete`       | JSON `{ "id": "..." }` 删除无引用文件               |
+| POST | `/api/files/cleanup`      | JSON `{ "limit": 100 }` 超级管理员重试待清理文件    |
+
+JSON 接口沿用 WebMVC 统一 `{result, data}` 响应；文件内容保持二进制响应。文件读取与删除只允许文件所有者或
+`ROLE_SUPER_ADMIN`。上传文件名不得含路径分隔符或控制换行。业务引用通过可信业务代码调用 `FileResourceService.attach/detach`
+，Web 不提供任意关联写入入口。
+
+S3 模式使用 [直传与归档接口](#s3-直传与提交归档)。独立文件在上传完成后通过 `POST /api/files/uploads/{token}/archive` 确认归档。
+
+设计与依赖边界见 [ARCHITECTURE.md](ARCHITECTURE.md#web-适配)。

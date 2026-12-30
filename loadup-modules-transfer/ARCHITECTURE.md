@@ -60,3 +60,15 @@ epoch 上接管并再次自增 epoch，旧 epoch 的写入随即全部失效。r
 - 2026-12-16 在本地 OrbStack 单节点 Kubernetes 临时命名空间部署两个 Boot Pod（共享独立 PostgreSQL 19 实例与 schema、Local DFS hostPath 与 KMS 文件），通过各自 Pod port-forward 提交 20 个 `demo-csv-export`；两个 Pod 各自的 `loadup.task.delivery?tag=outcome:success` 均记录 10 次成功，20 个任务全部 `SUCCEEDED`、各自拥有独立 `result_file_id`、`loadup_task` 清空，结果文件经两个 Pod 下载均返回 HTTP 200 与 45 字节。`local` profile 固定监听 `127.0.0.1`，Pod 就绪探针访问 Pod IP 失败，本次未验证 Kubernetes Service/Ingress、Pod IP 就绪探针或跨节点调度；临时命名空间、镜像、数据与文件已清理。
 - 2026-12-16 在同一本地 OrbStack 单节点 Kubernetes 环境以 `--server.address=0.0.0.0` 覆盖监听地址重新验证双 Boot Pod：两个 Pod 的 `/actuator/health` Pod IP 就绪探针均通过，`loadup-boot` Service Endpoints 同时包含两个 Pod IP；经 Service port-forward 登录并提交 20 个 `demo-csv-export`，两个 Pod 的 `loadup.task.delivery?tag=outcome:success` 均记录 10 次成功，20 个任务全部 `SUCCEEDED`、20 个独立 `result_file_id`、`loadup_task` 清空，结果文件经 Service 与两个 Pod 下载均返回 HTTP 200 与 45 字节。临时命名空间、镜像、数据与文件已清理；该验证仍为单节点本地 Kubernetes，未覆盖 Ingress、跨节点调度或真实 S3/跨主机 DFS。
 - 2026-12-16 在本地 OrbStack 单节点 Kubernetes 临时命名空间部署单个 Boot Pod（共享隔离 PostgreSQL 19 实例与 schema、Local DFS hostPath 与 KMS 文件），并在现有 `loadup-pay` Gateway `https` 监听（主名 `cashier.k8s.orb.local`）上新增仅匹配健康检查、登录、Transfer 任务与文件下载路径的临时 HTTPRoute 及跨命名空间 ReferenceGrant（`Accepted`/`ResolvedRefs` 均为 True）。经 Gateway 校验本地 CA 实测：`/actuator/health` 返回 200/`UP`，管理员登录返回 200，提交 `demo-csv-export` 后任务 `SUCCEEDED`（代次 1，2/2），结果文件经 Gateway 下载返回 HTTP 200 与 45 字节；临时路由、命名空间、Pod、镜像与数据已清理。该验证仍为单节点本地 Kubernetes 环境，未覆盖跨节点/生产 Ingress、外部负载均衡或真实 S3/跨主机 DFS。
+
+## Web 适配
+
+`TransferTaskController` 是 `TransferTaskService` 的可选 MVC 入口。自动配置仅在任务服务与文件资源可用时创建
+Controller。业务处理器由应用注册，不在 Web 模块内解析格式或访问数据库。
+
+部署由固定配置与入口 Header 校验确定，所有者来自已验证的 `LoadUpUser.userId`
+。提交时不接受调用方指定所有者；查询和重试在服务层再次校验任务所有权。管理员查询列表可选指定用户，但结果文件下载仍由文件资源模块授权。
+
+Web 层返回任务状态与文件 ID，不直接串流输出。浏览器按任务 ID 轮询状态，成功后再调用结果和文件下载接口，避免长连接承载导入导出工作。
+
+接入见 [README.md](README.md#web-适配)。
