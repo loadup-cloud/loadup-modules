@@ -17,8 +17,8 @@ package io.github.loadup.modules.gotone.app.autoconfigure;
 
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.kms.KmsSecretManager;
-import io.github.loadup.components.task.TaskAutoConfiguration;
 import io.github.loadup.components.task.TaskTemplate;
+import io.github.loadup.components.task.autoconfigure.TaskAutoConfiguration;
 import io.github.loadup.modules.gotone.app.integration.GotoneHttp;
 import io.github.loadup.modules.gotone.app.integration.GotoneProvider;
 import io.github.loadup.modules.gotone.app.integration.GotoneProviders;

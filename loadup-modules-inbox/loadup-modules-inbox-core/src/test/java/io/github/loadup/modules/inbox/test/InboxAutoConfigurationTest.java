@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.runtime.time.ClockAutoConfiguration;
+import io.github.loadup.components.runtime.time.autoconfigure.ClockAutoConfiguration;
 import io.github.loadup.modules.inbox.app.InboxAutoConfiguration;
 import io.github.loadup.modules.inbox.app.InboxDTOConverter;
 import io.github.loadup.modules.inbox.app.InboxService;

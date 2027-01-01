@@ -34,7 +34,7 @@ import org.springframework.security.web.SecurityFilterChain;
 /** Auto-configures the upms OAuth2 authorization server integration. */
 @AutoConfiguration(
         after = UpmsAutoConfiguration.class,
-        afterName = "io.github.loadup.components.authserver.sas.SasAuthServerAutoConfiguration")
+        afterName = "io.github.loadup.components.authserver.sas.autoconfigure.SasAuthServerAutoConfiguration")
 public class UpmsAuthServerAutoConfiguration {
 
     @Bean

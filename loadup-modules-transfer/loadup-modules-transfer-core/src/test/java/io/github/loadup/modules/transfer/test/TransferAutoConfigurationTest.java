@@ -20,7 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.runtime.time.ClockAutoConfiguration;
+import io.github.loadup.components.runtime.time.autoconfigure.ClockAutoConfiguration;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import io.github.loadup.modules.transfer.app.autoconfigure.TransferAutoConfiguration;

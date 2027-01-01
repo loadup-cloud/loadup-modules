@@ -15,7 +15,7 @@
  */
 package io.github.loadup.modules.form.web;
 
-import io.github.loadup.components.authorization.config.AuthorizationAutoConfiguration;
+import io.github.loadup.components.authorization.autoconfigure.AuthorizationAutoConfiguration;
 import io.github.loadup.modules.form.app.FormAutoConfiguration;
 import io.github.loadup.modules.form.client.FormCatalog;
 import io.github.loadup.modules.form.client.FormRuntime;

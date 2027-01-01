@@ -16,9 +16,9 @@
 package io.github.loadup.modules.approval.app;
 
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.task.TaskAutoConfiguration;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskTemplate;
+import io.github.loadup.components.task.autoconfigure.TaskAutoConfiguration;
 import io.github.loadup.modules.approval.client.ApprovalDirectory;
 import io.github.loadup.modules.approval.client.ApprovalFacade;
 import io.github.loadup.modules.approval.client.ApprovalOutcomeHandler;
